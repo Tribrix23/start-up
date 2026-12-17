@@ -80,3 +80,4 @@
 }
 @media (max-width: 1000px) { .canvas { padding: 28px; } .cluster { flex-wrap: wrap; } }
 @media (max-width: 760px) { .page { grid-template-columns: 1fr; } .left { min-height: 100dvh; padding: 24px; border-right: 0; } .canvas, .mapCanvas { display: none; } }
+@media (max-width: 760px) { .mapCanvas.legalOpen { display: block; position: fixed; inset: 0; height: 100dvh; z-index: 100; background: white; } }

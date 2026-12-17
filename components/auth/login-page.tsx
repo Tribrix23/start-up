@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Eye, EyeSlash, Key, ShieldCheck } from "@phosphor-icons/react";
 import PhilippinesNetwork from "./philippines-network";
 import DatabaseNetwork from "./database-network";
+import LegalPanel, { type LegalDocument } from "./legal-panel";
 import Brand from "@/components/brand/polybase-brand";
 import { useSiteActions } from "@/components/site/site-shell";
 import styles from "./login-page.module.css";
@@ -14,6 +15,18 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
   const { open } = useSiteActions();
   const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<"login" | "reset">("login");
+  const [legal, setLegal] = useState<LegalDocument | null>(null);
+  const legalTrigger = useRef<HTMLButtonElement | null>(null);
+
+  function showLegal(document: LegalDocument, trigger: HTMLButtonElement) {
+    legalTrigger.current = trigger;
+    setLegal(document);
+  }
+
+  function closeLegal() {
+    setLegal(null);
+    legalTrigger.current?.focus();
+  }
 
   function preview(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -52,15 +65,15 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
                 <button type="button" aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeSlash size={18} /> : <Eye size={18} />}</button>
               </div>
             </>}
-            {register && <label className={styles.terms}><input type="checkbox" required /><span>I’ve read the <button type="button" onClick={() => open("terms")}>Terms and Agreements</button> and <button type="button" onClick={() => open("privacy")}>Privacy Policy</button>.</span></label>}
+            {register && <label className={styles.terms}><input type="checkbox" required /><span>I’ve read the <button type="button" aria-controls="auth-legal-panel" onClick={event => showLegal("terms", event.currentTarget)}>Terms and Agreements</button> and <button type="button" aria-controls="auth-legal-panel" onClick={event => showLegal("privacy", event.currentTarget)}>Privacy Policy</button>.</span></label>}
             <button className="button button-primary" type="submit">{register ? "Create workspace" : mode === "reset" ? "Send reset link" : "Sign in"}</button>
           </form>
           <p className={styles.signup}>{register ? <>Already have an account? <Link href="/login">Sign in</Link></> : mode === "login" ? <>Don’t have an account? <Link href="/register">Sign up</Link></> : <button onClick={() => switchMode("login")}>Back to sign in</button>}</p>
         </div>
-        <div className={styles.bottom}><span><ShieldCheck size={14} />{register ? "Developer tier · Free up to 2 nodes" : "Your infrastructure. Your control."}</span>{register && <button onClick={() => open("terms")}>Terms</button>}</div>
+        <div className={styles.bottom}><span><ShieldCheck size={14} />{register ? "Developer tier · Free up to 2 nodes" : "Your infrastructure. Your control."}</span>{register && <button onClick={event => showLegal("terms", event.currentTarget)}>Terms</button>}</div>
       </section>
-      <aside className={styles.mapCanvas} aria-label={register ? "Connected database star topology" : "Philippines database network"}>
-        {register ? <DatabaseNetwork /> : <PhilippinesNetwork />}
+      <aside className={`${styles.mapCanvas} ${legal ? styles.legalOpen : ""}`} aria-label={legal ? "Legal document" : register ? "Connected database star topology" : "Philippines database network"}>
+        {legal ? <LegalPanel document={legal} onChange={setLegal} onClose={closeLegal} /> : register ? <DatabaseNetwork /> : <PhilippinesNetwork />}
       </aside>
     </main>
   );
