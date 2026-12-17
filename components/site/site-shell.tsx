@@ -2,12 +2,12 @@
 
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, CaretDown, Code, Database, GridFour, List, LockKey, TerminalWindow, X } from "@phosphor-icons/react";
 import Brand from "@/components/brand/polybase-brand";
 import { features } from "@/lib/landing/content";
 
-type Panel = "start" | "signin" | "docs" | "sales" | "faq";
+type Panel = "start" | "signin" | "docs" | "sales" | "faq" | "terms" | "privacy";
 type PlanSelection = { plan: string; billing?: "monthly" | "annual" };
 type SiteActions = { open: (panel: Panel, selection?: PlanSelection) => void; showFeature: (index: number) => void };
 const Actions = createContext<SiteActions | null>(null);
@@ -20,6 +20,8 @@ export function useSiteActions() {
 
 export default function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const authPage = pathname === "/login" || pathname === "/register";
+  const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState<Panel>("start");
   const [menu, setMenu] = useState<"product" | "developers" | null>(null);
@@ -29,6 +31,12 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   const [saveError, setSaveError] = useState("");
   const [selection, setSelection] = useState<PlanSelection>();
   function open(next: Panel, plan?: PlanSelection) {
+    if (next === "signin") {
+      setMobile(false);
+      setMenu(null);
+      router.push("/login");
+      return;
+    }
     setSelection(plan);
     setPanel(next);
     setFeature(null);
@@ -47,7 +55,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 
   return (
     <Actions.Provider value={{ open, showFeature }}>
-      <header className="site-header">
+      {!authPage && <header className="site-header">
         <div className="nav-container">
           <div className="nav-left">
             <Brand />
@@ -116,12 +124,12 @@ export default function SiteShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
           <div className="nav-actions">
-            <button
+            <Link
               className="button button-small sign-in"
-              onClick={() => open("signin")}
+              href="/login"
             >
               Sign in
-            </button>
+            </Link>
             <button
               className="button button-primary button-small"
               onClick={() => open("start")}
@@ -144,21 +152,20 @@ export default function SiteShell({ children }: { children: ReactNode }) {
               Product
             </Link>
             <Link href="/pricing" aria-current={pathname === "/pricing" ? "page" : undefined} onClick={() => setMobile(false)}>Pricing</Link>
-            {(["docs", "faq", "signin"] as const).map((item) => (
+            <Link href="/login" onClick={() => setMobile(false)}>Sign in</Link>
+            {(["docs", "faq"] as const).map((item) => (
               <button key={item} onClick={() => open(item)}>
                 {item === "docs"
                   ? "Documentation"
-                  : item === "signin"
-                    ? "Sign in"
-                    : "FAQ"}
+                  : "FAQ"}
               </button>
             ))}
           </nav>
         )}
-      </header>
+      </header>}
 
       {children}
-      <footer className="site-footer">
+      {!authPage && <footer className="site-footer">
         <div className="footer-container">
           <div className="footer-brand">
             <Brand />
@@ -169,10 +176,10 @@ export default function SiteShell({ children }: { children: ReactNode }) {
             <Link href="/pricing">Pricing</Link>
             <button onClick={() => open("faq")}>FAQ</button>
             <span className="footer-divider" />
-            <span>© 2026 Polybase</span>
+            <span>© 2026 Pollybase</span>
           </div>
         </div>
-      </footer>
+      </footer>}
 
       <dialog
         ref={dialog}
@@ -221,7 +228,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                   <p>
                     Your configuration is saved in this browser. Connecting
                     providers and deploying a cluster requires a connected
-                    Polybase backend.
+                    Pollybase backend.
                   </p>
                   <button
                     className="button"
@@ -300,7 +307,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                 <TerminalWindow size={24} />
               </div>
               <h2>A familiar stack. One control plane.</h2>
-              <p>Plan your first Polybase cluster in three steps.</p>
+              <p>Plan your first Pollybase cluster in three steps.</p>
               <ol className="docs-steps">
                 <li>
                   <strong>Connect your databases</strong>
@@ -364,6 +371,11 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                   </details>
                 ))}
               </div>
+            </>
+          ) : panel === "terms" || panel === "privacy" ? (
+            <>
+              <h2>{panel === "terms" ? "Terms and Agreements" : "Privacy Policy"}</h2>
+              <p>{panel === "terms" ? "The terms for Pollybase haven’t been published yet." : "The privacy policy for Pollybase hasn’t been published yet."}</p>
             </>
           ) : panel === "sales" ? (
             <>

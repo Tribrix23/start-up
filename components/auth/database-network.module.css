@@ -1,0 +1,23 @@
+.network { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: clamp(20px, 4vw, 64px); background: #fff; overflow: hidden; }
+.heading { text-align: center; flex-shrink: 0; }
+.heading > span { color: #8b83ad; font: 9px var(--font-geist-mono), monospace; letter-spacing: 2px; }
+.heading h2 { margin: 12px 0 0; color: #29304b; font-size: clamp(18px, 1.65vw, 26px); font-weight: 500; letter-spacing: -.6px; }
+.diagram { display: block; width: 100%; max-width: 850px; min-height: 0; flex: 0 1 auto; max-height: 72dvh; overflow: visible; }
+.pipe { stroke: #e1ddeb; stroke-width: 1.5; fill: none; }
+.pipeBeam, .pipeGlow { fill: none; stroke: #9572e8; stroke-width: 2; stroke-linecap: round; stroke-dasharray: .13 .87; animation: flow 5.5s linear infinite; animation-delay: inherit; }
+.pipeGlow { stroke: #b39aef; stroke-width: 5; opacity: .4; }
+.outline { stroke: #c8bedf; stroke-width: 1.3; }
+.lid { fill: #fdfcff; stroke: #c8bedf; stroke-width: 1.3; }
+.rings { fill: none; stroke: #d6cde8; stroke-width: 1.2; }
+.borderBeam, .borderGlow { fill: none; stroke: #9e7bdf; stroke-linecap: round; stroke-width: 1.8; stroke-dasharray: .15 .85; animation: orbit 6s linear infinite; animation-delay: inherit; }
+.borderGlow { stroke-width: 5; opacity: .45; }
+.status { fill: #9b83ca; }
+.name, .detail, .hubName { text-anchor: middle; font-family: var(--font-inter), Arial, sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 7px; stroke-linejoin: round; }
+.name { fill: #41405b; font-size: 14px; font-weight: 500; }
+.detail { fill: #9290a3; font-size: 10px; }
+.hubName { fill: #30284c; font-size: 24px; font-weight: 650; letter-spacing: -.8px; }
+.hub .outline, .hub .lid { stroke: #aa91d8; }
+.network > p { margin: 10px 0 0; color: #9290a3; font-size: 12px; text-align: center; flex-shrink: 0; }
+@keyframes flow { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes orbit { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .pipeBeam, .pipeGlow, .borderBeam, .borderGlow { animation: none; } }

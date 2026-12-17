@@ -68,7 +68,7 @@ export default function TopologyTransform() {
       spread: (fract(index * 0.75487767) + fract(index * 0.43844719) - 1) * 0.5,
       origin: fract(index * 0.31830989) - 0.5,
       flight: minimumFlight + fract(index * 0.41421356) * 0.62,
-      size: 0.5 + fract(index * 0.46557123) ** 4 * 2.3,
+      size: 0.68 + fract(index * 0.46557123) ** 3 * 2.15,
       drift: fract(index * 0.56984029) * Math.PI * 2,
       brightness: fract(index * 0.85824286),
     }));
@@ -205,13 +205,16 @@ export default function TopologyTransform() {
           const origin = particle.origin * height * 0.76 + streamHeights[particle.lane] * height * 0.18;
           const band = streamHeights[particle.lane] * height * fanScale;
           const drift = Math.sin(approach * 12 + particle.lane * 1.8 + time * 0.85) * 7 * separation * fanScale;
-          const grain = particle.spread * (9 + 38 * (1 - approach) * fanScale)
-            + Math.sin(approach * 14 + particle.drift + time) * separation * 3;
-          const offset = (origin * (1 - separation) + band * separation + drift + grain) * taper;
+          // Keep each band full through the bend. Only pinch its width at the mouth of the inlet.
+          const bandWidth = 18 + (30 * (1 - approach) + 35 * Math.sin(Math.PI * approach * 0.85)) * fanScale;
+          const inletWidth = smooth(clamp((1 - approach) / 0.15));
+          const grain = particle.spread * bandWidth * inletWidth
+            + Math.sin(approach * 14 + particle.drift + time) * separation * 3 * inletWidth;
+          const offset = (origin * (1 - separation) + band * separation + drift) * taper + grain;
           const x = beam + (targetX - beam) * travel;
           const y = mid + (inletY - mid) * smooth(approach) + offset
             + smooth(mixing) * (localLevel + 6 - inletY);
-          context.globalAlpha = (0.34 + particle.brightness * 0.60) * (1 - 0.8 * mixing);
+          context.globalAlpha = (0.39 + particle.brightness * 0.58) * (1 - 0.8 * mixing);
           context.fillStyle = approach < 0.12 + particle.brightness * 0.27 ? "#6322cf" : fields[particle.lane].color;
           context.fillRect(x, y, particle.size * (1 + approach * 0.28), particle.size);
           if (particle.size > 2.55 && particle.brightness > 0.62) {
@@ -284,7 +287,7 @@ export default function TopologyTransform() {
   }, []);
 
   return (
-    <section className={styles.section} aria-label="Database cards become particles that fill the Polybase reservoir">
+    <section className={styles.section} aria-label="Database cards become particles that fill the Pollybase reservoir">
       <div className={styles.stage} ref={stage} aria-hidden="true">
         {cards.map((card, index) => (
           <div className={styles.source} key={card.name} ref={(element) => { incoming.current[index] = element; }}>
@@ -298,7 +301,7 @@ export default function TopologyTransform() {
         <div className={styles.reservoirBrand}>
           <Image
             className="brand-image"
-            src="/polybase-wordmark.png"
+            src="/pollybase-wordmark.png"
             alt=""
             width={548}
             height={154}

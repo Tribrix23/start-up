@@ -3,11 +3,11 @@ import Link from "next/link";
 
 export default function Brand() {
   return (
-    <Link className="brand" href="/" aria-label="Polybase home">
+    <Link className="brand" href="/" aria-label="Pollybase home">
       <Image
         className="brand-image"
-        src="/polybase-wordmark.png"
-        alt="Polybase"
+        src="/pollybase-wordmark.png"
+        alt="Pollybase"
         width={548}
         height={154}
         sizes="105px"

@@ -16,7 +16,7 @@ export default function PricingPage() {
       <section className={styles.intro}>
         <div>
           <h1>Predictable control plane pricing</h1>
-          <p>Connect your own AWS RDS, Neon, Supabase, or MongoDB Atlas instances. Pay Polybase for orchestration. Your database provider bills you separately for storage.</p>
+          <p>Connect your own AWS RDS, Neon, Supabase, or MongoDB Atlas instances. Pay Pollybase for orchestration. Your database provider bills you separately for storage.</p>
         </div>
         <div className={styles.toggle} role="group" aria-label="Billing interval">
           <button type="button" aria-pressed={billing === "monthly"} onClick={() => setBilling("monthly")}>Monthly</button>

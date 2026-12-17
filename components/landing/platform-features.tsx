@@ -16,7 +16,7 @@ export default function PlatformFeatures({ showFeature, onOpenDocs }: PlatformFe
   const [copied, setCopied] = useState(false);
   async function copyCommand() {
     try {
-      await navigator.clipboard.writeText("polybase agent up");
+      await navigator.clipboard.writeText("pollybase agent up");
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -111,9 +111,9 @@ export default function PlatformFeatures({ showFeature, onOpenDocs }: PlatformFe
             <button
               className="command-pill"
               onClick={copyCommand}
-              aria-label="Copy polybase agent up command"
+              aria-label="Copy pollybase agent up command"
             >
-              <span className="dollar">$</span> polybase{" "}
+              <span className="dollar">$</span> pollybase{" "}
               <span className="indigo">agent up</span>
               {copied ? <Check size={12} /> : <Copy size={12} />}
             </button>

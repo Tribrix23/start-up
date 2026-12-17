@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import SiteShell from "@/components/site/site-shell";
+import { connection } from "next/server";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -16,7 +17,7 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Polybase — Distributed Database Control Plane",
+  title: "Pollybase — Distributed Database Control Plane",
   icons: {
     icon: { url: "/icon.png?v=4", type: "image/png", sizes: "32x32" },
     apple: "/icon.png",
@@ -25,7 +26,8 @@ export const metadata: Metadata = {
     "Unify your databases. Scale without lock-in. Connect PostgreSQL, MySQL, MongoDB, and analytical engines through one distributed database control plane.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  await connection();
   return (
     <html
       lang="en"
