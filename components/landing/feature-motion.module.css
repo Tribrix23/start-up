@@ -1,0 +1,95 @@
+.art {
+  position: absolute;
+  right: 16px;
+  top: 10px;
+  width: 68px;
+  height: 45px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(5px) scale(0.92);
+  transition: opacity 220ms ease, transform 280ms ease;
+}
+
+.art i { position: absolute; display: block; animation-play-state: paused; }
+
+.card:is(:hover, :focus-visible) .art {
+  opacity: 1;
+  transform: none;
+}
+
+.card:is(:hover, :focus-visible) .art i { animation-play-state: running; }
+
+.shards {
+  background: radial-gradient(ellipse, #b49af128, transparent 70%);
+}
+
+.shards i {
+  --outline: polygon(42% 0%, 93% 20%, 81% 77%, 40% 100%, 5% 59%);
+  --morph: polygon(56% 5%, 100% 35%, 73% 94%, 30% 90%, 5% 45%);
+  width: 25px;
+  height: 34px;
+  left: 22px;
+  top: 3px;
+  clip-path: var(--outline);
+  background: linear-gradient(130deg, #fff 3%, #b4a4debb 27%, #ede7fa51 39%, #fdfaff26 60%, #a38fd5d4 100%);
+  backdrop-filter: blur(3px);
+  animation: drift 3.4s ease-in-out infinite alternate paused;
+}
+
+.shards i::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  clip-path: inherit;
+  background: linear-gradient(150deg, #fff9, #fff0 42%, #a18bc438 43%, #fff7 71%, #bca8ed44);
+}
+
+.shards i:first-child { width: 19px; height: 25px; left: 5px; top: 14px; animation-delay: -1.2s; --angle: -27deg; }
+.shards i:nth-child(2) { --angle: 17deg; }
+.shards i:last-child { width: 14px; height: 21px; left: 49px; top: 17px; animation-delay: -2.3s; --angle: 38deg; }
+
+@keyframes drift {
+  from { clip-path: var(--outline); transform: translateY(2px) rotate(var(--angle)); }
+  to { clip-path: var(--morph); transform: translateY(-5px) rotate(calc(var(--angle) + 16deg)); }
+}
+
+.replication::before {
+  content: "";
+  position: absolute;
+  inset: 22px 10px auto;
+  height: 1px;
+  background: #b9adea;
+}
+
+.replication i { top: 14px; width: 17px; height: 17px; border: 1px solid #b1a0e1; border-radius: 5px; background: #f2eeff; }
+.replication i:first-child { left: 3px; }
+.replication i:nth-child(2) { right: 3px; }
+.replication i:last-child { top: 19px; left: 15px; width: 7px; height: 7px; border: 0; background: #7756d7; animation: packet 1.65s ease-in-out infinite paused; }
+
+@keyframes packet {
+  0%, 8% { opacity: 0; transform: translateX(0) scale(0.65); }
+  22% { opacity: 1; }
+  78% { opacity: 1; transform: translateX(33px); }
+  100% { opacity: 0; transform: translateX(38px) scale(0.7); }
+}
+
+.query { border: 1px solid #ddcff8; border-radius: 6px; background: #faf7ff; width: 58px; height: 32px; top: 16px; }
+.query i { left: 8px; top: 8px; width: 27px; height: 2px; border-radius: 2px; background: #a992e0; box-shadow: 0 6px #ccb9ed, 0 12px #bba5e8; }
+.query i:nth-child(2) { left: 38px; width: 9px; opacity: 0.55; }
+.query i:last-child { top: 4px; bottom: 4px; width: 2px; height: auto; box-shadow: 0 0 6px #ab8ef7; background: #9365ed; animation: scan 1.85s ease-in-out infinite alternate paused; }
+@keyframes scan { to { transform: translateX(40px); } }
+
+.warehouse i { left: 15px; top: 5px; width: 39px; height: 22px; border: 1px solid #c8b7ed; border-radius: 5px; background: linear-gradient(135deg, #fff, #e7dafb); transform: rotate(-22deg) skewX(22deg); animation: stack 2.2s ease-in-out infinite alternate paused; }
+.warehouse i:first-child { top: 21px; --lift: 0px; }
+.warehouse i:nth-child(2) { top: 14px; --lift: -4px; }
+.warehouse i:last-child { top: 7px; --lift: -8px; }
+@keyframes stack { to { transform: translateY(var(--lift)) rotate(-22deg) skewX(22deg); } }
+
+@media (min-width: 641px) {
+  .card { position: relative; }
+  .card :global(.card-heading) { min-height: 32px; padding-right: 55px; }
+  .card:is(:hover, :focus-visible) :global(.feature-arrow) { opacity: 0; }
+}
+
+@media (max-width: 640px) { .art { display: none; } }
+@media (prefers-reduced-motion: reduce) { .art, .art i { animation: none !important; transition: none; } }

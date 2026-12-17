@@ -1,0 +1,400 @@
+"use client";
+
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ArrowRight, CaretDown, Code, Database, GridFour, List, LockKey, TerminalWindow, X } from "@phosphor-icons/react";
+import Brand from "@/components/brand/polybase-brand";
+import { features } from "@/lib/landing/content";
+
+type Panel = "start" | "signin" | "docs" | "sales" | "faq";
+type PlanSelection = { plan: string; billing?: "monthly" | "annual" };
+type SiteActions = { open: (panel: Panel, selection?: PlanSelection) => void; showFeature: (index: number) => void };
+const Actions = createContext<SiteActions | null>(null);
+
+export function useSiteActions() {
+  const actions = useContext(Actions);
+  if (!actions) throw new Error("Site actions require the site shell.");
+  return actions;
+}
+
+export default function SiteShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [panel, setPanel] = useState<Panel>("start");
+  const [menu, setMenu] = useState<"product" | "developers" | null>(null);
+  const [mobile, setMobile] = useState(false);
+  const [feature, setFeature] = useState<number | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [selection, setSelection] = useState<PlanSelection>();
+  function open(next: Panel, plan?: PlanSelection) {
+    setSelection(plan);
+    setPanel(next);
+    setFeature(null);
+    setMenu(null);
+    setMobile(false);
+    setSaved(false);
+    setSaveError("");
+    dialog.current?.showModal();
+  }
+  function showFeature(index: number) {
+    setFeature(index);
+    setMenu(null);
+    dialog.current?.showModal();
+  }
+
+
+  return (
+    <Actions.Provider value={{ open, showFeature }}>
+      <header className="site-header">
+        <div className="nav-container">
+          <div className="nav-left">
+            <Brand />
+            <nav className="desktop-nav" aria-label="Primary">
+              <div className="nav-dropdown">
+                <button
+                  className="nav-link"
+                  aria-expanded={menu === "product"}
+                  onClick={() => setMenu(menu === "product" ? null : "product")}
+                >
+                  Product <CaretDown size={12} />
+                </button>
+                {menu === "product" && (
+                  <div className="dropdown">
+                    <Link href="/#platform" onClick={() => setMenu(null)}>
+                      <Database size={18} />
+                      <span>
+                        Platform overview
+                        <small>Your databases, connected.</small>
+                      </span>
+                    </Link>
+                    <button onClick={() => showFeature(0)}>
+                      <GridFour size={18} />
+                      <span>
+                        Distributed infrastructure
+                        <small>Explore sharding and replication.</small>
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="nav-dropdown">
+                <button
+                  className="nav-link"
+                  aria-expanded={menu === "developers"}
+                  onClick={() =>
+                    setMenu(menu === "developers" ? null : "developers")
+                  }
+                >
+                  Developers <CaretDown size={12} />
+                </button>
+                {menu === "developers" && (
+                  <div className="dropdown">
+                    <button onClick={() => open("docs")}>
+                      <TerminalWindow size={18} />
+                      <span>
+                        Quickstart<small>Meet your new control plane.</small>
+                      </span>
+                    </button>
+                    <button onClick={() => showFeature(2)}>
+                      <Code size={18} />
+                      <span>
+                        Query Studio<small>One workspace for your data.</small>
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+              <Link className="nav-link" href="/pricing" aria-current={pathname === "/pricing" ? "page" : undefined}>Pricing</Link>
+              <button className="nav-link" onClick={() => open("docs")}>
+                Docs
+              </button>
+              <button className="nav-link" onClick={() => open("faq")}>
+                FAQ
+              </button>
+            </nav>
+          </div>
+          <div className="nav-actions">
+            <button
+              className="button button-small sign-in"
+              onClick={() => open("signin")}
+            >
+              Sign in
+            </button>
+            <button
+              className="button button-primary button-small"
+              onClick={() => open("start")}
+            >
+              Start your cluster
+            </button>
+            <button
+              className="mobile-toggle"
+              aria-label={mobile ? "Close navigation" : "Open navigation"}
+              aria-expanded={mobile}
+              onClick={() => setMobile(!mobile)}
+            >
+              {mobile ? <X size={22} /> : <List size={22} />}
+            </button>
+          </div>
+        </div>
+        {mobile && (
+          <nav className="mobile-nav" aria-label="Mobile navigation">
+            <Link href="/#platform" onClick={() => setMobile(false)}>
+              Product
+            </Link>
+            <Link href="/pricing" aria-current={pathname === "/pricing" ? "page" : undefined} onClick={() => setMobile(false)}>Pricing</Link>
+            {(["docs", "faq", "signin"] as const).map((item) => (
+              <button key={item} onClick={() => open(item)}>
+                {item === "docs"
+                  ? "Documentation"
+                  : item === "signin"
+                    ? "Sign in"
+                    : "FAQ"}
+              </button>
+            ))}
+          </nav>
+        )}
+      </header>
+
+      {children}
+      <footer className="site-footer">
+        <div className="footer-container">
+          <div className="footer-brand">
+            <Brand />
+            <span>Infrastructure without boundaries.</span>
+          </div>
+          <div className="footer-links">
+            <button onClick={() => open("docs")}>Documentation</button>
+            <Link href="/pricing">Pricing</Link>
+            <button onClick={() => open("faq")}>FAQ</button>
+            <span className="footer-divider" />
+            <span>© 2026 Polybase</span>
+          </div>
+        </div>
+      </footer>
+
+      <dialog
+        ref={dialog}
+        className="dialog"
+        aria-label={
+          feature !== null ? features[feature].title : `${panel} information`
+        }
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dialog.current?.close();
+        }}
+      >
+        <div className="dialog-body">
+          <button
+            className="dialog-close"
+            aria-label="Close dialog"
+            onClick={() => dialog.current?.close()}
+          >
+            <X size={20} />
+          </button>
+          {feature !== null ? (
+            <>
+              <div className="dialog-icon">
+                <Database size={24} />
+              </div>
+              <h2>{features[feature].title}</h2>
+              <p>{features[feature].detail}</p>
+              <button
+                className="button button-primary"
+                onClick={() => open("start")}
+              >
+                Configure a cluster <ArrowRight size={15} />
+              </button>
+            </>
+          ) : panel === "start" ? (
+            <>
+              <div className="dialog-icon">
+                <Database size={24} />
+              </div>
+              <h2>
+                {saved
+                  ? "Your cluster draft is ready."
+                  : "Start with your infrastructure."}
+              </h2>
+              {saved ? (
+                <>
+                  <p>
+                    Your configuration is saved in this browser. Connecting
+                    providers and deploying a cluster requires a connected
+                    Polybase backend.
+                  </p>
+                  <button
+                    className="button"
+                    onClick={() => dialog.current?.close()}
+                  >
+                    Back to the platform
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>
+                    {selection ? `Create a local draft for ${selection.plan}${selection.billing ? ` with ${selection.billing} billing` : ""}.` : "Create a local configuration draft for your first cluster."}
+                  </p>
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const data = new FormData(event.currentTarget);
+                      try {
+                        localStorage.setItem(
+                          "polybase-cluster-draft",
+                          JSON.stringify({ ...Object.fromEntries(data), ...selection }),
+                        );
+                        setSaved(true);
+                      } catch {
+                        setSaveError(
+                          "Your browser could not save this draft. Please allow local storage and try again.",
+                        );
+                      }
+                    }}
+                  >
+                    <label>
+                      Cluster name
+                      <input
+                        name="name"
+                        placeholder="production-cluster"
+                        required
+                        pattern="[a-zA-Z0-9-]+"
+                        title="Use letters, numbers, and hyphens"
+                        maxLength={60}
+                      />
+                    </label>
+                    <div className="form-grid">
+                      <label>
+                        Database
+                        <select name="database">
+                          <option>PostgreSQL</option>
+                          <option>MySQL</option>
+                          <option>MongoDB</option>
+                        </select>
+                      </label>
+                      <label>
+                        Provider
+                        <select name="provider">
+                          <option>AWS RDS</option>
+                          <option>Neon</option>
+                          <option>Supabase</option>
+                          <option>MongoDB Atlas</option>
+                          <option>Self-hosted</option>
+                        </select>
+                      </label>
+                    </div>
+                    {saveError && <p role="alert">{saveError}</p>}
+                    <button className="button button-primary" type="submit">
+                      Save cluster draft <ArrowRight size={15} />
+                    </button>
+                    <small className="form-note">
+                      Saved locally. No infrastructure is provisioned.
+                    </small>
+                  </form>
+                </>
+              )}
+            </>
+          ) : panel === "docs" ? (
+            <>
+              <div className="dialog-icon">
+                <TerminalWindow size={24} />
+              </div>
+              <h2>A familiar stack. One control plane.</h2>
+              <p>Plan your first Polybase cluster in three steps.</p>
+              <ol className="docs-steps">
+                <li>
+                  <strong>Connect your databases</strong>
+                  <span>
+                    Choose PostgreSQL, MySQL, or MongoDB and identify the
+                    providers you want to connect.
+                  </span>
+                </li>
+                <li>
+                  <strong>Choose your topology</strong>
+                  <span>
+                    Plan distribution, mirroring, or a warehouse. Validate
+                    capacity and recovery objectives before deploying.
+                  </span>
+                </li>
+                <li>
+                  <strong>Run an agent in your VPC</strong>
+                  <span>
+                    Agents execute approved changes inside your private network
+                    over mTLS.
+                  </span>
+                </li>
+              </ol>
+              <div className="notice">
+                This preview includes the landing page and local configuration
+                drafts. Agent installation and provider connections need a
+                backend integration.
+              </div>
+              <button
+                className="button button-primary"
+                onClick={() => open("start")}
+              >
+                Create a configuration draft <ArrowRight size={15} />
+              </button>
+            </>
+          ) : panel === "faq" ? (
+            <>
+              <h2>A little more clarity.</h2>
+              <div className="faq-list">
+                {[
+                  [
+                    "Do I need to move my databases?",
+                    "The design centers on connecting your existing databases across providers. Your infrastructure remains in your own accounts.",
+                  ],
+                  [
+                    "What is a RAID-inspired topology?",
+                    "It applies distribution and mirroring concepts to database nodes, allowing you to plan capacity and redundancy across providers.",
+                  ],
+                  [
+                    "Where do agents run?",
+                    "Agents are designed to run inside your private VPC, using mTLS to communicate with the control plane.",
+                  ],
+                  [
+                    "Can I deploy from this preview?",
+                    "This build supports local configuration drafts. Live deployment, authentication, and provider connections require a backend integration.",
+                  ],
+                ].map(([question, answer]) => (
+                  <details key={question}>
+                    <summary>{question}</summary>
+                    <p>{answer}</p>
+                  </details>
+                ))}
+              </div>
+            </>
+          ) : panel === "sales" ? (
+            <>
+              <div className="dialog-icon"><GridFour size={24} /></div>
+              <h2>Enterprise inquiries</h2>
+              <p>A sales contact hasn’t been configured for this preview. You can save an Enterprise cluster draft locally to capture your requirements.</p>
+              <button className="button button-primary" onClick={() => open("start", { plan: "Enterprise" })}>
+                Save an Enterprise draft <ArrowRight size={15} />
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="dialog-icon">
+                <LockKey size={24} />
+              </div>
+              <h2>Your control plane awaits.</h2>
+              <p>
+                Account sign-in will be available when an authentication
+                provider is connected. For now, explore the platform or save a
+                cluster configuration locally.
+              </p>
+              <button
+                className="button button-primary"
+                onClick={() => open("start")}
+              >
+                Create a local draft <ArrowRight size={15} />
+              </button>
+            </>
+          )}
+        </div>
+      </dialog>
+    </Actions.Provider>
+  );
+}

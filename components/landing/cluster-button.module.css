@@ -1,0 +1,45 @@
+.button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(160deg, #3f2ac2, #4c2ac4 60%, #6729bf);
+  border-color: #6946df;
+}
+
+.button:hover {
+  background: linear-gradient(160deg, #4020b4, #5430c8 60%, #712bd6);
+  border-color: #815aff;
+}
+
+.flames {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: end;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.76;
+}
+
+.column {
+  display: block;
+  height: var(--flame-height);
+  background: linear-gradient(to top, #a44bf9 0 30%, #8649ee 30% 65%, #7650ee 65%);
+  transform-origin: center bottom;
+  animation: pixel-fire var(--flame-speed) steps(5, end) var(--flame-delay) infinite alternate;
+}
+
+.label {
+  position: relative;
+  text-shadow: 0 1px 3px #240b61;
+}
+
+@keyframes pixel-fire {
+  from { transform: scaleY(0.38); opacity: 0.62; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .column { animation: none; }
+}
