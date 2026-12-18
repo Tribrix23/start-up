@@ -73,7 +73,7 @@ export default function DashboardShell({ userId, children }: { userId: string; c
 
   return <DashboardContext.Provider value={{ userId, drafts, addDraft }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme}>
     <header className={styles.header} data-dashboard-header>
-      <div className={styles.identity}><Brand /><span className={styles.separator}>/</span>{clusterId ? <><WorkspaceSwitcher clusterId={clusterId} /><Link className={workspaceStyles.headerConnect} href={workspacePath(userId, clusterId, "databases") + (search.get("preview") === "connected" ? "&preview=connected" : "")}><ConnectionIcon />Connect database</Link></> : <Link href={clusterPath(userId)} className={styles.pageLabel}>Dashboard</Link>}</div>
+      <div className={styles.identity}><Brand /><span className={styles.separator}>/</span>{clusterId ? <><WorkspaceSwitcher clusterId={clusterId} /><Link className={workspaceStyles.headerConnect} href={workspacePath(userId, clusterId, "connect") + (search.get("preview") === "connected" ? "&preview=connected" : "")}><ConnectionIcon />Connect database</Link></> : <Link href={clusterPath(userId)} className={styles.pageLabel}>Dashboard</Link>}</div>
       <div className={styles.actions}>
         <nav className={styles.shortcutDock} aria-label="Dashboard shortcuts">
           <DashboardTools />
@@ -95,3 +95,4 @@ export default function DashboardShell({ userId, children }: { userId: string; c
     </header>{children}
   </div></DashboardContext.Provider>;
 }
+

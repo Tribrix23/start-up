@@ -1,0 +1,47 @@
+.trigger > svg { flex-shrink: 0; transform-origin: center; }
+.trigger [data-part] { transform-box: fill-box; transform-origin: center; }
+.trigger [data-part=policy-flow], .trigger [data-part=energy-flow], .trigger [data-part=table-scan] { opacity: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .trigger:hover [data-part=tile] { animation: tileActivity 1100ms ease-in-out infinite; }
+  .trigger:hover [data-part=tile]:nth-child(2) { animation-delay: 140ms; }
+  .trigger:hover [data-part=tile]:nth-child(3) { animation-delay: 280ms; }
+  .trigger:hover [data-part=tile]:nth-child(4) { animation-delay: 420ms; }
+  .trigger:hover [data-part=database-layer] { animation: databaseSync 900ms ease-in-out infinite; }
+  .trigger:hover [data-part=database-layer]:last-child { animation-delay: 180ms; }
+  .trigger:hover [data-part=policy-flow] { opacity: 1; stroke-width: 2.5; stroke-dasharray: 4 24; animation: policyFlow 1000ms linear infinite; }
+  .trigger:hover [data-part=energy-flow] { opacity: 1; stroke-width: 2.5; stroke-dasharray: 10 65; animation: energyFlow 850ms linear infinite; }
+  .trigger:hover [data-part=table-scan] { animation: tableScan 1000ms ease-in-out infinite; }
+  .trigger:hover [data-part=arrow-out] { animation: arrowOut 850ms ease-in-out infinite; }
+  .trigger:hover [data-part=arrow-in] { animation: arrowIn 850ms ease-in-out infinite; }
+  .trigger:hover [data-part=chart-line] { stroke-dasharray: 24; animation: chartDraw 1200ms ease-out infinite; }
+  .trigger:hover [data-part=log-line] { animation: logStream 1000ms ease-in-out infinite; }
+  .trigger:hover [data-part=log-line]:nth-of-type(3) { animation-delay: 150ms; }
+  .trigger:hover [data-part=log-line]:nth-of-type(4) { animation-delay: 300ms; }
+  .trigger[data-icon-motion=settings]:hover > svg { animation: gearSpin 1600ms linear infinite; }
+  .trigger:hover [data-part=slider] { animation: sliderAdjust 1100ms ease-in-out infinite; }
+  .trigger:hover [data-part=slider]:nth-of-type(2) { animation-name: sliderBack; }
+  .trigger:hover [data-part=slider]:nth-of-type(3) { animation-delay: 150ms; }
+  .trigger:hover [data-part=shield-check] { stroke-dasharray: 14; animation: checkDraw 1100ms ease-out infinite; }
+  .trigger:hover [data-part=key-shaft] { animation: keyEngage 1000ms ease-in-out infinite; }
+  .trigger:hover [data-part=puzzle-tab] { animation: puzzleConnect 1000ms ease-in-out infinite; }
+}
+@keyframes tileActivity { 35% { transform: translateY(-1px) scale(.78); opacity: .55; } 70%,100% { transform: none; opacity: 1; } }
+@keyframes databaseSync { 50% { transform: translateY(1.5px); opacity: .45; } }
+@keyframes policyFlow { to { stroke-dashoffset: -28; } }
+@keyframes energyFlow { to { stroke-dashoffset: -75; } }
+@keyframes tableScan { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .85; } 80% { opacity: .85; } 100% { transform: translateY(8px); opacity: 0; } }
+@keyframes arrowOut { 50% { transform: translateX(2px); } }
+@keyframes arrowIn { 50% { transform: translateX(-2px); } }
+@keyframes chartDraw { 0% { stroke-dashoffset: 24; } 65%,100% { stroke-dashoffset: 0; } }
+@keyframes logStream { 35% { transform: translateX(1.5px); opacity: .35; } 75%,100% { transform: none; opacity: 1; } }
+@keyframes gearSpin { to { transform: rotate(360deg); } }
+@keyframes sliderAdjust { 50% { transform: translateX(3px); } }
+@keyframes sliderBack { 50% { transform: translateX(-3px); } }
+@keyframes checkDraw { 0% { stroke-dashoffset: 14; } 55%,100% { stroke-dashoffset: 0; } }
+@keyframes keyEngage { 50% { transform: translate(-1.5px,-1.5px); } }
+@keyframes puzzleConnect { 50% { transform: translateX(1.5px); } }
+@media (prefers-reduced-motion: reduce) {
+  .trigger[data-icon-motion]:hover > svg, .trigger:hover [data-part] { animation: none; transform: none; }
+  .trigger:hover [data-part] { stroke-dasharray: none; }
+  .trigger:hover [data-part=policy-flow], .trigger:hover [data-part=energy-flow], .trigger:hover [data-part=table-scan] { opacity: 0; }
+}

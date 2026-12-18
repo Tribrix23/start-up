@@ -1,15 +1,16 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Copy, Key, Plus, PuzzlePiece, ShieldCheck, SlidersHorizontal, X } from "@phosphor-icons/react";
+import { Copy, Plus, X } from "@phosphor-icons/react";
 import styles from "./workspace-settings.module.css";
+import motion from "./navigation-motion.module.css";
+import NavigationIcon from "./navigation-icon";
 
 const sections = [
-  { id: "general", label: "General", Icon: SlidersHorizontal },
-  { id: "security", label: "Security", Icon: ShieldCheck },
-  { id: "keys", label: "API Keys", Icon: Key },
-  { id: "integrations", label: "Integrations", Icon: PuzzlePiece },
+  { id: "general", label: "General" },
+  { id: "security", label: "Security" },
+  { id: "keys", label: "API Keys" },
+  { id: "integrations", label: "Integrations" },
 ] as const;
 
 const integrations = [
@@ -19,7 +20,7 @@ const integrations = [
   { name: "Custom Webhook", description: "Signed HTTPS payloads for cluster lifecycle events." },
 ];
 
-export default function WorkspaceSettings({ name, clusterId, homeHref }: { name: string; clusterId: string; homeHref: string }) {
+export default function WorkspaceSettings({ name, clusterId }: { name: string; clusterId: string }) {
   const [selected, setSelected] = useState(0);
   const [saved, setSaved] = useState({ name, description: "", region: "us-east-1", maintenance: "sunday" });
   const [draft, setDraft] = useState(saved);
@@ -36,10 +37,10 @@ export default function WorkspaceSettings({ name, clusterId, homeHref }: { name:
   }
   return <div className={styles.workspace}>
     <aside className={styles.navigation} aria-label="Cluster settings navigation">
-      <div className={styles.navHeader}><Link href={homeHref}><ArrowLeft size={16} />Back to cluster</Link><strong>Cluster Settings</strong></div>
+      <div className={styles.navHeader}><strong>Cluster Settings</strong></div>
       <span className={styles.category}>Configuration</span>
       <div className={styles.tabs} role="tablist" aria-label="Settings sections" aria-orientation="vertical">
-        {sections.map(({ id: sectionId, label, Icon }, index) => <button type="button" key={sectionId} role="tab" id={`${id}-tab-${sectionId}`} aria-selected={selected === index} aria-controls={`${id}-panel-${sectionId}`} tabIndex={selected === index ? 0 : -1} ref={node => { tabs.current[index] = node; }} onClick={() => setSelected(index)} onKeyDown={event => {
+        {sections.map(({ id: sectionId, label }, index) => <button type="button" key={sectionId} className={motion.trigger} data-icon-motion={sectionId} role="tab" id={`${id}-tab-${sectionId}`} aria-selected={selected === index} aria-controls={`${id}-panel-${sectionId}`} tabIndex={selected === index ? 0 : -1} ref={node => { tabs.current[index] = node; }} onClick={() => setSelected(index)} onKeyDown={event => {
           let next = index;
           if (event.key === "ArrowDown") next = (index + 1) % sections.length;
           else if (event.key === "ArrowUp") next = (index + sections.length - 1) % sections.length;
@@ -47,7 +48,7 @@ export default function WorkspaceSettings({ name, clusterId, homeHref }: { name:
           else if (event.key === "End") next = sections.length - 1;
           else return;
           event.preventDefault(); setSelected(next); tabs.current[next]?.focus();
-        }}><Icon size={18} />{label}</button>)}
+        }}><NavigationIcon name={sectionId} />{label}</button>)}
       </div>
     </aside>
     <div className={styles.content}>

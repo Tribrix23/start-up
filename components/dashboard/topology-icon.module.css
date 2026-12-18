@@ -1,12 +1,16 @@
 .icon { flex-shrink: 0; overflow: visible; }
-.network { transform-origin: 12px 12px; transition: transform 250ms cubic-bezier(.77,0,.175,1); }
-.top, .left, .right { transition: transform 250ms cubic-bezier(.77,0,.175,1); }
+.network { transform-origin: 128px 128px; transition: transform 250ms cubic-bezier(.77,0,.175,1); }
 @media (hover: hover) and (pointer: fine) {
-  :global(a:hover) > .icon .network { transform: rotate(120deg); }
-  :global(a:hover) > .icon .top { transform: translateY(-1px); }
-  :global(a:hover) > .icon .left { transform: translate(-1px, 1px); }
-  :global(a:hover) > .icon .right { transform: translate(1px, 1px); }
+  :global(a:hover) > .icon .network { transform: rotate(18deg); }
+  :global(a:hover) > .icon .top { animation: driftTop 900ms ease-in-out infinite; }
+  :global(a:hover) > .icon .upperRight { animation: driftUpperRight 900ms ease-in-out infinite; }
+  :global(a:hover) > .icon .left { animation: driftLeft 900ms ease-in-out infinite; }
+  :global(a:hover) > .icon .right { animation: driftRight 900ms ease-in-out infinite; }
 }
+@keyframes driftTop { 50% { transform: translate(-5px,-6px); } }
+@keyframes driftUpperRight { 50% { transform: translate(6px,-4px); } }
+@keyframes driftLeft { 50% { transform: translate(-6px,5px); } }
+@keyframes driftRight { 50% { transform: translate(5px,6px); } }
 @media (prefers-reduced-motion: reduce) {
-  .icon .network, .icon .top, .icon .left, .icon .right { transform: none !important; transition: none; }
+  .icon .network, .icon .top, .icon .upperRight, .icon .left, .icon .right { transform: none !important; transition: none; animation: none !important; }
 }
