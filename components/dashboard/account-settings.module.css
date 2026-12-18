@@ -883,7 +883,53 @@
   color: var(--dashboard-muted, #64748b);
 }
 
+.paymentChoicesGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.paymentChoice {
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--dashboard-border, #e2e8f0);
+  background: var(--dashboard-surface, #fff);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.paymentChoice:hover {
+  background: var(--dashboard-subtle, #f8fafc);
+}
+
+.paymentChoiceSelected {
+  border: 2px solid #4f46e5;
+  padding: 13px;
+  background: var(--dashboard-subtle, #eef2ff);
+}
+
+.paymentChoiceTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.securityCodeIcon {
+  position: absolute;
+  right: 12px;
+  color: var(--dashboard-muted, #64748b);
+  pointer-events: none;
+}
+
 @media (max-width: 640px) {
+  .paymentChoicesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .threeColGrid,
   .twoColGrid {
     grid-template-columns: 1fr;

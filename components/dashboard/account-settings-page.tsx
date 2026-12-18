@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowsClockwise, CaretDown, Check, Copy, CreditCard, DeviceMobile, Key, Lock, Password, Plus, TerminalWindow, X } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowsClockwise, Check, CheckCircle, Copy, CreditCard, DeviceMobile, Key, Lock, Password, Plus, Question, TerminalWindow, X } from "@phosphor-icons/react";
 import { workspacePath } from "@/lib/dashboard/cluster-config";
 import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
 import { useDashboard } from "./dashboard-shell";
@@ -135,10 +135,6 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
   const [githubConnected, setGithubConnected] = useState(false);
   const [activityFilter, setActivityFilter] = useState("All events");
 
-  const paymentDropdownRef = useRef<HTMLDivElement>(null);
-  const [paymentMenuOpen, setPaymentMenuOpen] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("card");
-  const [cardHolder, setCardHolder] = useState("");
   const [cardNumber, setCardNumber] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
   const [cardCvc, setCardCvc] = useState("");
@@ -146,26 +142,16 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
   const [gcashNumber, setGcashNumber] = useState("");
   const [gcashName, setGcashName] = useState("");
   const [gpayEmail, setGpayEmail] = useState("");
+  const [isBusinessPurchase, setIsBusinessPurchase] = useState(true);
+  const [orgName, setOrgName] = useState("");
+  const [billingRegion, setBillingRegion] = useState("Philippines");
+  const [billingAddress, setBillingAddress] = useState("");
+  const [taxIdType, setTaxIdType] = useState("Philippines - PH TIN");
+  const [taxIdNumber, setTaxIdNumber] = useState("");
   const [setDefaultPayment, setSetDefaultPayment] = useState(true);
+  const [useOrgPrimaryAddress, setUseOrgPrimaryAddress] = useState(true);
   const [savedPaymentLabel, setSavedPaymentLabel] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!paymentMenuOpen) return;
-    function onOutside(e: PointerEvent) {
-      if (e.target instanceof Node && !paymentDropdownRef.current?.contains(e.target)) {
-        setPaymentMenuOpen(false);
-      }
-    }
-    function onEsc(e: KeyboardEvent) {
-      if (e.key === "Escape") setPaymentMenuOpen(false);
-    }
-    document.addEventListener("pointerdown", onOutside);
-    document.addEventListener("keydown", onEsc);
-    return () => {
-      document.removeEventListener("pointerdown", onOutside);
-      document.removeEventListener("keydown", onEsc);
-    };
-  }, [paymentMenuOpen]);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>("card");
 
   const cardDigits = cardNumber.replace(/\D/g, "");
   const detectedBrand = /^4/.test(cardDigits)
@@ -175,12 +161,11 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
     : "unknown";
 
   const PAYMENT_OPTIONS: { id: PaymentMethodType; title: string; subtitle: string }[] = [
-    { id: "card", title: "Credit or debit card", subtitle: "Visa or Mastercard" },
-    { id: "paypal", title: "PayPal", subtitle: "Link your PayPal account" },
-    { id: "gcash", title: "GCash", subtitle: "Pay with your GCash e-wallet" },
-    { id: "gpay", title: "Google Pay", subtitle: "Express checkout with Google Pay" },
+    { id: "card", title: "Card", subtitle: "Visa / Mastercard" },
+    { id: "paypal", title: "PayPal", subtitle: "PayPal account" },
+    { id: "gcash", title: "GCash", subtitle: "PH e-wallet" },
+    { id: "gpay", title: "Google Pay", subtitle: "Express wallet" },
   ];
-  const currentPaymentOption = PAYMENT_OPTIONS.find((o) => o.id === paymentMethod) ?? PAYMENT_OPTIONS[0];
 
   function handleSavePaymentMethod() {
     if (paymentMethod === "card") {
@@ -1033,62 +1018,39 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
 
               <form className={styles.card} onSubmit={(e) => { e.preventDefault(); handleSavePaymentMethod(); }}>
                 <div className={styles.modalBody} style={{ padding: 24, gap: 20 }}>
-                  <div className={styles.paymentDropdown} ref={paymentDropdownRef}>
-                    <span id="payment-method-label" className={styles.fieldLabel}>Payment method</span>
-                    <button
-                      type="button"
-                      aria-haspopup="listbox"
-                      aria-expanded={paymentMenuOpen}
-                      aria-labelledby="payment-method-label"
-                      className={styles.paymentTrigger}
-                      onClick={() => setPaymentMenuOpen(!paymentMenuOpen)}
-                    >
-                      <div className={styles.paymentTriggerLeft}>
-                        <div className={styles.paymentLogoBox}>
-                          <PaymentLogo type={paymentMethod} />
-                        </div>
-                        <div className={styles.fieldMeta}>
-                          <span className={styles.fieldLabel}>{currentPaymentOption.title}</span>
-                          <span className={styles.fieldHint}>{currentPaymentOption.subtitle}</span>
-                        </div>
-                      </div>
-                      <CaretDown size={18} style={{ color: "var(--dashboard-muted, #64748b)", transform: paymentMenuOpen ? "rotate(180deg)" : "none", transition: "transform 120ms ease-out" }} aria-hidden="true" />
-                    </button>
-
-                    {paymentMenuOpen && (
-                      <div role="listbox" aria-labelledby="payment-method-label" className={styles.paymentMenu}>
-                        {PAYMENT_OPTIONS.map((opt) => (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div className={styles.pageHeaderRow}>
+                      <span className={styles.fieldLabel}>Payment method</span>
+                      <span className={styles.fieldHint}>Ensure CVC and postal code match your card’s records.</span>
+                    </div>
+                    <div className={styles.paymentChoicesGrid} role="radiogroup" aria-label="Choose payment method">
+                      {PAYMENT_OPTIONS.map((opt) => {
+                        const selected = paymentMethod === opt.id;
+                        return (
                           <button
                             key={opt.id}
                             type="button"
-                            role="option"
-                            aria-selected={paymentMethod === opt.id}
-                            className={styles.paymentOption}
-                            onClick={() => { setPaymentMethod(opt.id); setPaymentMenuOpen(false); }}
+                            role="radio"
+                            aria-checked={selected}
+                            className={`${styles.paymentChoice} ${selected ? styles.paymentChoiceSelected : ""}`}
+                            onClick={() => setPaymentMethod(opt.id)}
                           >
-                            <div className={styles.paymentTriggerLeft}>
-                              <div className={styles.paymentLogoBox}>
-                                <PaymentLogo type={opt.id} />
-                              </div>
-                              <div className={styles.fieldMeta}>
-                                <span className={styles.fieldLabel}>{opt.title}</span>
-                                <span className={styles.fieldHint}>{opt.subtitle}</span>
-                              </div>
+                            <div className={styles.paymentChoiceTop}>
+                              <PaymentLogo type={opt.id} />
+                              {selected && <CheckCircle size={16} weight="fill" style={{ color: "#4f46e5" }} aria-hidden="true" />}
                             </div>
-                            {paymentMethod === opt.id && <Check size={16} style={{ color: "#4f46e5", flexShrink: 0 }} aria-hidden="true" />}
+                            <div className={styles.fieldMeta}>
+                              <span className={styles.fieldLabel}>{opt.title}</span>
+                              <span className={styles.fieldHint}>{opt.subtitle}</span>
+                            </div>
                           </button>
-                        ))}
-                      </div>
-                    )}
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {paymentMethod === "card" && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                      <label className={styles.modalField}>
-                        <span className={styles.fieldLabel}>Cardholder name</span>
-                        <input type="text" value={cardHolder} onChange={(e) => setCardHolder(e.target.value)} placeholder="Full name on card" className={styles.input} />
-                      </label>
-
                       <label className={styles.modalField}>
                         <div className={styles.sliderHeader}>
                           <span className={styles.fieldLabel}>Card number</span>
@@ -1131,7 +1093,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
 
                       <div className={styles.twoColGrid}>
                         <label className={styles.modalField}>
-                          <span className={styles.fieldLabel}>Expiration</span>
+                          <span className={styles.fieldLabel}>Expiration date</span>
                           <input
                             type="text"
                             inputMode="numeric"
@@ -1146,10 +1108,17 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                           />
                         </label>
                         <label className={styles.modalField}>
-                          <span className={styles.fieldLabel}>CVC</span>
-                          <input type="text" inputMode="numeric" maxLength={4} value={cardCvc} onChange={(e) => setCardCvc(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="123" className={styles.input} />
+                          <span className={styles.fieldLabel}>Security code</span>
+                          <div className={styles.cardInputWrap}>
+                            <input type="text" inputMode="numeric" maxLength={4} value={cardCvc} onChange={(e) => setCardCvc(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="123" className={styles.input} style={{ paddingRight: 36 }} />
+                            <Password size={18} className={styles.securityCodeIcon} aria-hidden="true" />
+                          </div>
                         </label>
                       </div>
+
+                      <p className={styles.fieldHint}>
+                        By providing your card information, you allow Pollybase Inc. to charge your card for future payments in accordance with their terms.
+                      </p>
                     </div>
                   )}
 
@@ -1201,10 +1170,67 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                     </div>
                   )}
 
+                  <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingTop: 14, borderTop: "1px solid var(--dashboard-border, #e2e8f0)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <label className={styles.checkboxRow}>
+                        <input type="checkbox" checked={isBusinessPurchase} onChange={(e) => setIsBusinessPurchase(e.target.checked)} className={styles.checkbox} />
+                        <span className={styles.fieldLabel}>I’m purchasing as a business</span>
+                      </label>
+                      <Question size={16} style={{ color: "var(--dashboard-muted, #64748b)" }} aria-hidden="true" />
+                    </div>
+
+                    {isBusinessPurchase && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                        <label className={styles.modalField}>
+                          <span className={styles.fieldLabel}>Organization name</span>
+                          <input type="text" value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder="Company or organization name" className={styles.input} />
+                        </label>
+
+                        <div className={styles.twoColGrid}>
+                          <label className={styles.modalField}>
+                            <span className={styles.fieldLabel}>Country or region</span>
+                            <select value={billingRegion} onChange={(e) => setBillingRegion(e.target.value)} className={styles.select}>
+                              <option value="Philippines">Philippines</option>
+                              <option value="United States">United States</option>
+                              <option value="Singapore">Singapore</option>
+                              <option value="Canada">Canada</option>
+                              <option value="United Kingdom">United Kingdom</option>
+                              <option value="Germany">Germany</option>
+                            </select>
+                          </label>
+                          <label className={styles.modalField}>
+                            <span className={styles.fieldLabel}>Address</span>
+                            <input type="text" value={billingAddress} onChange={(e) => setBillingAddress(e.target.value)} placeholder="Street address, city, postal code" className={styles.input} />
+                          </label>
+                        </div>
+
+                        <div className={styles.twoColGrid}>
+                          <label className={styles.modalField}>
+                            <span className={styles.fieldLabel}>Tax ID type</span>
+                            <select value={taxIdType} onChange={(e) => setTaxIdType(e.target.value)} className={styles.select}>
+                              <option value="Philippines - PH TIN">Philippines - PH TIN</option>
+                              <option value="United States - EIN">United States - EIN</option>
+                              <option value="Singapore - GST">Singapore - GST</option>
+                              <option value="European Union - VAT">European Union - VAT</option>
+                            </select>
+                          </label>
+                          <label className={styles.modalField}>
+                            <span className={styles.fieldLabel}>Tax ID number</span>
+                            <input type="text" value={taxIdNumber} onChange={(e) => setTaxIdNumber(e.target.value)} placeholder="Tax identification number" className={styles.input} />
+                          </label>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 12, borderTop: "1px solid var(--dashboard-border, #e2e8f0)" }}>
                     <label className={styles.checkboxRow}>
                       <input type="checkbox" checked={setDefaultPayment} onChange={(e) => setSetDefaultPayment(e.target.checked)} className={styles.checkbox} />
-                      <span className={styles.shortcutLabel}>Set as default payment method</span>
+                      <span className={styles.shortcutLabel}>Save as default payment method</span>
+                    </label>
+                    <label className={styles.checkboxRow}>
+                      <input type="checkbox" checked={useOrgPrimaryAddress} onChange={(e) => setUseOrgPrimaryAddress(e.target.checked)} className={styles.checkbox} />
+                      <span className={styles.shortcutLabel}>Use the billing address as my organization’s primary address</span>
                     </label>
                     <div className={styles.securityNote}>
                       <Lock size={14} aria-hidden="true" />
@@ -1215,7 +1241,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
 
                 <div className={styles.cardFooter}>
                   <button type="button" className={styles.secondaryBtn} onClick={() => selectTab("billing")}>Cancel</button>
-                  <button type="submit" className={styles.primaryBtn}>Save payment method</button>
+                  <button type="submit" className={styles.primaryBtn}>Add payment method</button>
                 </div>
               </form>
             </>
