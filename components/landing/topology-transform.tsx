@@ -83,7 +83,7 @@ export default function TopologyTransform() {
     };
 
     const compact = window.matchMedia("(max-width: 720px)").matches || navigator.maxTouchPoints > 0 && window.innerWidth < 1024;
-    const particles = Array.from({ length: compact ? 1800 : 8200 }, (_, index) => ({
+    const particles = Array.from({ length: compact ? 420 : 8200 }, (_, index) => ({
       lane: index % fields.length,
       emission: fract(index * 0.61803399) ** 0.7,
       spread: (fract(index * 0.75487767) + fract(index * 0.43844719) - 1) * 0.5,
@@ -93,7 +93,7 @@ export default function TopologyTransform() {
       drift: fract(index * 0.56984029) * Math.PI * 2,
       brightness: fract(index * 0.85824286),
     }));
-    const beamSparks = Array.from({ length: compact ? 200 : 920 }, (_, index) => {
+    const beamSparks = Array.from({ length: compact ? 50 : 920 }, (_, index) => {
       const incomingSide = hash(index, 1) < 0.45;
       return {
         incomingSide,
@@ -110,6 +110,11 @@ export default function TopologyTransform() {
 
     function draw(now: number) {
       if (!context) return;
+      // Cap to ~30fps on phones.
+      if (compact && previous !== undefined && now - previous < 32) {
+        if (visible) frame = requestAnimationFrame(draw);
+        return;
+      }
       const still = reducedMotion.matches;
       let delta = 0;
       if (visible && !still && previous !== undefined) {
@@ -351,10 +356,12 @@ export default function TopologyTransform() {
           const inAura = absDist < 14;
 
           // Soft violet glow halo behind each particle.
-          context.globalAlpha = alpha * (inAura ? 0.34 : 0.22);
-          context.fillStyle = "#7c3aed";
-          const halo = spark.size * 2.6;
-          context.fillRect(x - halo * 0.5, y - halo * 0.5, halo, halo);
+          if (!compact) {
+            context.globalAlpha = alpha * (inAura ? 0.34 : 0.22);
+            context.fillStyle = "#7c3aed";
+            const halo = spark.size * 2.6;
+            context.fillRect(x - halo * 0.5, y - halo * 0.5, halo, halo);
+          }
 
           if (spark.star) {
             const outer = spark.size * (inAura ? 2.1 : 1.7);
@@ -417,7 +424,7 @@ export default function TopologyTransform() {
       const sceneStyles = getComputedStyle(scene);
       beam = width * (parseFloat(sceneStyles.getPropertyValue("--beam")) / 100);
       tankCenter = width * (parseFloat(sceneStyles.getPropertyValue("--tank-center")) / 100);
-      const ratio = Math.min(window.devicePixelRatio, compact ? 1.5 : 2);
+      const ratio = Math.min(window.devicePixelRatio, compact ? 1 : 2);
       surface.width = Math.round(width * ratio);
       surface.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
