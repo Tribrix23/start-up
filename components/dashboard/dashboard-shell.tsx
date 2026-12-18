@@ -2,8 +2,8 @@
 
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
-import { BookOpen, CaretDown, User } from "@phosphor-icons/react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { CaretDown, User, X } from "@phosphor-icons/react";
 import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
 import Brand from "@/components/brand/polybase-brand";
 import { useSiteActions } from "@/components/site/site-shell";
@@ -28,6 +28,7 @@ export function useDashboard() {
 
 export default function DashboardShell({ userId, children }: { userId: string; children: ReactNode }) {
   const { open } = useSiteActions();
+  const router = useRouter();
   const params = useParams();
   const search = useSearchParams();
   const clusterId = typeof params.clusterId === "string" ? params.clusterId : null;
@@ -42,6 +43,7 @@ export default function DashboardShell({ userId, children }: { userId: string; c
   useEffect(() => () => { delete document.documentElement.dataset.dashboardTheme; }, []);
   const account = useRef<HTMLDivElement>(null);
   const accountButton = useRef<HTMLButtonElement>(null);
+  const signOutDialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -79,7 +81,7 @@ export default function DashboardShell({ userId, children }: { userId: string; c
       <div className={styles.actions}>
         <nav className={styles.shortcutDock} aria-label="Dashboard shortcuts">
           <DashboardTools />
-          <button className={styles.iconButton} type="button" aria-label="Documentation" onClick={() => open("docs")}><BookOpen size={17} /><span>Docs</span></button>
+          <button className={`${styles.iconButton} ${motion.trigger}`} type="button" aria-label="Documentation" onClick={() => open("docs")}><NavigationIcon name="docs" size={17} /><span>Docs</span></button>
         </nav>
         <Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>
         <div ref={account} className={styles.account}>
@@ -87,7 +89,7 @@ export default function DashboardShell({ userId, children }: { userId: string; c
           {accountOpen && <div id="dashboard-account-dropdown" className={styles.accountMenu}>
             <span>Current workspace</span><strong>{userId}</strong>
             <div className={styles.accountLinks}>
-              <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="account" size={16} /><span>Account</span></button>
+              <Link href={`/dashboard/${userId}/account`} className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="account" size={16} /><span>Account</span></Link>
               <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="previews" size={16} /><span>Feature previews</span></button>
               <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="changelog" size={16} /><span>Changelog</span></button>
             </div>
@@ -95,11 +97,22 @@ export default function DashboardShell({ userId, children }: { userId: string; c
               <span>Appearance</span>
               {([{ value: "light", label: "Light mode", icon: "light" }, { value: "dark", label: "Dark mode", icon: "dark" }, { value: "system", label: "System", icon: "system" }] as const).map(({ value, label, icon }) => <button key={value} type="button" className={motion.trigger} aria-pressed={preference === value} onClick={() => setThemePreference(value as ThemePreference)}><NavigationIcon name={icon} size={16} /><span>{label}</span><i aria-hidden="true">{preference === value ? "✓" : ""}</i></button>)}
             </div>
-            <Link className={`${styles.signOut} ${motion.trigger}`} href="/authenticate/login" onClick={() => { setAccountOpen(false); setDrafts([]); }}><NavigationIcon name="signout" size={16} />Sign out</Link>
+            <button type="button" className={`${styles.signOut} ${motion.trigger}`} onClick={() => { setAccountOpen(false); signOutDialog.current?.showModal(); }}><NavigationIcon name="signout" size={16} />Sign out</button>
           </div>}
         </div>
       </div>
     </header>{children}
+    <dialog ref={signOutDialog} className={styles.signOutDialog} aria-labelledby="sign-out-title" onClick={event => { if (event.target === event.currentTarget) signOutDialog.current?.close(); }}>
+      <header className={styles.signOutHeader}>
+        <h2 id="sign-out-title">Sign out</h2>
+        <button type="button" aria-label="Close confirmation" onClick={() => signOutDialog.current?.close()}><X size={16} /></button>
+      </header>
+      <p className={styles.signOutBody}>Are you sure you want to sign out of <strong>{userId}</strong>? Any unsaved UI session drafts will be cleared.</p>
+      <footer className={styles.signOutFooter}>
+        <button type="button" className={styles.signOutCancel} onClick={() => signOutDialog.current?.close()}>Cancel</button>
+        <button type="button" className={styles.signOutConfirm} onClick={() => { signOutDialog.current?.close(); setDrafts([]); router.push("/authenticate/login"); }}>Sign out</button>
+      </footer>
+    </dialog>
   </div></DashboardContext.Provider>;
 }
 

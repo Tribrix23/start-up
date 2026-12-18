@@ -1,6 +1,10 @@
 .trigger > svg { flex-shrink: 0; transform-origin: center; }
 .trigger [data-part] { transform-box: fill-box; transform-origin: center; }
-.trigger [data-part=policy-flow], .trigger [data-part=energy-flow], .trigger [data-part=table-scan] { opacity: 0; }
+.trigger [data-part=policy-flow], .trigger [data-part=energy-flow], .trigger [data-part=table-scan], .trigger [data-part=book-page] { opacity: 0; }
+.trigger [data-part=book-page] { transform-box: view-box; transform-origin: 12px 12px; }
+.trigger [data-part=bell-body] { transform-box: view-box; transform-origin: 12px 3px; }
+.trigger [data-part=bell-clapper] { transform-box: view-box; transform-origin: 12px 19px; }
+.trigger [data-part=clock-hand] { transform-box: view-box; transform-origin: 12px 12px; }
 @media (hover: hover) and (pointer: fine) {
   .trigger:hover [data-part=tile] { animation: tileActivity 1100ms ease-in-out infinite; }
   .trigger:hover [data-part=tile]:nth-child(2) { animation-delay: 140ms; }
@@ -33,6 +37,11 @@
   .trigger:hover [data-part=sun-core] { animation: sunPulse 1200ms ease-in-out infinite; }
   .trigger:hover [data-part=moon-crescent] { animation: moonRock 1400ms ease-in-out infinite; }
   .trigger:hover [data-part=moon-star] { animation: starTwinkle 1100ms ease-in-out infinite; }
+  .trigger:hover [data-part=book-page] { animation: bookPageTurn 1100ms ease-in-out infinite; }
+  .trigger:hover [data-part=bell-body] { animation: bellSwing 900ms ease-in-out infinite; }
+  .trigger:hover [data-part=bell-clapper] { animation: clapperSwing 900ms ease-in-out infinite; }
+  .trigger:hover [data-part=card-chip] { animation: chipPulse 1000ms ease-in-out infinite; }
+  .trigger:hover [data-part=clock-hand] { animation: clockTick 1600ms linear infinite; }
 }
 @keyframes tileActivity { 35% { transform: translateY(-1px) scale(.78); opacity: .55; } 70%,100% { transform: none; opacity: 1; } }
 @keyframes databaseSync { 50% { transform: translateY(1.5px); opacity: .45; } }
@@ -56,8 +65,13 @@
 @keyframes sunPulse { 50% { transform: scale(.85); } }
 @keyframes moonRock { 50% { transform: rotate(-8deg); } }
 @keyframes starTwinkle { 50% { transform: scale(.65); opacity: .35; } }
+@keyframes bookPageTurn { 0% { transform: scaleX(1); opacity: 0; } 18% { opacity: 1; } 65% { transform: scaleX(-1); opacity: 1; } 88%, 100% { transform: scaleX(-1); opacity: 0; } }
+@keyframes bellSwing { 25% { transform: rotate(9deg); } 75% { transform: rotate(-9deg); } }
+@keyframes clapperSwing { 25% { transform: translateX(-1.5px); } 75% { transform: translateX(1.5px); } }
+@keyframes chipPulse { 50% { stroke-width: 2.5; opacity: .55; } }
+@keyframes clockTick { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .trigger[data-icon-motion]:hover > svg, .trigger:hover [data-part] { animation: none; transform: none; }
   .trigger:hover [data-part] { stroke-dasharray: none; }
-  .trigger:hover [data-part=policy-flow], .trigger:hover [data-part=energy-flow], .trigger:hover [data-part=table-scan] { opacity: 0; }
+  .trigger:hover [data-part=policy-flow], .trigger:hover [data-part=energy-flow], .trigger:hover [data-part=table-scan], .trigger:hover [data-part=book-page] { opacity: 0; }
 }

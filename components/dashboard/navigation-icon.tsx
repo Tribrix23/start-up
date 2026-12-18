@@ -24,5 +24,9 @@ export default function NavigationIcon({ name, size = 18 }: { name: string; size
     {name === "dark" && <><path data-part="moon-crescent" d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" /><path data-part="moon-star" d="M18 4v3M16.5 5.5h3" /></>}
     {name === "system" && <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path data-part="table-scan" d="M5 7h14" /></>}
     {name === "signout" && <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><g data-part="arrow-out"><path d="M16 17l5-5-5-5M21 12H9" /></g></>}
+    {name === "docs" && <><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /><path data-part="book-page" d="M12 7a4 4 0 0 1 4-4h5v14h-5a3 3 0 0 0-4 3z" fill="var(--dashboard-surface,#fff)" /></>}
+    {name === "notifications" && <><path data-part="bell-body" d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path data-part="bell-clapper" d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>}
+    {name === "billing" && <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /><path data-part="card-chip" d="M6 15h4" /><path data-part="table-scan" d="M4 10h16" /></>}
+    {name === "activity" && <><path data-part="clock-arc" d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path data-part="clock-hand" d="M12 7v5l3 2" /></>}
   </svg>;
 }
