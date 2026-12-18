@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { BookOpen, CaretDown, User, Sun, Moon, Desktop, SignOut } from "@phosphor-icons/react";
+import { BookOpen, CaretDown, User } from "@phosphor-icons/react";
 import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
 import Brand from "@/components/brand/polybase-brand";
 import { useSiteActions } from "@/components/site/site-shell";
@@ -12,6 +12,8 @@ import styles from "./cluster-dashboard.module.css";
 import DashboardTools from "./dashboard-tools";
 import WorkspaceSwitcher from "./workspace-switcher";
 import ConnectionIcon from "./connection-icon";
+import NavigationIcon from "./navigation-icon";
+import motion from "./navigation-motion.module.css";
 import workspaceStyles from "./cluster-workspace.module.css";
 import { workspacePath } from "@/lib/dashboard/cluster-config";
 
@@ -84,11 +86,16 @@ export default function DashboardShell({ userId, children }: { userId: string; c
           <button ref={accountButton} className={styles.accountButton} type="button" aria-label={`Account: ${userId}`} aria-expanded={accountOpen} aria-controls={accountOpen ? "dashboard-account-dropdown" : undefined} onClick={() => setAccountOpen(!accountOpen)}><span><User size={15} aria-hidden="true" /></span><b>{userId}</b><CaretDown size={12} /></button>
           {accountOpen && <div id="dashboard-account-dropdown" className={styles.accountMenu}>
             <span>Current workspace</span><strong>{userId}</strong>
+            <div className={styles.accountLinks}>
+              <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="account" size={16} /><span>Account</span></button>
+              <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="previews" size={16} /><span>Feature previews</span></button>
+              <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="changelog" size={16} /><span>Changelog</span></button>
+            </div>
             <div className={styles.appearance} role="group" aria-label="Appearance">
               <span>Appearance</span>
-              {([{ value: "light", label: "Light mode", icon: Sun }, { value: "dark", label: "Dark mode", icon: Moon }, { value: "system", label: "System", icon: Desktop }] as const).map(({ value, label, icon: Icon }) => <button key={value} type="button" aria-pressed={preference === value} onClick={() => setThemePreference(value as ThemePreference)}><Icon size={16} /><span>{label}</span><i aria-hidden="true">{preference === value ? "✓" : ""}</i></button>)}
+              {([{ value: "light", label: "Light mode", icon: "light" }, { value: "dark", label: "Dark mode", icon: "dark" }, { value: "system", label: "System", icon: "system" }] as const).map(({ value, label, icon }) => <button key={value} type="button" className={motion.trigger} aria-pressed={preference === value} onClick={() => setThemePreference(value as ThemePreference)}><NavigationIcon name={icon} size={16} /><span>{label}</span><i aria-hidden="true">{preference === value ? "✓" : ""}</i></button>)}
             </div>
-            <Link className={styles.signOut} href="/authenticate/login" onClick={() => { setAccountOpen(false); setDrafts([]); }}><SignOut size={16} />Sign out</Link>
+            <Link className={`${styles.signOut} ${motion.trigger}`} href="/authenticate/login" onClick={() => { setAccountOpen(false); setDrafts([]); }}><NavigationIcon name="signout" size={16} />Sign out</Link>
           </div>}
         </div>
       </div>

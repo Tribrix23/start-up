@@ -17,5 +17,12 @@ export default function NavigationIcon({ name, size = 18 }: { name: string; size
     {name === "security" && <><path d="m12 2 8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5z" /><path data-part="shield-check" d="m8 12 3 3 5-6" /></>}
     {name === "keys" && <><circle cx="7.5" cy="8.5" r="5.5" /><circle cx="6.5" cy="7.5" r=".75" fill="currentColor" stroke="none" /><g data-part="key-shaft"><path d="m11.5 12.5 8 8 2-2-2-2 1-1-2-2-1 1-3-3" /></g></>}
     {name === "integrations" && <><path d="M4 4h5a3 3 0 1 1 6 0h5v5M20 15v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 1 0-6V4" /><path data-part="puzzle-tab" d="M20 9a3 3 0 1 1 0 6" /></>}
+    {name === "account" && <><circle data-part="user-head" cx="12" cy="8" r="4" /><path data-part="user-body" d="M5 20a7 7 0 0 1 14 0" /></>}
+    {name === "previews" && <><path d="M9 3h6M10 3v5.5L5.2 17.6A2 2 0 0 0 7 20.5h10a2 2 0 0 0 1.8-2.9L14 8.5V3" /><path data-part="flask-liquid" d="M7.2 15h9.6" /><circle data-part="flask-bubble" cx="10.5" cy="18" r=".75" fill="currentColor" stroke="none" /><circle data-part="flask-bubble" cx="13.5" cy="17" r=".65" fill="currentColor" stroke="none" /></>}
+    {name === "changelog" && <><path d="M8 21h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-3h4" /><path data-part="log-line" d="M10 8h6" /><path data-part="log-line" d="M10 12h6" /><path data-part="log-line" d="M10 16h4" /></>}
+    {name === "light" && <><circle data-part="sun-core" cx="12" cy="12" r="4" /><g data-part="sun-rays"><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></g></>}
+    {name === "dark" && <><path data-part="moon-crescent" d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" /><path data-part="moon-star" d="M18 4v3M16.5 5.5h3" /></>}
+    {name === "system" && <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path data-part="table-scan" d="M5 7h14" /></>}
+    {name === "signout" && <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><g data-part="arrow-out"><path d="M16 17l5-5-5-5M21 12H9" /></g></>}
   </svg>;
 }

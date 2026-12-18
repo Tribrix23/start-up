@@ -1,12 +1,19 @@
 .tools { display: flex; align-items: center; gap: 14px; }
 .feedbackTrigger { font-size: 11px; color: var(--dashboard-muted, #616e82); padding: 6px 0; }
 .feedbackTrigger > svg { display: none; }
-.searchTrigger { display: flex; align-items: center; gap: 7px; height: 30px; width: 150px; border: 1px solid var(--dashboard-border, #e0e3e9); border-radius: 18px; color: var(--dashboard-muted, #7c8595); padding: 0 9px; background: var(--dashboard-surface, white); font-size: 11px; }
+.searchTrigger { display: flex; align-items: center; gap: 7px; height: 30px; width: 150px; border: 1px solid var(--dashboard-border, #e0e3e9); border-radius: 18px; color: var(--dashboard-muted, #7c8595); padding: 0 9px; background: var(--dashboard-surface, white); font-size: 11px; transition: background-color 140ms ease, border-color 140ms ease; }
 .searchTrigger kbd { margin-left: auto; color: var(--dashboard-muted, #929aaa); font: 9px var(--font-geist-sans), sans-serif; white-space: nowrap; }
 .searchTrigger:hover { background: var(--dashboard-surface, #fafbfc); border-color: var(--dashboard-muted, #cdd1dc); }
-.searchDialog, .feedbackDialog { position: fixed; inset: 0; margin: auto; padding: 0; width: calc(100% - 32px); max-width: 530px; max-height: min(560px, calc(100dvh - 60px)); overflow: hidden; border: 1px solid var(--dashboard-border, #e1deeb); border-radius: 12px; background: var(--dashboard-surface, #fff); color: var(--dashboard-text, #34405a); box-shadow: 0 20px 80px #17203322; }
+.searchDialog, .feedbackDialog { position: fixed; inset: 0; margin: auto; padding: 0; width: calc(100% - 32px); max-width: 530px; max-height: min(560px, calc(100dvh - 60px)); overflow: hidden; border: 1px solid var(--dashboard-border, #e1deeb); border-radius: 12px; background: var(--dashboard-surface, #fff); color: var(--dashboard-text, #34405a); box-shadow: 0 20px 80px #17203322; opacity: 0; transform: translateY(8px) scale(.97); transition: opacity 180ms cubic-bezier(.16, 1, .3, 1), transform 180ms cubic-bezier(.16, 1, .3, 1), overlay 180ms allow-discrete, display 180ms allow-discrete; }
 .searchDialog[open] { display: flex; flex-direction: column; }
-.searchDialog::backdrop, .feedbackDialog::backdrop { background: #18203338; }
+.searchDialog[open], .feedbackDialog[open] { opacity: 1; transform: translateY(0) scale(1); }
+@starting-style { .searchDialog[open], .feedbackDialog[open] { opacity: 0; transform: translateY(8px) scale(.97); } }
+.searchDialog::backdrop, .feedbackDialog::backdrop { background: #18203300; transition: background-color 180ms ease, overlay 180ms allow-discrete, display 180ms allow-discrete; }
+.searchDialog[open]::backdrop, .feedbackDialog[open]::backdrop { background: #18203338; }
+@starting-style { .searchDialog[open]::backdrop, .feedbackDialog[open]::backdrop { background: #18203300; } }
+@media (prefers-reduced-motion: reduce) {
+  .searchDialog, .feedbackDialog, .searchDialog::backdrop, .feedbackDialog::backdrop, .searchTrigger { transition: none; transform: none; }
+}
 .searchHeader { display: flex; align-items: center; gap: 12px; padding: 18px; border-bottom: 1px solid var(--dashboard-border, #eeecf2); color: var(--dashboard-muted, #9b8bb2); }
 .searchHeader input { flex: 1; min-width: 0; outline: none; color: var(--dashboard-muted, #5c6376); font-size: 12px; background: transparent; border: 0; }
 .searchHeader input::placeholder { color: var(--dashboard-muted, #aaa5b5); }

@@ -24,6 +24,15 @@
   .trigger:hover [data-part=shield-check] { stroke-dasharray: 14; animation: checkDraw 1100ms ease-out infinite; }
   .trigger:hover [data-part=key-shaft] { animation: keyEngage 1000ms ease-in-out infinite; }
   .trigger:hover [data-part=puzzle-tab] { animation: puzzleConnect 1000ms ease-in-out infinite; }
+  .trigger:hover [data-part=user-head] { animation: userNod 950ms ease-in-out infinite; }
+  .trigger:hover [data-part=user-body] { animation: userBreathe 950ms ease-in-out infinite; }
+  .trigger:hover [data-part=flask-liquid] { animation: flaskSlosh 1100ms ease-in-out infinite; }
+  .trigger:hover [data-part=flask-bubble] { animation: flaskBubble 1000ms ease-out infinite; }
+  .trigger:hover [data-part=flask-bubble]:last-of-type { animation-delay: 420ms; }
+  .trigger:hover [data-part=sun-rays] { animation: gearSpin 3200ms linear infinite; }
+  .trigger:hover [data-part=sun-core] { animation: sunPulse 1200ms ease-in-out infinite; }
+  .trigger:hover [data-part=moon-crescent] { animation: moonRock 1400ms ease-in-out infinite; }
+  .trigger:hover [data-part=moon-star] { animation: starTwinkle 1100ms ease-in-out infinite; }
 }
 @keyframes tileActivity { 35% { transform: translateY(-1px) scale(.78); opacity: .55; } 70%,100% { transform: none; opacity: 1; } }
 @keyframes databaseSync { 50% { transform: translateY(1.5px); opacity: .45; } }
@@ -40,6 +49,13 @@
 @keyframes checkDraw { 0% { stroke-dashoffset: 14; } 55%,100% { stroke-dashoffset: 0; } }
 @keyframes keyEngage { 50% { transform: translate(-1.5px,-1.5px); } }
 @keyframes puzzleConnect { 50% { transform: translateX(1.5px); } }
+@keyframes userNod { 50% { transform: translateY(-1.2px); } }
+@keyframes userBreathe { 50% { transform: scaleX(1.06); } }
+@keyframes flaskSlosh { 35% { transform: rotate(-5deg); } 70% { transform: rotate(5deg); } }
+@keyframes flaskBubble { 0% { transform: translateY(0); opacity: .9; } 100% { transform: translateY(-4.5px); opacity: 0; } }
+@keyframes sunPulse { 50% { transform: scale(.85); } }
+@keyframes moonRock { 50% { transform: rotate(-8deg); } }
+@keyframes starTwinkle { 50% { transform: scale(.65); opacity: .35; } }
 @media (prefers-reduced-motion: reduce) {
   .trigger[data-icon-motion]:hover > svg, .trigger:hover [data-part] { animation: none; transform: none; }
   .trigger:hover [data-part] { stroke-dasharray: none; }
