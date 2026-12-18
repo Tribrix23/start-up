@@ -82,7 +82,8 @@ export default function TopologyTransform() {
       return 5 * Math.tanh((front + (back - front) * (row - r)) / 19);
     };
 
-    const particles = Array.from({ length: 8200 }, (_, index) => ({
+    const compact = window.matchMedia("(max-width: 720px)").matches || navigator.maxTouchPoints > 0 && window.innerWidth < 1024;
+    const particles = Array.from({ length: compact ? 1800 : 8200 }, (_, index) => ({
       lane: index % fields.length,
       emission: fract(index * 0.61803399) ** 0.7,
       spread: (fract(index * 0.75487767) + fract(index * 0.43844719) - 1) * 0.5,
@@ -92,7 +93,7 @@ export default function TopologyTransform() {
       drift: fract(index * 0.56984029) * Math.PI * 2,
       brightness: fract(index * 0.85824286),
     }));
-    const beamSparks = Array.from({ length: 920 }, (_, index) => {
+    const beamSparks = Array.from({ length: compact ? 200 : 920 }, (_, index) => {
       const incomingSide = hash(index, 1) < 0.45;
       return {
         incomingSide,
@@ -180,7 +181,7 @@ export default function TopologyTransform() {
             velocities[row * waterColumns + column] += impact * weight * (1 - Math.abs(column - 3.5) / 3);
           }
         }
-        const steps = Math.ceil(Math.min(delta, 0.05) * 120);
+        const steps = Math.ceil(Math.min(delta, 0.05) * (compact ? 90 : 120));
         const dt = steps ? Math.min(delta, 0.05) / steps : 0;
         for (let step = 0; step < steps; step++) {
           for (let row = 0; row < waterRows; row++) {
@@ -416,7 +417,7 @@ export default function TopologyTransform() {
       const sceneStyles = getComputedStyle(scene);
       beam = width * (parseFloat(sceneStyles.getPropertyValue("--beam")) / 100);
       tankCenter = width * (parseFloat(sceneStyles.getPropertyValue("--tank-center")) / 100);
-      const ratio = Math.min(window.devicePixelRatio, 2);
+      const ratio = Math.min(window.devicePixelRatio, compact ? 1.5 : 2);
       surface.width = Math.round(width * ratio);
       surface.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
