@@ -1,36 +1,105 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pollybase
+
+Pollybase is a database control plane for unifying, scaling, and migrating infrastructure across PostgreSQL, MySQL, MongoDB, and analytical engines. The application provides topology previews, replication controls, federated SQL workflows, warehouse integrations, and a responsive dashboard experience.
+
+## Features
+
+- **Database topology** - preview clusters and visualize connected infrastructure.
+- **Sharding** - explore hash and range shard placement with hotspot detection.
+- **Replication** - review synchronous and asynchronous pipelines, lag telemetry, and failover readiness.
+- **Query Studio** - work with federated SQL, execution plans, and read-only safeguards.
+- **Warehouses** - map operational sources to Snowflake or BigQuery with lineage.
+- **Provider connections** - connect RDS, Neon, Supabase, Atlas, AWS, and more.
+- **Authentication and account flows** - login, registration, password recovery, legal panels, and account settings.
+
+## Tech Stack
+
+- Next.js 16 App Router
+- React 19
+- TypeScript
+- Tailwind CSS 4
+- CSS Modules
+- Phosphor Icons
+- Geist and Inter variable fonts
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js 20 or newer
+- npm
+
+### Installation
+
+```bash
+git clone <repository-url>
+cd start-up
+npm install
+```
+
+### Development
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Production
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm run start
+```
 
-## Learn More
+## Available Scripts
 
-To learn more about Next.js, take a look at the following resources:
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the local Next.js development server |
+| `npm run build` | Create a production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | Run ESLint |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project Structure
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```text
+app/                 App Router pages and layouts
+components/          UI sections and feature components
+lib/                 Shared content, configuration, and security utilities
+public/              Static images and provider assets
+scripts/             Repository validation scripts
+docs/                Project documentation
+```
 
-## Deploy on Vercel
+## Main Routes
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Route | Purpose |
+| --- | --- |
+| `/` | Product landing page |
+| `/pricing` | Plan and pricing overview |
+| `/login` and `/register` | Authentication entry points |
+| `/authenticate/login` and `/authenticate/register` | Authentication workspace |
+| `/authenticate/forgot-password` | Password recovery |
+| `/dashboard/[userId]/cluster` | Cluster dashboard |
+| `/dashboard/[userId]/[clusterId]/workspace` | Cluster workspace |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Development Notes
+
+- The interface is primarily implemented under `components/` and routed through `app/`.
+- Shared dashboard configuration and preview data live in `lib/dashboard/`.
+- Global styles are defined in `app/globals.css`; feature-specific styles use CSS Modules.
+- Theme behavior is handled through the dashboard theme utilities.
+
+## Validation
+
+Run the available project checks before submitting changes:
+
+```bash
+npm run lint
+npm run build
+```
+
+## License
+
+No license has been declared for this repository. Add an appropriate `LICENSE` file before distributing or deploying the project publicly.
