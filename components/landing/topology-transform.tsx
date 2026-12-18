@@ -21,12 +21,31 @@ const cards = [
 
 const duration = 3.6;
 const minimumFlight = 1.1;
+// Periodic conveyor speed: slow glide (cruiseSpeed) plus a raised-cosine suction surge peaking late in each cycle.
+const cruiseSpeed = 0.3;
+const suctionBoost = 1.4;
+const suctionPeakShift = 0.3;
 const startingFill = 0.2;
 const fillCeiling = 0.72;
 const streamHeights = [-0.34, -0.115, 0.12, 0.345];
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const fract = (value: number) => value - Math.floor(value);
 const smooth = (value: number) => value * value * (3 - 2 * value);
+const hash = (index: number, salt: number) => fract(Math.sin(index * 127.1 + salt * 311.7) * 43758.5453123);
+
+function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, outer: number, inner: number) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - outer);
+  ctx.lineTo(cx + inner, cy - inner);
+  ctx.lineTo(cx + outer, cy);
+  ctx.lineTo(cx + inner, cy + inner);
+  ctx.lineTo(cx, cy + outer);
+  ctx.lineTo(cx - inner, cy + inner);
+  ctx.lineTo(cx - outer, cy);
+  ctx.lineTo(cx - inner, cy - inner);
+  ctx.closePath();
+  ctx.fill();
+}
 
 export default function TopologyTransform() {
   const stage = useRef<HTMLDivElement>(null);
@@ -65,7 +84,7 @@ export default function TopologyTransform() {
 
     const particles = Array.from({ length: 8200 }, (_, index) => ({
       lane: index % fields.length,
-      emission: fract(index * 0.61803399),
+      emission: fract(index * 0.61803399) ** 0.7,
       spread: (fract(index * 0.75487767) + fract(index * 0.43844719) - 1) * 0.5,
       origin: fract(index * 0.31830989) - 0.5,
       flight: minimumFlight + fract(index * 0.41421356) * 0.62,
@@ -73,13 +92,20 @@ export default function TopologyTransform() {
       drift: fract(index * 0.56984029) * Math.PI * 2,
       brightness: fract(index * 0.85824286),
     }));
-    const beamSparks = Array.from({ length: 870 }, (_, index) => ({
-      height: fract(index * 0.61803399),
-      distance: (fract(index * 0.75487767) - 0.5) * 2,
-      phase: fract(index * 0.41421356),
-      size: 0.6 + fract(index * 0.38196601) ** 2 * 1.65,
-      glint: index % 29 === 0,
-    }));
+    const beamSparks = Array.from({ length: 920 }, (_, index) => {
+      const incomingSide = hash(index, 1) < 0.45;
+      return {
+        incomingSide,
+        height: hash(index, 2),
+        reach: 0.15 + hash(index, 3) ** 1.35 * 0.85,
+        phase: hash(index, 4),
+        speed: 0.42 + hash(index, 5) * 0.55,
+        driftY: (hash(index, 6) - 0.5) * 18,
+        size: 1.1 + hash(index, 7) ** 2.1 * 2.1,
+        star: hash(index, 8) < 0.16,
+        gridSnap: hash(index, 9) < 0.55,
+      };
+    });
 
     function draw(now: number) {
       if (!context) return;
@@ -95,23 +121,36 @@ export default function TopologyTransform() {
       const phase = time % duration;
       const active = cycle % cards.length;
       const spacing = cardWidth + (width < 600 ? 18 : 42);
-      // Move one full card spacing per cycle so the next card inherits the same motion.
-      const lead = beam - spacing + (phase / duration) * spacing;
-      const crossingStart = ((spacing - cardWidth) / spacing) * duration;
+      const uHit = (spacing - cardWidth) / spacing;
+      // The whole conveyor shares one periodic speed profile: a slow glide that smoothly builds into a fast suction pull.
+      const warp = (t: number) => cruiseSpeed * t + suctionBoost * (t / 2 - (Math.sin(2 * Math.PI * (t - suctionPeakShift)) + Math.sin(2 * Math.PI * suctionPeakShift)) / (4 * Math.PI));
+      let low = 0;
+      let high = 1;
+      for (let iteration = 0; iteration < 18; iteration++) {
+        const probe = (low + high) / 2;
+        if (warp(probe) < uHit) low = probe;
+        else high = probe;
+      }
+      const crossingStart = ((low + high) / 2) * duration;
       const emissionWindow = duration - crossingStart;
+      const progress = warp(phase / duration);
       const contact = clamp((phase - crossingStart) * 12) * clamp((duration - phase) * 12);
       scene?.style.setProperty("--beam-contact", String(contact));
 
       incoming.current.forEach((card, index) => {
         if (!card) return;
         const place = (index - active + cards.length) % cards.length;
-        const x = lead - place * spacing;
-        const cut = clamp((x + cardWidth - beam) / cardWidth);
-        card.style.transform = `translate3d(${x}px, -50%, 0)`;
+        // Every card rides the same accelerating timeline, so the whole line speeds up together.
+        const u = progress - place;
+        const cardX = beam - spacing + progress * spacing - place * spacing;
+        const suctionProgress = clamp((u - uHit) / (1 - uHit));
+        const cut = clamp((cardX + cardWidth - beam) / cardWidth);
+        const squeezeY = 1 - 0.05 * suctionProgress ** 2;
+        card.style.transform = `translate3d(${cardX}px, -50%, 0) scaleY(${squeezeY})`;
         card.style.clipPath = cut > 0 ? `inset(0 ${cut * 100}% 0 0)` : "none";
-        card.style.visibility = still ? "hidden" : "visible";
-        card.style.setProperty("--reflection-x", `${beam - x}px`);
-        card.style.setProperty("--reflection", String(still ? 0 : clamp(1 - Math.max(0, beam - x - cardWidth) / 32) * (0.66 + 0.27 * contact)));
+        card.style.visibility = still || cut >= 1 ? "hidden" : "visible";
+        card.style.setProperty("--reflection-x", `${beam - cardX}px`);
+        card.style.setProperty("--reflection", String(still ? 0 : clamp(1 - Math.max(0, beam - cardX - cardWidth) / 32) * (0.66 + 0.34 * contact)));
       });
 
       context.clearRect(0, 0, width, height);
@@ -238,26 +277,126 @@ export default function TopologyTransform() {
 
         context.restore();
 
-        // The beam sheds tiny sparks along its full height as the card crosses it.
+        // Tight elliptical violet glow cushion behind the sparks so white stars & core pop on a light page.
+        context.save();
+        const beamTop = height * 0.04;
+        const beamBottom = height * 0.96;
+        const beamH = beamBottom - beamTop;
+        const auraRx = 26 + contact * 8;
+        const auraRy = height * 0.45;
+        context.translate(beam, mid);
+        context.scale(auraRx, auraRy);
+        const eAura = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+        eAura.addColorStop(0, `rgba(91, 33, 182, ${0.46 + contact * 0.16})`);
+        eAura.addColorStop(0.35, `rgba(109, 40, 217, ${0.22 + contact * 0.1})`);
+        eAura.addColorStop(0.7, `rgba(124, 58, 237, ${0.06 + contact * 0.04})`);
+        eAura.addColorStop(1, "rgba(124, 58, 237, 0)");
+        context.fillStyle = eAura;
+        context.beginPath();
+        context.arc(0, 0, 1, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+
+        // Three soft horizontal lens-flare streaks crossing the beam.
+        for (let f = 0; f < 3; f++) {
+          const flareLife = fract(time * 0.22 + f * 0.33);
+          const flareAlpha = Math.sin(Math.PI * flareLife) * (0.24 + contact * 0.2);
+          const fy = mid + (f - 1) * height * 0.24;
+          const fw = 64 + contact * 24;
+          const grad = context.createLinearGradient(beam - fw, fy, beam + fw, fy);
+          grad.addColorStop(0, "rgba(109, 40, 217, 0)");
+          grad.addColorStop(0.4, `rgba(124, 58, 237, ${flareAlpha})`);
+          grad.addColorStop(0.5, `rgba(255, 255, 255, ${Math.min(1, flareAlpha * 1.8)})`);
+          grad.addColorStop(0.6, `rgba(124, 58, 237, ${flareAlpha})`);
+          grad.addColorStop(1, "rgba(109, 40, 217, 0)");
+          context.fillStyle = grad;
+          context.fillRect(beam - fw, fy - 0.6, fw * 2, 1.2);
+        }
+
+        // Dynamic sparks & 4-point diamond stars: left side pulls into the beam, right side erupts outward.
         for (const spark of beamSparks) {
-          const life = fract(time * (spark.glint ? 0.55 : 0.95) + spark.phase);
+          const life = fract(time * spark.speed + spark.phase);
           const vertical = spark.height * 2 - 1;
-          const spread = 8 + (28 + 10 * contact) * life;
-          const x = beam + spark.distance * Math.abs(spark.distance) * spread + life * 4;
-          const y = mid + vertical * height * 0.43 + (life - 0.5) * 10;
-          const glow = Math.sin(Math.PI * life) * (1 - Math.abs(vertical) * 0.65);
-          context.globalAlpha = glow * (0.63 + contact * 0.36);
-          context.fillStyle = spark.size > 1.65 ? "#9859f3" : "#6322cf";
-          context.fillRect(x, y, spark.size, spark.size);
-          if (spark.glint) {
-            context.globalAlpha = glow * (0.3 + contact * 0.4);
-            context.fillStyle = "#9871ed";
-            context.fillRect(x - 5 - contact * 8, y, 11 + contact * 16, 0.8);
-            context.fillRect(x, y - 3, 0.8, 7);
-            context.fillStyle = "#fff";
-            context.fillRect(x, y, 1.3, 1.3);
+          const edgeFade = Math.max(0, 1 - Math.abs(vertical) * 0.86);
+          if (edgeFade <= 0.02) continue;
+
+          let x: number;
+          let y: number;
+          let alpha: number;
+
+          if (spark.incomingSide) {
+            // Disintegrating pixels & stars pulling from the card into the laser line.
+            const maxLeft = 34 + contact * 10;
+            const pull = life * life;
+            const distFromBeam = (1 - pull) * spark.reach * maxLeft;
+            x = beam - distFromBeam;
+            y = mid + vertical * height * 0.43 + (1 - pull) * spark.driftY * 0.25;
+            if (spark.gridSnap && !spark.star) {
+              x = Math.round(x / 3.5) * 3.5;
+              y = Math.round(y / 3.5) * 3.5;
+            }
+            alpha = smooth(clamp(life / 0.28)) * (0.45 + 0.55 * pull) * edgeFade * (0.55 + contact * 0.45);
+          } else {
+            // Energized sparks & stars streaming outward from the laser line to the right.
+            const maxRight = 54 + contact * 18;
+            const push = 1 - (1 - life) ** 2.2;
+            const distFromBeam = push * spark.reach * maxRight;
+            x = beam + distFromBeam;
+            y = mid + vertical * height * 0.43 + push * spark.driftY;
+            alpha = smooth(clamp(life / 0.14)) * (1 - push * 0.88) * edgeFade * (0.65 + contact * 0.35);
+          }
+
+          const absDist = Math.abs(x - beam);
+          const inAura = absDist < 14;
+
+          // Soft violet glow halo behind each particle.
+          context.globalAlpha = alpha * (inAura ? 0.34 : 0.22);
+          context.fillStyle = "#7c3aed";
+          const halo = spark.size * 2.6;
+          context.fillRect(x - halo * 0.5, y - halo * 0.5, halo, halo);
+
+          if (spark.star) {
+            const outer = spark.size * (inAura ? 2.1 : 1.7);
+            context.globalAlpha = alpha * 0.55;
+            context.fillStyle = "#8b5cf6";
+            drawStar(context, x, y, outer * 1.35, outer * 0.36);
+
+            context.globalAlpha = Math.min(1, alpha * 1.15);
+            context.fillStyle = inAura ? "#ffffff" : "#6d28d9";
+            drawStar(context, x, y, outer, outer * 0.26);
+          } else {
+            context.globalAlpha = Math.min(1, alpha * 1.05);
+            context.fillStyle = inAura
+              ? (spark.size > 2 ? "#ffffff" : "#f3e8ff")
+              : absDist < 26
+              ? "#7c3aed"
+              : "#5b21b6";
+            context.fillRect(x - spark.size * 0.5, y - spark.size * 0.5, spark.size, spark.size);
           }
         }
+
+        // Razor-sharp tapered laser core painted on top so the line is always crisp and luminous.
+        context.globalAlpha = 1;
+        const outerCore = context.createLinearGradient(0, beamTop, 0, beamBottom);
+        outerCore.addColorStop(0, "rgba(124, 58, 237, 0)");
+        outerCore.addColorStop(0.12, "rgba(124, 58, 237, 0.55)");
+        outerCore.addColorStop(0.3, "rgba(91, 33, 182, 0.95)");
+        outerCore.addColorStop(0.5, "rgba(76, 29, 149, 1)");
+        outerCore.addColorStop(0.7, "rgba(91, 33, 182, 0.95)");
+        outerCore.addColorStop(0.88, "rgba(124, 58, 237, 0.55)");
+        outerCore.addColorStop(1, "rgba(124, 58, 237, 0)");
+        context.fillStyle = outerCore;
+        context.fillRect(beam - 1.6, beamTop, 3.2, beamH);
+
+        const innerCore = context.createLinearGradient(0, height * 0.09, 0, height * 0.91);
+        innerCore.addColorStop(0, "rgba(255, 255, 255, 0)");
+        innerCore.addColorStop(0.15, "rgba(243, 232, 255, 0.85)");
+        innerCore.addColorStop(0.3, "rgba(255, 255, 255, 1)");
+        innerCore.addColorStop(0.7, "rgba(255, 255, 255, 1)");
+        innerCore.addColorStop(0.85, "rgba(243, 232, 255, 0.85)");
+        innerCore.addColorStop(1, "rgba(255, 255, 255, 0)");
+        context.fillStyle = innerCore;
+        context.fillRect(beam - 0.75, height * 0.09, 1.5, height * 0.82);
         context.globalAlpha = 1;
       }
       if (visible && !still) frame = requestAnimationFrame(draw);
