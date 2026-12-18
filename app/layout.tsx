@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import SiteShell from "@/components/site/site-shell";
 import { connection } from "next/server";
+import { headers } from "next/headers";
+import { dashboardThemeInitializer } from "@/lib/dashboard/theme-initializer";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -28,11 +30,14 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head><script nonce={nonce} dangerouslySetInnerHTML={{ __html: dashboardThemeInitializer }} /></head>
       <body className="min-h-full flex flex-col"><SiteShell>{children}</SiteShell></body>
     </html>
   );

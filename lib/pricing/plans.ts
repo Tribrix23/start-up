@@ -29,13 +29,13 @@ export const business = {
 export const enterprise = {
   name: "Enterprise", description: "For regulated teams needing VPC isolation and SLAs.",
   price: null, action: "Contact sales",
-  features: ["Unlimited databases & regions", "Private VPC & mTLS enforcement", "99.99% uptime SLA", "Dedicated DBRE channel"],
+  features: ["Custom databases & regions", "Private VPC & mTLS enforcement", "99.99% uptime SLA", "Dedicated DBRE channel"],
 };
 
 export const comparison = [
   { title: "Infrastructure & Topologies", rows: [
-    ["Connected databases", "2", "15", "2× Pro", "5× Business Basic", "Unlimited"],
-    ["Active topologies", "1", "5", "Unlimited", "Unlimited", "Unlimited"],
+    ["Connected databases", "2", "15", "2× Pro", "5× Business Basic", "Custom"],
+    ["Active topologies", "1", "5", "Unlimited", "Unlimited", "Custom"],
     ["Sharding & placement", "Included", "Included", "Faster sharding", "Faster sharding", "Dedicated"],
     ["Multi-provider federation", "—", "Included", "Included", "Included", "Included"],
   ] },
@@ -48,8 +48,8 @@ export const comparison = [
     ["Query Studio", "Read & explain", "Full + history", "Full + team shared", "Full + team shared", "Custom"],
   ] },
   { title: "Team, Security & Support", rows: [
-    ["Team seats & sharing", "1 seat", "1 seat", "Share with 1 account (+ paid)", "2 free seats", "Unlimited"],
-    ["Customer-hosted VPC agents", "—", "1 agent", "5 agents", "15 agents", "Unlimited + mTLS"],
+    ["Team seats & sharing", "1 seat", "1 seat", "Share with 1 account (+ paid)", "2 free seats", "Custom"],
+    ["Customer-hosted VPC agents", "—", "1 agent", "5 agents", "15 agents", "Custom + mTLS"],
     ["SAML SSO & audit logs", "—", "—", "Included", "Included", "Custom retention"],
     ["Support & response SLA", "Community", "Email (24h)", "Priority (4h)", "24/7 personal", "24/7 DBRE"],
   ] },

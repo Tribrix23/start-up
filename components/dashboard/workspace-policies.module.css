@@ -1,0 +1,20 @@
+.policies { min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+.header h1 { font-size: 24px; line-height: 32px; letter-spacing: -.4px; font-weight: 600; }
+.header p { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--dashboard-muted,#64748b); }
+.edit, .primary { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 16px; border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 8px; font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; }
+.edit:hover { background: var(--dashboard-subtle,#f8fafc); }
+.tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--dashboard-border,#e2e8f0); }
+.tabs button { padding: 0 0 8px; border-bottom: 2px solid transparent; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--dashboard-muted,#64748b); white-space: nowrap; }
+.tabs button:hover { color: var(--dashboard-text,#111827); }
+.tabs button[aria-selected=true] { color: var(--dashboard-accent,#4f46e5); border-color: var(--dashboard-accent,#4f46e5); }
+.panel { border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 12px; padding: 32px; background: var(--dashboard-subtle,#f8fafc); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; }
+.panel[hidden] { display: none; }
+.icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 12px; color: var(--dashboard-muted,#64748b); background: var(--dashboard-surface,#fff); }
+.panel > div { max-width: 448px; }
+.panel h2 { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -.1px; }
+.panel p { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--dashboard-muted,#64748b); }
+.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; font-size: 12px; line-height: 16px; }
+.primary:hover { background: #4338ca; border-color: #4338ca; }
+.policies :is(a,button,section):focus-visible { outline: 2px solid var(--dashboard-accent,#4f46e5); outline-offset: 3px; }
+@media (max-width: 760px) { .header h1 { font-size: 22px; } .edit, .primary { min-height: 44px; } .tabs { gap: 0; justify-content: space-between; } .tabs button { font-size: 12px; padding: 10px 0; min-height: 44px; } .panel { padding: 28px 18px; } }

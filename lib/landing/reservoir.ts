@@ -4,6 +4,28 @@ export const waterColumns = 30;
 export const waterRows = 18;
 export type WaterSurface = (x: number, depth: number) => number;
 
+export function paintReservoirGlow(ctx: CanvasRenderingContext2D, tank: Reservoir, strength: number, time: number) {
+  if (strength < 0.01) return;
+  const { x, top, bottom, radius, rim } = tank;
+  const pulse = strength * (0.76 + 0.24 * Math.sin(time * 3.2));
+  ctx.save();
+  ctx.globalAlpha = pulse;
+  ctx.strokeStyle = "#b28aef";
+  ctx.lineWidth = 1.25;
+  ctx.shadowColor = "#a36bf1";
+  ctx.shadowBlur = 7;
+  ctx.beginPath();
+  ctx.moveTo(x - radius, top);
+  ctx.lineTo(x - radius, bottom);
+  ctx.ellipse(x, bottom, radius, rim, 0, Math.PI, 0, true);
+  ctx.lineTo(x + radius, top);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(x, top, radius, rim, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function paintReservoir(ctx: CanvasRenderingContext2D, tank: Reservoir, level: number, water: WaterSurface) {
   const { x, top, bottom, radius, rim } = tank;
   const left = x - radius;

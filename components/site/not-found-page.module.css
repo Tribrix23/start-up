@@ -1,0 +1,20 @@
+.page { display: flex; flex-direction: column; width: 100%; min-height: 100dvh; color: var(--dashboard-text, #111827); background: var(--dashboard-surface, #fff); }
+.header { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 24px 32px; }
+.header > a:last-child { color: var(--dashboard-muted, #64748b); font-size: 12px; padding: 10px 0; }
+.header > a:last-child:hover { color: var(--dashboard-text, #111827); }
+.main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px 24px 80px; }
+.content { display: flex; flex-direction: column; align-items: center; text-align: center; width: 100%; max-width: 448px; gap: 24px; }
+.icon { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--dashboard-border, #e2e8f0); border-radius: 12px; background: var(--dashboard-surface, #f8fafc); color: var(--dashboard-accent, #4f46e5); }
+.message { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.code { color: var(--dashboard-accent, #3730a3); background: var(--dashboard-border, #eef2ff); border-radius: 4px; padding: 2px 8px; font: 12px/16px var(--font-geist-mono), monospace; }
+.message h1 { font-size: 36px; line-height: 44px; font-weight: 600; letter-spacing: -.75px; white-space: normal; }
+.message p { color: var(--dashboard-muted, #64748b); font-size: 14px; line-height: 21px; margin: 0; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.actions a { display: inline-flex; justify-content: center; align-items: center; min-height: 42px; padding: 9px 16px; border: 1px solid var(--dashboard-border, #e2e8f0); border-radius: 8px; font-size: 14px; font-weight: 500; }
+.actions a:hover { background: var(--dashboard-border, #f8fafc); }
+.actions .primary { color: #fff; border-color: #4f46e5; background: #4f46e5; }
+.actions .primary:hover { background: #4338ca; border-color: #4338ca; }
+.links { display: flex; justify-content: center; gap: 24px; width: 100%; padding-top: 24px; border-top: 1px solid var(--dashboard-border, #e2e8f0); color: var(--dashboard-muted, #64748b); font-size: 12px; }
+.links a, .links button { padding: 6px 0; }
+.links a:hover, .links button:hover { color: var(--dashboard-accent, #4f46e5); }
+@media (max-width: 480px) { .header { padding: 20px 24px; } .message h1 { font-size: 28px; line-height: 36px; letter-spacing: -.5px; } .main { padding-bottom: 56px; } }

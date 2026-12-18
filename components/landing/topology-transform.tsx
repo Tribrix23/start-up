@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import Image from "next/image";
 import { Database } from "@phosphor-icons/react";
 import styles from "./topology-transform.module.css";
-import { paintReservoir, waterColumns, waterRows, type WaterSurface } from "@/lib/landing/reservoir";
+import { paintReservoir, paintReservoirGlow, waterColumns, waterRows, type WaterSurface } from "@/lib/landing/reservoir";
 
 const fields = [
   { label: "Engine", color: "#1649b7" },
@@ -43,6 +43,7 @@ export default function TopologyTransform() {
     let frame = 0;
     let elapsed = 0;
     let absorbedParticles = 0;
+    let arrivalGlow = 0;
     let previous: number | undefined;
     let width = 0;
     let height = 0;
@@ -129,6 +130,8 @@ export default function TopologyTransform() {
         }
         const landed = Math.max(0, arrivals - absorbedParticles);
         absorbedParticles += landed;
+        const energy = Math.min(1, landed / 45);
+        arrivalGlow += (energy - arrivalGlow) * (1 - Math.exp(-Math.min(delta, 0.05) * 8));
         // Inject motion near the inlet across several depths so wave fronts spread outwards.
         const impact = Math.min(landed * 0.5, 130) * 4.3 * Math.sin(time * 5.3);
         const impactRow = 7 + Math.sin(time * 2.1) * 2;
@@ -153,6 +156,7 @@ export default function TopologyTransform() {
           for (let i = 0; i < waves.length; i++) waves[i] += velocities[i] * dt;
         }
       } else {
+        arrivalGlow = 0;
         waves.fill(0);
         velocities.fill(0);
       }
@@ -161,43 +165,45 @@ export default function TopologyTransform() {
       const fill = still ? 0.45 : startingFill + (fillCeiling - startingFill) * (1 - Math.exp(-batches / 10));
       const level = tank.bottom - (tank.bottom - tank.top) * fill;
       paintReservoir(context, tank, level, water);
+      paintReservoirGlow(context, tank, arrivalGlow, time);
 
       if (!still) {
         const mid = height / 2;
         const inletX = tank.x - tank.radius;
         const inletY = (tank.top + tank.bottom) / 2;
+        const inletRadiusX = 3;
+        const inletRadiusY = 6;
         const fanScale = Math.min(1, (inletX - beam) / 160);
+        context.save();
         context.beginPath();
-        context.ellipse(inletX, inletY, 3.5, 6, 0, 0, Math.PI * 2);
-        context.fillStyle = "#d9ccff";
+        context.ellipse(inletX, inletY, inletRadiusX, inletRadiusY, 0, 0, Math.PI * 2);
+        context.fillStyle = "#eee5ff66";
+        context.strokeStyle = "#a98bd4";
+        context.lineWidth = 1;
         context.fill();
-        context.strokeStyle = "#9775d9";
         context.stroke();
+        context.restore();
 
+        // Keep the incoming stream outside the reservoir, including each pixel's width.
+        context.save();
+        context.beginPath();
+        context.rect(0, 0, inletX, height);
+        context.clip();
+        // At the wall, clip the entire pixel (not just its center) to the inlet.
+        context.beginPath();
+        context.rect(0, 0, inletX - inletRadiusX, height);
+        context.ellipse(inletX, inletY, inletRadiusX, inletRadiusY, 0, 0, Math.PI * 2);
+        context.clip();
         for (const particle of particles) {
           // Each emission represents a slice passing the line. Let its flight finish across a cycle boundary.
           const birth = crossingStart + particle.emission * emissionWindow;
           const age = time < birth ? -1 : (time - birth) % duration;
           const progress = age / particle.flight;
-          if (progress < 0 || progress > 1.16) continue;
-          const targetX = inletX + tank.radius * (0.29 + particle.lane * 0.09 + particle.spread * 0.12);
-          const localLevel = level + water((targetX - tank.x) / tank.radius, 0);
-          if (progress > 1) {
-            if (particle.size > 2.25) {
-              const ripple = (progress - 1) / 0.16;
-              context.globalAlpha = (1 - ripple) * 0.56;
-              context.strokeStyle = "#fff";
-              context.beginPath();
-              context.ellipse(targetX, localLevel, 2 + ripple * 12, 0.8 + ripple * 3, 0, 0, Math.PI * 2);
-              context.stroke();
-            }
-            continue;
-          }
+          if (progress < 0 || progress > 1) continue;
+          const targetX = inletX;
           const travel = progress * 0.55 + smooth(progress) * 0.45;
-          // Converge at the side inlet before dispersing just inside the liquid.
-          const entry = (inletX - beam) / (targetX - beam);
-          const approach = clamp(travel / entry);
-          const mixing = clamp((travel - entry) / (1 - entry));
+          // Converge at the outer inlet and disappear at the database boundary.
+          const approach = clamp(travel);
           // Start as one overlapping cloud. Color bands emerge downstream and converge only near the inlet.
           const separation = 1 - (1 - approach) ** 2.5;
           const gathering = clamp((approach - 0.72) / 0.28);
@@ -205,24 +211,32 @@ export default function TopologyTransform() {
           const origin = particle.origin * height * 0.76 + streamHeights[particle.lane] * height * 0.18;
           const band = streamHeights[particle.lane] * height * fanScale;
           const drift = Math.sin(approach * 12 + particle.lane * 1.8 + time * 0.85) * 7 * separation * fanScale;
-          // Keep each band full through the bend. Only pinch its width at the mouth of the inlet.
+          // Retain the broad streams, then fit every particle inside the small inlet.
           const bandWidth = 18 + (30 * (1 - approach) + 35 * Math.sin(Math.PI * approach * 0.85)) * fanScale;
           const inletWidth = smooth(clamp((1 - approach) / 0.15));
           const grain = particle.spread * bandWidth * inletWidth
             + Math.sin(approach * 14 + particle.drift + time) * separation * 3 * inletWidth;
-          const offset = (origin * (1 - separation) + band * separation + drift) * taper + grain;
+          const inletSpread = Math.tanh(streamHeights[particle.lane] * 1.6 + particle.spread * 1.8) * (inletRadiusY - particle.size - 1);
+          const offset = (origin * (1 - separation) + band * separation + drift) * taper + grain + inletSpread * smooth(gathering);
           const x = beam + (targetX - beam) * travel;
-          const y = mid + (inletY - mid) * smooth(approach) + offset
-            + smooth(mixing) * (localLevel + 6 - inletY);
-          context.globalAlpha = (0.39 + particle.brightness * 0.58) * (1 - 0.8 * mixing);
+          const arrival = smooth(clamp((approach - 0.92) / 0.08));
+          const distanceFromInlet = inletX - x;
+          const aperture = inletRadiusY * Math.sqrt(Math.max(0, 1 - Math.min(1, distanceFromInlet / inletRadiusX) ** 2));
+          const halfPixel = particle.size / 2;
+          const safeOffset = Math.max(0, aperture - halfPixel - 0.75);
+          const confinedOffset = Math.max(-safeOffset, Math.min(safeOffset, offset));
+          const y = mid + (inletY - mid) * smooth(approach) + offset * (1 - arrival) + confinedOffset * arrival;
+          context.globalAlpha = 0.39 + particle.brightness * 0.58;
           context.fillStyle = approach < 0.12 + particle.brightness * 0.27 ? "#6322cf" : fields[particle.lane].color;
-          context.fillRect(x, y, particle.size * (1 + approach * 0.28), particle.size);
+          context.fillRect(x, y - halfPixel, particle.size * (1 + approach * 0.28), particle.size);
           if (particle.size > 2.55 && particle.brightness > 0.62) {
             context.globalAlpha *= 0.85;
             context.fillStyle = "#faf4ff";
-            context.fillRect(x + 0.45, y + 0.3, particle.size * 0.43, 0.7);
+            context.fillRect(x + 0.45, y - halfPixel + 0.3, particle.size * 0.43, 0.7);
           }
         }
+
+        context.restore();
 
         // The beam sheds tiny sparks along its full height as the card crosses it.
         for (const spark of beamSparks) {
@@ -260,8 +274,9 @@ export default function TopologyTransform() {
       width = scene.clientWidth;
       height = scene.clientHeight;
       cardWidth = incoming.current[0]?.offsetWidth ?? 0;
-      beam = width * (width < 600 ? 0.45 : 0.53);
-      tankCenter = width * (parseFloat(getComputedStyle(scene).getPropertyValue("--tank-center")) / 100);
+      const sceneStyles = getComputedStyle(scene);
+      beam = width * (parseFloat(sceneStyles.getPropertyValue("--beam")) / 100);
+      tankCenter = width * (parseFloat(sceneStyles.getPropertyValue("--tank-center")) / 100);
       const ratio = Math.min(window.devicePixelRatio, 2);
       surface.width = Math.round(width * ratio);
       surface.height = Math.round(height * ratio);

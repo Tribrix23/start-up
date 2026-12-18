@@ -1,0 +1,12 @@
+.icon { flex-shrink: 0; overflow: visible; }
+.network { transform-origin: 12px 12px; transition: transform 250ms cubic-bezier(.77,0,.175,1); }
+.top, .left, .right { transition: transform 250ms cubic-bezier(.77,0,.175,1); }
+@media (hover: hover) and (pointer: fine) {
+  :global(a:hover) > .icon .network { transform: rotate(120deg); }
+  :global(a:hover) > .icon .top { transform: translateY(-1px); }
+  :global(a:hover) > .icon .left { transform: translate(-1px, 1px); }
+  :global(a:hover) > .icon .right { transform: translate(1px, 1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon .network, .icon .top, .icon .left, .icon .right { transform: none !important; transition: none; }
+}

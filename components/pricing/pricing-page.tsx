@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Check } from "@phosphor-icons/react";
 import { useSiteActions } from "@/components/site/site-shell";
 import { business, comparison, developer, enterprise, pro, type Billing, type BusinessTier } from "@/lib/pricing/plans";
@@ -10,6 +10,15 @@ export default function PricingPage() {
   const [billing, setBilling] = useState<Billing>("monthly");
   const [tier, setTier] = useState<BusinessTier>("basic");
   const { open } = useSiteActions();
+  const comparisonSection = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const timer = window.setTimeout(() => {
+      comparisonSection.current?.scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "instant" : "smooth" });
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <main className={`main-container ${styles.page}`}>
@@ -40,6 +49,9 @@ export default function PricingPage() {
             <p className={styles.description}>{plan.description}</p>
             <div className={styles.price} aria-live="polite">
               <strong>{plan.price ? `$${plan.price[billing]}` : "Custom"}</strong>
+              {billing === "annual" && plan.price && plan.price.monthly > plan.price.annual && (
+                <s className={styles.originalPrice}>${plan.price.monthly}</s>
+              )}
               {plan.price && <span>{billing === "annual" && plan.price.annual > 0 ? "/ month, billed annually" : "/ month"}</span>}
             </div>
             <button type="button" className={`button ${index === 1 ? "button-primary" : ""}`} onClick={() => plan.price ? open("start", { plan: plan.name, billing }) : open("sales")}>{plan.action}</button>
@@ -50,12 +62,13 @@ export default function PricingPage() {
         ))}
       </section>
 
-      <section aria-labelledby="comparison-title">
+      <section ref={comparisonSection} id="compare-capabilities" aria-labelledby="comparison-title">
         <div className={styles.comparisonHeader}>
           <h2 id="comparison-title">Compare capabilities</h2>
-          <span>Sample control-plane tiers</span>
+          <span>Control-plane tiers</span>
         </div>
-        <div className={styles.tableScroll} role="region" aria-labelledby="comparison-title" tabIndex={0}>
+        <p className={styles.tableHint} id="comparison-scroll-hint">Swipe the table to compare all plans.</p>
+        <div className={styles.tableScroll} role="region" aria-labelledby="comparison-title" aria-describedby="comparison-scroll-hint" tabIndex={0}>
           <table>
             <thead><tr>{["Capability", "Developer", "Pro", "Business Basic", "Business Pro", "Enterprise"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
             {comparison.map(({ title, rows }) => (

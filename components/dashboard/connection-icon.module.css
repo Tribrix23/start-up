@@ -1,0 +1,16 @@
+.icon { overflow: visible; flex-shrink: 0; }
+.lower, .upper { transition: transform 240ms cubic-bezier(.2,.8,.2,1); }
+.spark { opacity: 0; transition: opacity 150ms ease-out; }
+@media (hover: hover) {
+  :global(:is(a, button):hover) .lower { transform: translate(15px,-15px); }
+  :global(:is(a, button):hover) .upper { transform: translate(-15px,15px); }
+  :global(:is(a, button):hover) .spark { opacity: .8; transition-delay: 160ms; }
+}
+:global(:is(a, button):focus-visible) .lower { transform: translate(15px,-15px); }
+:global(:is(a, button):focus-visible) .upper { transform: translate(-15px,15px); }
+:global(:is(a, button):focus-visible) .spark { opacity: .8; }
+@media (prefers-reduced-motion: reduce) {
+  .lower, .upper, .spark { transition: none; }
+  :global(:is(a, button):hover) .lower, :global(:is(a, button):hover) .upper, :global(:is(a, button):focus-visible) .lower, :global(:is(a, button):focus-visible) .upper { transform: none; }
+}
+

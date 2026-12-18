@@ -1,11 +1,12 @@
 "use client";
 
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, CaretDown, Code, Database, GridFour, List, LockKey, TerminalWindow, X } from "@phosphor-icons/react";
 import Brand from "@/components/brand/polybase-brand";
 import { features } from "@/lib/landing/content";
+import { legalDocuments } from "@/lib/legal/documents";
 
 type Panel = "start" | "signin" | "docs" | "sales" | "faq" | "terms" | "privacy";
 type PlanSelection = { plan: string; billing?: "monthly" | "annual" };
@@ -20,9 +21,10 @@ export function useSiteActions() {
 
 export default function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const authPage = pathname === "/login" || pathname === "/register";
+  const authPage = pathname === "/login" || pathname === "/register" || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const [panel, setPanel] = useState<Panel>("start");
   const [menu, setMenu] = useState<"product" | "developers" | null>(null);
   const [mobile, setMobile] = useState(false);
@@ -31,10 +33,10 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   const [saveError, setSaveError] = useState("");
   const [selection, setSelection] = useState<PlanSelection>();
   function open(next: Panel, plan?: PlanSelection) {
-    if (next === "signin") {
+    if (next === "signin" || next === "start") {
       setMobile(false);
       setMenu(null);
-      router.push("/login");
+      router.push("/authenticate/login");
       return;
     }
     setSelection(plan);
@@ -52,6 +54,26 @@ export default function SiteShell({ children }: { children: ReactNode }) {
     dialog.current?.showModal();
   }
 
+  useEffect(() => {
+    if (!menu) return;
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && navRef.current?.contains(target)) {
+        if (target instanceof Element && target.closest(".nav-dropdown")) return;
+      }
+      setMenu(null);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenu(null);
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menu]);
+
 
   return (
     <Actions.Provider value={{ open, showFeature }}>
@@ -59,8 +81,12 @@ export default function SiteShell({ children }: { children: ReactNode }) {
         <div className="nav-container">
           <div className="nav-left">
             <Brand />
-            <nav className="desktop-nav" aria-label="Primary">
-              <div className="nav-dropdown">
+            <nav ref={navRef} className="desktop-nav" aria-label="Primary">
+              <div className="nav-dropdown"
+                onPointerEnter={event => { if (event.pointerType === "mouse") setMenu("product"); }}
+                onPointerLeave={event => { if (event.pointerType === "mouse") setMenu(current => current === "product" ? null : current); }}
+                onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(current => current === "product" ? null : current); }}
+              >
                 <button
                   className="nav-link"
                   aria-expanded={menu === "product"}
@@ -87,7 +113,11 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                   </div>
                 )}
               </div>
-              <div className="nav-dropdown">
+              <div className="nav-dropdown"
+                onPointerEnter={event => { if (event.pointerType === "mouse") setMenu("developers"); }}
+                onPointerLeave={event => { if (event.pointerType === "mouse") setMenu(current => current === "developers" ? null : current); }}
+                onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(current => current === "developers" ? null : current); }}
+              >
                 <button
                   className="nav-link"
                   aria-expanded={menu === "developers"}
@@ -114,7 +144,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                   </div>
                 )}
               </div>
-              <Link className="nav-link" href="/pricing" aria-current={pathname === "/pricing" ? "page" : undefined}>Pricing</Link>
+              <Link className="nav-link" href="/pricing" scroll={false} aria-current={pathname === "/pricing" ? "page" : undefined}>Pricing</Link>
               <button className="nav-link" onClick={() => open("docs")}>
                 Docs
               </button>
@@ -126,7 +156,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
           <div className="nav-actions">
             <Link
               className="button button-small sign-in"
-              href="/login"
+              href="/authenticate/login"
             >
               Sign in
             </Link>
@@ -151,8 +181,8 @@ export default function SiteShell({ children }: { children: ReactNode }) {
             <Link href="/#platform" onClick={() => setMobile(false)}>
               Product
             </Link>
-            <Link href="/pricing" aria-current={pathname === "/pricing" ? "page" : undefined} onClick={() => setMobile(false)}>Pricing</Link>
-            <Link href="/login" onClick={() => setMobile(false)}>Sign in</Link>
+            <Link href="/pricing" scroll={false} aria-current={pathname === "/pricing" ? "page" : undefined} onClick={() => setMobile(false)}>Pricing</Link>
+            <Link href="/authenticate/login" onClick={() => setMobile(false)}>Sign in</Link>
             {(["docs", "faq"] as const).map((item) => (
               <button key={item} onClick={() => open(item)}>
                 {item === "docs"
@@ -173,7 +203,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
           </div>
           <div className="footer-links">
             <button onClick={() => open("docs")}>Documentation</button>
-            <Link href="/pricing">Pricing</Link>
+            <Link href="/pricing" scroll={false}>Pricing</Link>
             <button onClick={() => open("faq")}>FAQ</button>
             <span className="footer-divider" />
             <span>© 2026 Pollybase</span>
@@ -374,8 +404,12 @@ export default function SiteShell({ children }: { children: ReactNode }) {
             </>
           ) : panel === "terms" || panel === "privacy" ? (
             <>
-              <h2>{panel === "terms" ? "Terms and Agreements" : "Privacy Policy"}</h2>
-              <p>{panel === "terms" ? "The terms for Pollybase haven’t been published yet." : "The privacy policy for Pollybase hasn’t been published yet."}</p>
+              <h2>{legalDocuments[panel].title}</h2>
+              <p>Draft for review</p>
+              <p>{legalDocuments[panel].introduction}</p>
+              {legalDocuments[panel].sections.map((section, index) => <section key={section.title}><h3>{index + 1}. {section.title}</h3><p>{section.text}</p></section>)}
+              <p>Contact: <a href={`mailto:${legalDocuments[panel].contactEmail}`}>{legalDocuments[panel].contactEmail}</a></p>
+              {panel === "privacy" && <section><h3>Official references</h3><ul>{legalDocuments.privacy.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></li>)}</ul></section>}
             </>
           ) : panel === "sales" ? (
             <>

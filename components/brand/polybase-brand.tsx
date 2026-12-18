@@ -13,6 +13,7 @@ export default function Brand() {
         sizes="105px"
         priority
       />
+      <span className="brand-wordmark-light" aria-hidden="true" />
     </Link>
   );
 }

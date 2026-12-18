@@ -25,10 +25,11 @@ const regions = [
   project(122.079, 6.9214), // Zamboanga
   project(125.5436, 8.9475), // Butuan
   project(125.1716, 6.1164), // General Santos
+  project(122.9563, 10.684), // Bacolod, Negros Occidental (Bacolod City CLUP coordinates)
 ];
 
 // Separate regional links avoid a single source with every route radiating from it.
-const routes = [[0, 1], [1, 2], [0, 3], [0, 4], [3, 7], [5, 6], [6, 7], [6, 8], [8, 9], [9, 10], [8, 11], [4, 5], [9, 12]];
+const routes = [[0, 1], [1, 2], [0, 3], [0, 4], [3, 7], [5, 13], [13, 6], [6, 7], [6, 8], [8, 9], [9, 10], [8, 11], [4, 5], [9, 12]];
 
 export default function PhilippinesNetwork() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -148,13 +149,14 @@ export default function PhilippinesNetwork() {
       });
 
       regions.forEach((region, index) => {
+        const highlighted = index === 13;
         const pulse = motion.matches ? 0.3 : (time * 0.22 + index * 0.17) % 1;
         context.beginPath();
-        context.arc(region.x, region.y, 3 + pulse * 5, 0, Math.PI * 2);
-        context.strokeStyle = `rgba(136,96,211,${(1 - pulse) * 0.2})`;
+        context.arc(region.x, region.y, 3 + pulse * (highlighted ? 9 : 5), 0, Math.PI * 2);
+        context.strokeStyle = `rgba(136,96,211,${(1 - pulse) * (highlighted ? 0.5 : 0.2)})`;
         context.stroke();
         context.beginPath();
-        context.arc(region.x, region.y, 2.1, 0, Math.PI * 2);
+        context.arc(region.x, region.y, highlighted ? 3 : 2.1, 0, Math.PI * 2);
         context.fillStyle = "#8b65cc";
         context.fill();
       });
@@ -180,5 +182,8 @@ export default function PhilippinesNetwork() {
     return () => { cancelAnimationFrame(frame); resize.disconnect(); observer.disconnect(); motion.removeEventListener("change", paint); };
   }, []);
 
-  return <div className={styles.network} role="img" aria-label="Animated dotted map of the Philippines with connections across Luzon, Visayas, and Mindanao"><canvas ref={canvas} aria-hidden="true" /></div>;
+  return <div className={styles.network}>
+    <div className={styles.heading}><span>INFRASTRUCTURE WITHOUT BOUNDARIES</span><h2>Your databases. Connected everywhere.</h2><p>One control plane, across providers and regions.</p></div>
+    <canvas ref={canvas} role="img" aria-label="Animated dotted map of the Philippines with connections across Luzon, Visayas, and Mindanao" />
+  </div>;
 }

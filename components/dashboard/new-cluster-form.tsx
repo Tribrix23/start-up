@@ -1,0 +1,55 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CaretDown, Eye, EyeSlash } from "@phosphor-icons/react";
+import { useDashboard } from "./dashboard-shell";
+import { audiences, clusterPath, clusterPlans, providers, topologies, useCases } from "@/lib/dashboard/cluster-config";
+import type { Blueprint } from "@/lib/dashboard/blueprints";
+import BlueprintPreview from "./blueprint-preview";
+import styles from "./new-cluster-form.module.css";
+
+export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint }) {
+  const { userId, addDraft } = useDashboard();
+  const router = useRouter();
+  const query = useSearchParams();
+  const password = useRef<HTMLInputElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [expanded, setExpanded] = useState(true);
+  const [error, setError] = useState("");
+  const requestedTopology = query.get("topology");
+  const topology = blueprint?.topology ?? topologies.find(value => value === requestedTopology) ?? "Custom";
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    const form = new FormData(event.currentTarget);
+    const secret = password.current?.value ?? "";
+    if (secret.length < 12 || secret.length > 128 || !secret.trim()) { setError("Use a password between 12 and 128 characters."); password.current?.focus(); return; }
+    const validation = addDraft({ name: String(form.get("name") ?? "").trim(), plan: String(form.get("plan") ?? ""), topology, audience: String(form.get("audience") ?? "Personal"), useCase: String(form.get("useCase") ?? ""), provider: String(form.get("provider") ?? "") });
+    if (validation) { setError(validation); return; }
+    // The UI preview never sends, logs, persists, or places the password in a URL.
+    if (password.current) password.current.value = "";
+    router.push(clusterPath(userId));
+  }
+
+  return <main className={styles.main}>
+    <form className={styles.form} onSubmit={submit}>
+      <header className={styles.intro}>{blueprint && <span className={styles.blueprintLabel}>CLUSTER BLUEPRINT</span>}<h1>{blueprint?.name ?? "Create a new cluster"}</h1><p>{blueprint?.description ?? "Clusters group your connected databases, topologies, and sharding rules. Each cluster can be configured with its own team seats and billing plan."}</p></header>
+      {blueprint && <BlueprintPreview blueprint={blueprint} />}
+      <div className={styles.row}><label htmlFor="new-cluster-name">Name</label><div><input id="new-cluster-name" name="name" defaultValue={blueprint?.defaultName ?? "prod-core-infra"} required minLength={2} maxLength={63} pattern="[a-zA-Z0-9][a-zA-Z0-9 _\-]{1,62}" autoComplete="off" aria-describedby="cluster-name-help" /><p id="cluster-name-help">What’s the name of your cluster or team? You can change this later.</p></div></div>
+      <div className={styles.row}><label htmlFor="new-cluster-plan">Plan</label><div><select id="new-cluster-plan" name="plan" defaultValue="Developer" aria-describedby="cluster-plan-help">{clusterPlans.map(plan => <option key={plan.value} value={plan.value}>{plan.label}</option>)}</select><p id="cluster-plan-help">Which plan fits your cluster’s needs best? <Link href="/pricing" scroll={false}>Learn more</Link>.</p></div></div>
+      <div className={styles.row}><label htmlFor="new-cluster-password">Password</label><div><div className={styles.password}><input ref={password} id="new-cluster-password" type={visible ? "text" : "password"} placeholder="Enter a strong cluster password" autoComplete="new-password" minLength={12} maxLength={128} required aria-describedby="cluster-password-help" /><button type="button" aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeSlash size={18} /> : <Eye size={18} />}</button></div><p id="cluster-password-help">Used to authenticate control-plane connections and VPC agents.</p></div></div>
+      <section className={styles.optional}><button type="button" className={styles.disclosure} aria-expanded={expanded} aria-controls="cluster-context" onClick={() => setExpanded(!expanded)}>HELP IMPROVE POLLYBASE<CaretDown size={14} className={expanded ? styles.rotated : ""} /></button><p>Optional questions to tailor topology defaults and onboarding</p>
+        <div id="cluster-context" hidden={!expanded} className={styles.context}>
+          <div className={styles.contextRow}><label htmlFor="cluster-audience">Who is this cluster for?</label><select id="cluster-audience" name="audience" defaultValue="Personal">{audiences.map(value => <option key={value}>{value}</option>)}</select></div>
+          <div className={styles.contextRow}><label htmlFor="cluster-use-case">What are you building?</label><select id="cluster-use-case" name="useCase" defaultValue={blueprint?.useCase ?? ""}><option value="">Select an option</option>{useCases.map(value => <option key={value}>{value}</option>)}</select></div>
+          <div className={styles.contextRow}><label htmlFor="cluster-provider">Primary provider?</label><select id="cluster-provider" name="provider" defaultValue={blueprint?.provider ?? ""}><option value="">Select an option</option>{providers.map(value => <option key={value}>{value}</option>)}</select></div>
+        </div>
+      </section>
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      <footer className={styles.footer}><Link href={clusterPath(userId)} className={styles.cancel}>Cancel</Link><button type="submit" className={styles.submit}>Create cluster</button></footer>
+    </form>
+  </main>;
+}

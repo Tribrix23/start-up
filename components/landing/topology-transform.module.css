@@ -93,13 +93,20 @@
 }
 
 @media (max-width: 720px) {
+  .section { margin: 0 0 28px; }
   .stage { --card-width: clamp(109px, 35%, 165px); height: 275px; }
   .source { padding: 11px; }
   .sourceRow { padding: 6px 0; }
 }
 
 @container (max-width: 599px) {
-  .stage { --beam: 45%; }
+  .stage { --beam: 38%; --tank-center: 85%; --card-width: 130px; height: 230px; }
+  .source { padding: 12px; }
+  .cardTitle { font-size: 12px; gap: 5px; }
+  .name { font-size: 18px; margin: 12px 0 8px; }
+  .sourceRow { font-size: 10px; padding: 6px 0; }
+  .sourceRow:nth-child(n + 5) { display: none; }
+  .reservoirBrand { width: 17cqw; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,8 +1,5 @@
-import type { Metadata } from "next";
-import LoginPage from "@/components/auth/login-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Sign in — Pollybase", robots: { index: false, follow: false } };
-
-export default function LoginRoute() {
-  return <LoginPage />;
+export default function LegacyLoginRoute() {
+  redirect("/authenticate/login");
 }
