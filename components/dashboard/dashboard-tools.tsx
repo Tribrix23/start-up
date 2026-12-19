@@ -22,6 +22,7 @@ export default function DashboardTools() {
   const [saved, setSaved] = useState(false);
   const base = clusterPath(userId);
   const entries = [
+    { title: "Documentation", detail: "Guides and framework references", href: "/docs" },
     { title: "Your clusters", detail: "Dashboard", href: base },
     { title: "Create a new cluster", detail: "Cluster setup", href: `${base}/new` },
     { title: "Connect via CLI", detail: "Terminal connection", href: `${base}/connect-cli` },

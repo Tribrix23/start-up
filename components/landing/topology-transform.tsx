@@ -5,6 +5,9 @@ import Image from "next/image";
 import { Database } from "@phosphor-icons/react";
 import styles from "./topology-transform.module.css";
 import { paintReservoir, paintReservoirGlow, waterColumns, waterRows, type WaterSurface } from "@/lib/landing/reservoir";
+import { animationBudget, lighterAnimationBudget } from "@/lib/landing/animation-budget";
+import { particleAtlas, paintParticle } from "@/lib/landing/particle-atlas";
+import { buildParticleFlow, flowSamples, flowStride, sampleFlow, FramePacer } from "@/lib/landing/particle-flow";
 
 const fields = [
   { label: "Engine", color: "#1649b7" },
@@ -32,6 +35,7 @@ const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const fract = (value: number) => value - Math.floor(value);
 const smooth = (value: number) => value * value * (3 - 2 * value);
 const hash = (index: number, salt: number) => fract(Math.sin(index * 127.1 + salt * 311.7) * 43758.5453123);
+const warp = (t: number) => cruiseSpeed * t + suctionBoost * (t / 2 - (Math.sin(2 * Math.PI * (t - suctionPeakShift)) + Math.sin(2 * Math.PI * suctionPeakShift)) / (4 * Math.PI));
 
 function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, outer: number, inner: number) {
   ctx.beginPath();
@@ -56,6 +60,7 @@ export default function TopologyTransform() {
     const surface = canvas.current;
     const context = surface?.getContext("2d");
     if (!scene || !surface || !context) return;
+    const atlas = particleAtlas();
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let visible = false;
@@ -69,6 +74,21 @@ export default function TopologyTransform() {
     let cardWidth = 0;
     let beam = 0;
     let tankCenter = 0;
+    let spacing = 0;
+    let uHit = 0;
+    let crossingStart = 0;
+    let slowFrames = 0;
+    let renderCost = 0;
+    let budgetDirty = false;
+    let reportStarted: number | undefined;
+    let reportedFrames = 0;
+    let flow = new Float32Array(0);
+    const pacer = new FramePacer();
+    const device = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+    let compact = window.matchMedia("(max-width: 720px)").matches || navigator.maxTouchPoints > 0 && window.innerWidth < 1024;
+    let budget = animationBudget({ compact, cores: device.hardwareConcurrency, memory: device.deviceMemory, saveData: device.connection?.saveData });
+    let particleLimit = budget.particles;
+    let sparkLimit = budget.sparks;
     const waves = new Float32Array(waterColumns * waterRows);
     const velocities = new Float32Array(waves.length);
     const water: WaterSurface = (x, depth) => {
@@ -82,63 +102,56 @@ export default function TopologyTransform() {
       return 5 * Math.tanh((front + (back - front) * (row - r)) / 19);
     };
 
-    const compact = window.matchMedia("(max-width: 720px)").matches || navigator.maxTouchPoints > 0 && window.innerWidth < 1024;
-    const particles = Array.from({ length: compact ? 420 : 8200 }, (_, index) => ({
-      lane: index % fields.length,
-      emission: fract(index * 0.61803399) ** 0.7,
-      spread: (fract(index * 0.75487767) + fract(index * 0.43844719) - 1) * 0.5,
-      origin: fract(index * 0.31830989) - 0.5,
-      flight: minimumFlight + fract(index * 0.41421356) * 0.62,
-      size: 0.68 + fract(index * 0.46557123) ** 3 * 2.15,
-      drift: fract(index * 0.56984029) * Math.PI * 2,
-      brightness: fract(index * 0.85824286),
-    }));
-    const beamSparks = Array.from({ length: compact ? 50 : 920 }, (_, index) => {
-      const incomingSide = hash(index, 1) < 0.45;
+    const particles = Array.from({ length: budget.particles }, (_, index) => {
+      const lane = index % fields.length;
+      const spread = (fract(index * 0.75487767) + fract(index * 0.43844719) - 1) * 0.5;
+      const size = 0.55 + fract(index * 0.46557123) ** 5 * 1.9;
+      const drift = fract(index * 0.56984029) * Math.PI * 2;
       return {
-        incomingSide,
-        height: hash(index, 2),
-        reach: 0.15 + hash(index, 3) ** 1.35 * 0.85,
+      lane,
+      emission: fract(index * 0.61803399) ** 0.7,
+      spread,
+      flight: minimumFlight + fract(index * 0.41421356) * 0.62,
+      size,
+      sprite: Math.min(2, Math.floor(fract(index * 0.46557123) ** 3 * 3)),
+      driftSin: Math.sin(drift),
+      driftCos: Math.cos(drift),
+      inletSpread: Math.tanh(streamHeights[lane] * 1.6 + spread * 1.8) * (6 - size - 1),
+      brightness: fract(index * 0.85824286),
+      };
+    });
+    const beamSparks = Array.from({ length: budget.sparks }, (_, index) => {
+      return {
+        height: fract(index * 0.61803399),
         phase: hash(index, 4),
         speed: 0.42 + hash(index, 5) * 0.55,
-        driftY: (hash(index, 6) - 0.5) * 18,
-        size: 1.1 + hash(index, 7) ** 2.1 * 2.1,
-        star: hash(index, 8) < 0.16,
-        gridSnap: hash(index, 9) < 0.55,
+        size: 0.65 + hash(index, 7) ** 2.1 * 1.5,
+        star: hash(index, 8) < 0.06,
       };
     });
 
     function draw(now: number) {
-      if (!context) return;
-      // Cap to ~30fps on phones.
-      if (compact && previous !== undefined && now - previous < 32) {
-        if (visible) frame = requestAnimationFrame(draw);
+      frame = 0;
+      if (!context || !visible || document.hidden) return;
+      // A bounded paint rate also prevents 120/144Hz screens from multiplying the work.
+      if (!reducedMotion.matches && !pacer.due(now, budget.fps)) {
+        frame = requestAnimationFrame(draw);
         return;
       }
+      const renderStarted = performance.now();
+      if (budgetDirty) { applyBudget(); budgetDirty = false; }
       const still = reducedMotion.matches;
       let delta = 0;
       if (visible && !still && previous !== undefined) {
         delta = (now - previous) / 1000;
-        elapsed += delta;
+        // A long main-thread stall must not fling particles across the whole stream.
+        elapsed += Math.min(delta, 0.05);
       }
       previous = now;
       const time = still ? 0 : elapsed;
       const cycle = Math.floor(time / duration);
       const phase = time % duration;
       const active = cycle % cards.length;
-      const spacing = cardWidth + (width < 600 ? 18 : 42);
-      const uHit = (spacing - cardWidth) / spacing;
-      // The whole conveyor shares one periodic speed profile: a slow glide that smoothly builds into a fast suction pull.
-      const warp = (t: number) => cruiseSpeed * t + suctionBoost * (t / 2 - (Math.sin(2 * Math.PI * (t - suctionPeakShift)) + Math.sin(2 * Math.PI * suctionPeakShift)) / (4 * Math.PI));
-      let low = 0;
-      let high = 1;
-      for (let iteration = 0; iteration < 18; iteration++) {
-        const probe = (low + high) / 2;
-        if (warp(probe) < uHit) low = probe;
-        else high = probe;
-      }
-      const crossingStart = ((low + high) / 2) * duration;
-      const emissionWindow = duration - crossingStart;
       const progress = warp(phase / duration);
       const contact = clamp((phase - crossingStart) * 12) * clamp((duration - phase) * 12);
       scene?.style.setProperty("--beam-contact", String(contact));
@@ -153,10 +166,7 @@ export default function TopologyTransform() {
         const cut = clamp((cardX + cardWidth - beam) / cardWidth);
         const squeezeY = 1 - 0.05 * suctionProgress ** 2;
         card.style.transform = `translate3d(${cardX}px, -50%, 0) scaleY(${squeezeY})`;
-        card.style.clipPath = cut > 0 ? `inset(0 ${cut * 100}% 0 0)` : "none";
         card.style.visibility = still || cut >= 1 ? "hidden" : "visible";
-        card.style.setProperty("--reflection-x", `${beam - cardX}px`);
-        card.style.setProperty("--reflection", String(still ? 0 : clamp(1 - Math.max(0, beam - cardX - cardWidth) / 32) * (0.66 + 0.34 * contact)));
       });
 
       context.clearRect(0, 0, width, height);
@@ -169,16 +179,17 @@ export default function TopologyTransform() {
       };
       if (!still) {
         let arrivals = 0;
-        for (const particle of particles) {
-          const firstArrival = crossingStart + particle.emission * emissionWindow + particle.flight;
-          arrivals += Math.max(0, 1 + Math.floor((time - firstArrival) / duration));
+        for (let index = 0; index < particleLimit; index++) {
+          const particle = particles[index];
+          arrivals += Math.floor(time / particle.flight + particle.emission);
         }
         const landed = Math.max(0, arrivals - absorbedParticles);
         absorbedParticles += landed;
-        const energy = Math.min(1, landed / 45);
+        const normalizedArrivals = landed * 8200 / particleLimit;
+        const energy = Math.min(1, normalizedArrivals / 45);
         arrivalGlow += (energy - arrivalGlow) * (1 - Math.exp(-Math.min(delta, 0.05) * 8));
         // Inject motion near the inlet across several depths so wave fronts spread outwards.
-        const impact = Math.min(landed * 0.5, 130) * 4.3 * Math.sin(time * 5.3);
+        const impact = Math.min(normalizedArrivals * 0.5, 130) * 4.3 * Math.sin(time * 5.3);
         const impactRow = 7 + Math.sin(time * 2.1) * 2;
         for (let row = 3; row <= 12; row++) {
           const weight = Math.max(0, 1 - Math.abs(row - impactRow) / 5);
@@ -206,7 +217,7 @@ export default function TopologyTransform() {
         velocities.fill(0);
       }
       // Accumulate across every card cycle, leaving headroom even during long visits.
-      const batches = absorbedParticles / particles.length;
+      const batches = absorbedParticles / particleLimit;
       const fill = still ? 0.45 : startingFill + (fillCeiling - startingFill) * (1 - Math.exp(-batches / 10));
       const level = tank.bottom - (tank.bottom - tank.top) * fill;
       paintReservoir(context, tank, level, water);
@@ -218,7 +229,10 @@ export default function TopologyTransform() {
         const inletY = (tank.top + tank.bottom) / 2;
         const inletRadiusX = 3;
         const inletRadiusY = 6;
-        const fanScale = Math.min(1, (inletX - beam) / 160);
+        const driftSin = Math.sin(time * 0.45);
+        const driftCos = Math.cos(time * 0.45);
+        const grainSin = Math.sin(time * 0.5);
+        const grainCos = Math.cos(time * 0.5);
         context.save();
         context.beginPath();
         context.ellipse(inletX, inletY, inletRadiusX, inletRadiusY, 0, 0, Math.PI * 2);
@@ -239,68 +253,52 @@ export default function TopologyTransform() {
         context.rect(0, 0, inletX - inletRadiusX, height);
         context.ellipse(inletX, inletY, inletRadiusX, inletRadiusY, 0, 0, Math.PI * 2);
         context.clip();
-        for (const particle of particles) {
-          // Each emission represents a slice passing the line. Let its flight finish across a cycle boundary.
-          const birth = crossingStart + particle.emission * emissionWindow;
-          const age = time < birth ? -1 : (time - birth) % duration;
-          const progress = age / particle.flight;
-          if (progress < 0 || progress > 1) continue;
-          const targetX = inletX;
-          const travel = progress * 0.55 + smooth(progress) * 0.45;
-          // Converge at the outer inlet and disappear at the database boundary.
-          const approach = clamp(travel);
-          // Start as one overlapping cloud. Color bands emerge downstream and converge only near the inlet.
-          const separation = 1 - (1 - approach) ** 2.5;
-          const gathering = clamp((approach - 0.72) / 0.28);
-          const taper = 1 - smooth(gathering);
-          const origin = particle.origin * height * 0.76 + streamHeights[particle.lane] * height * 0.18;
-          const band = streamHeights[particle.lane] * height * fanScale;
-          const drift = Math.sin(approach * 12 + particle.lane * 1.8 + time * 0.85) * 7 * separation * fanScale;
-          // Retain the broad streams, then fit every particle inside the small inlet.
-          const bandWidth = 18 + (30 * (1 - approach) + 35 * Math.sin(Math.PI * approach * 0.85)) * fanScale;
-          const inletWidth = smooth(clamp((1 - approach) / 0.15));
-          const grain = particle.spread * bandWidth * inletWidth
-            + Math.sin(approach * 14 + particle.drift + time) * separation * 3 * inletWidth;
-          const inletSpread = Math.tanh(streamHeights[particle.lane] * 1.6 + particle.spread * 1.8) * (inletRadiusY - particle.size - 1);
-          const offset = (origin * (1 - separation) + band * separation + drift) * taper + grain + inletSpread * smooth(gathering);
-          const x = beam + (targetX - beam) * travel;
-          const arrival = smooth(clamp((approach - 0.92) / 0.08));
-          const distanceFromInlet = inletX - x;
-          const aperture = inletRadiusY * Math.sqrt(Math.max(0, 1 - Math.min(1, distanceFromInlet / inletRadiusX) ** 2));
+        for (let index = 0; index < particleLimit; index++) {
+          const particle = particles[index];
+          // Stagger full-lifetime loops: the whole pool is visible from the first frame,
+          // without the empty gaps caused by emitting only during part of a card cycle.
+          const progress = fract(time / particle.flight + particle.emission);
+          const sample = progress * flowSamples;
+          const segment = Math.min(flowSamples - 1, Math.floor(sample));
+          const mix = sample - segment;
+          const start = (particle.lane * (flowSamples + 1) + segment) * flowStride;
+          // Linear interpolation keeps motion continuous between cached samples.
+          const grainPhaseSin = particle.driftSin * grainCos + particle.driftCos * grainSin;
+          const grainPhaseCos = particle.driftCos * grainCos - particle.driftSin * grainSin;
+          const offset = sampleFlow(flow, start, mix, 2) + particle.spread * sampleFlow(flow, start, mix, 3)
+            + sampleFlow(flow, start, mix, 4) * driftCos + sampleFlow(flow, start, mix, 5) * driftSin
+            + sampleFlow(flow, start, mix, 6) * grainPhaseCos + sampleFlow(flow, start, mix, 7) * grainPhaseSin
+            + particle.inletSpread * sampleFlow(flow, start, mix, 8);
+          const x = sampleFlow(flow, start, mix, 0);
+          const arrival = sampleFlow(flow, start, mix, 9);
           const halfPixel = particle.size / 2;
-          const safeOffset = Math.max(0, aperture - halfPixel - 0.75);
+          const safeOffset = Math.max(0, sampleFlow(flow, start, mix, 10) - halfPixel - 0.75);
           const confinedOffset = Math.max(-safeOffset, Math.min(safeOffset, offset));
-          const y = mid + (inletY - mid) * smooth(approach) + offset * (1 - arrival) + confinedOffset * arrival;
-          context.globalAlpha = 0.39 + particle.brightness * 0.58;
-          context.fillStyle = approach < 0.12 + particle.brightness * 0.27 ? "#6322cf" : fields[particle.lane].color;
-          context.fillRect(x, y - halfPixel, particle.size * (1 + approach * 0.28), particle.size);
-          if (particle.size > 2.55 && particle.brightness > 0.62) {
-            context.globalAlpha *= 0.85;
-            context.fillStyle = "#faf4ff";
-            context.fillRect(x + 0.45, y - halfPixel + 0.3, particle.size * 0.43, 0.7);
+          const y = sampleFlow(flow, start, mix, 1) + offset * (1 - arrival) + confinedOffset * arrival;
+          context.globalAlpha = 0.32 + particle.brightness * 0.6;
+          if (atlas) paintParticle(context, atlas, particle.lane, particle.sprite, x, y);
+          else {
+            context.fillStyle = fields[particle.lane].color;
+            context.fillRect(x, y - halfPixel, particle.size, particle.size);
           }
         }
 
         context.restore();
 
-        // Tight elliptical violet glow cushion behind the sparks so white stars & core pop on a light page.
+        // A flat vertical glow supports the full-height particle curtain.
         context.save();
         const beamTop = height * 0.04;
         const beamBottom = height * 0.96;
         const beamH = beamBottom - beamTop;
-        const auraRx = 26 + contact * 8;
-        const auraRy = height * 0.45;
-        context.translate(beam, mid);
-        context.scale(auraRx, auraRy);
-        const eAura = context.createRadialGradient(0, 0, 0, 0, 0, 1);
-        eAura.addColorStop(0, `rgba(91, 33, 182, ${0.46 + contact * 0.16})`);
-        eAura.addColorStop(0.35, `rgba(109, 40, 217, ${0.22 + contact * 0.1})`);
-        eAura.addColorStop(0.7, `rgba(124, 58, 237, ${0.06 + contact * 0.04})`);
+        const auraWidth = compact ? 16 : 24;
+        const eAura = context.createLinearGradient(beam - auraWidth, 0, beam + auraWidth, 0);
+        eAura.addColorStop(0, "rgba(124, 58, 237, 0)");
+        eAura.addColorStop(0.3, "rgba(124, 58, 237, 0.08)");
+        eAura.addColorStop(0.5, `rgba(109, 40, 217, ${0.12 + contact * 0.04})`);
+        eAura.addColorStop(0.7, "rgba(124, 58, 237, 0.08)");
         eAura.addColorStop(1, "rgba(124, 58, 237, 0)");
         context.fillStyle = eAura;
-        context.beginPath();
-        context.arc(0, 0, 1, 0, Math.PI * 2);
-        context.fill();
+        context.fillRect(beam - auraWidth, beamTop, auraWidth * 2, beamH);
         context.restore();
 
         // Three soft horizontal lens-flare streaks crossing the beam.
@@ -319,44 +317,41 @@ export default function TopologyTransform() {
           context.fillRect(beam - fw, fy - 0.6, fw * 2, 1.2);
         }
 
-        // Dynamic sparks & 4-point diamond stars: left side pulls into the beam, right side erupts outward.
-        for (const spark of beamSparks) {
+        // Each mote travels through the line: a flat curtain pulls in on the left
+        // and releases on the right, without rounding the edges into a cloud.
+        for (let index = 0; index < sparkLimit; index++) {
+          const spark = beamSparks[index];
           const life = fract(time * spark.speed + spark.phase);
           const vertical = spark.height * 2 - 1;
-          const edgeFade = Math.max(0, 1 - Math.abs(vertical) * 0.86);
-          if (edgeFade <= 0.02) continue;
+          const edgeFade = clamp(Math.min(spark.height, 1 - spark.height) / 0.035);
 
           let x: number;
           let y: number;
           let alpha: number;
 
-          if (spark.incomingSide) {
-            // Disintegrating pixels & stars pulling from the card into the laser line.
-            const maxLeft = 34 + contact * 10;
-            const pull = life * life;
-            const distFromBeam = (1 - pull) * spark.reach * maxLeft;
+          if (life < 0.56) {
+            const incoming = life / 0.56;
+            const maxLeft = compact ? 20 : 34;
+            const pull = incoming * incoming;
+            const distFromBeam = (1 - pull) * maxLeft;
             x = beam - distFromBeam;
-            y = mid + vertical * height * 0.43 + (1 - pull) * spark.driftY * 0.25;
-            if (spark.gridSnap && !spark.star) {
-              x = Math.round(x / 3.5) * 3.5;
-              y = Math.round(y / 3.5) * 3.5;
-            }
-            alpha = smooth(clamp(life / 0.28)) * (0.45 + 0.55 * pull) * edgeFade * (0.55 + contact * 0.45);
+            y = mid + vertical * height * 0.46;
+            alpha = smooth(clamp(incoming / 0.12)) * (0.65 + 0.35 * pull) * edgeFade;
           } else {
-            // Energized sparks & stars streaming outward from the laser line to the right.
-            const maxRight = 54 + contact * 18;
-            const push = 1 - (1 - life) ** 2.2;
-            const distFromBeam = push * spark.reach * maxRight;
+            const outgoing = (life - 0.56) / 0.44;
+            const maxRight = compact ? 24 : 40;
+            const push = 1 - (1 - outgoing) ** 2;
+            const distFromBeam = push * maxRight;
             x = beam + distFromBeam;
-            y = mid + vertical * height * 0.43 + push * spark.driftY;
-            alpha = smooth(clamp(life / 0.14)) * (1 - push * 0.88) * edgeFade * (0.65 + contact * 0.35);
+            y = mid + vertical * height * 0.46;
+            alpha = (1 - smooth(clamp((outgoing - 0.65) / 0.35))) * (1 - push * 0.35) * edgeFade;
           }
 
           const absDist = Math.abs(x - beam);
           const inAura = absDist < 14;
 
           // Soft violet glow halo behind each particle.
-          if (!compact) {
+          if (spark.star && !compact) {
             context.globalAlpha = alpha * (inAura ? 0.34 : 0.22);
             context.fillStyle = "#7c3aed";
             const halo = spark.size * 2.6;
@@ -407,13 +402,57 @@ export default function TopologyTransform() {
         context.fillRect(beam - 0.75, height * 0.09, 1.5, height * 0.82);
         context.globalAlpha = 1;
       }
-      if (visible && !still) frame = requestAnimationFrame(draw);
+      if (!still) {
+        renderCost = renderCost * 0.9 + (performance.now() - renderStarted) * 0.1;
+        // Low-frequency diagnostics allow checking real playback without per-frame DOM writes.
+        reportStarted ??= now;
+        reportedFrames++;
+        if (now - reportStarted >= 1000 && scene) {
+          scene.dataset.paintedFps = String(Math.round(reportedFrames * 1000 / (now - reportStarted)));
+          scene.dataset.renderMs = renderCost.toFixed(1);
+          reportStarted = now;
+          reportedFrames = 0;
+        }
+        // Loading, dev tooling and browser scheduling can delay a callback even
+        // when this canvas is inexpensive. Downshift only for sustained drawing cost.
+        slowFrames = renderCost > 8 ? slowFrames + 1 : 0;
+        if (slowFrames >= 20 && particleLimit > 240) {
+          budget = lighterAnimationBudget(budget);
+          budgetDirty = true;
+          slowFrames = 0;
+        }
+        frame = requestAnimationFrame(draw);
+      }
     }
 
     function paint() {
       cancelAnimationFrame(frame);
+      frame = 0;
       previous = undefined;
-      frame = requestAnimationFrame(draw);
+      reportStarted = undefined;
+      reportedFrames = 0;
+      pacer.reset();
+      if (scene) scene.dataset.animationState = document.hidden ? "paused-hidden" : !visible ? "paused-offscreen" : reducedMotion.matches ? "static" : "running";
+      if (visible && !document.hidden) frame = requestAnimationFrame(draw);
+    }
+
+    function applyBudget() {
+      if (!scene || !surface || !context) return;
+      const nextLimit = Math.min(particles.length, budget.particles);
+      absorbedParticles *= nextLimit / particleLimit;
+      particleLimit = nextLimit;
+      sparkLimit = Math.min(beamSparks.length, budget.sparks);
+      const ratio = Math.min(window.devicePixelRatio || 1, budget.pixelRatio);
+      const pixelsWide = Math.round(width * ratio);
+      const pixelsHigh = Math.round(height * ratio);
+      if (surface.width !== pixelsWide || surface.height !== pixelsHigh) {
+        surface.width = pixelsWide;
+        surface.height = pixelsHigh;
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      }
+      scene.dataset.particleBudget = String(particleLimit);
+      scene.dataset.sparkBudget = String(sparkLimit);
+      scene.dataset.animationFps = String(budget.fps);
     }
 
     function measure() {
@@ -424,10 +463,22 @@ export default function TopologyTransform() {
       const sceneStyles = getComputedStyle(scene);
       beam = width * (parseFloat(sceneStyles.getPropertyValue("--beam")) / 100);
       tankCenter = width * (parseFloat(sceneStyles.getPropertyValue("--tank-center")) / 100);
-      const ratio = Math.min(window.devicePixelRatio, compact ? 1 : 2);
-      surface.width = Math.round(width * ratio);
-      surface.height = Math.round(height * ratio);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      compact = window.matchMedia("(max-width: 720px)").matches || navigator.maxTouchPoints > 0 && window.innerWidth < 1024;
+      const resizedBudget = animationBudget({ compact, cores: device.hardwareConcurrency, memory: device.deviceMemory, saveData: device.connection?.saveData });
+      // Resizing must never undo an automatic downshift on a struggling device.
+      budget = { particles: Math.min(budget.particles, resizedBudget.particles), sparks: Math.min(budget.sparks, resizedBudget.sparks), fps: Math.min(budget.fps, resizedBudget.fps), pixelRatio: Math.min(budget.pixelRatio, resizedBudget.pixelRatio) };
+      spacing = cardWidth + (width < 600 ? 18 : 42);
+      uHit = (spacing - cardWidth) / spacing;
+      let low = 0;
+      let high = 1;
+      for (let iteration = 0; iteration < 18; iteration++) {
+        const probe = (low + high) / 2;
+        if (warp(probe) < uHit) low = probe;
+        else high = probe;
+      }
+      crossingStart = ((low + high) / 2) * duration;
+      flow = buildParticleFlow(width, height, beam, tankCenter);
+      applyBudget();
       paint();
     }
 
@@ -439,18 +490,21 @@ export default function TopologyTransform() {
     });
     visibility.observe(scene);
     reducedMotion.addEventListener("change", measure);
+    document.addEventListener("visibilitychange", paint);
     measure();
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
       visibility.disconnect();
       reducedMotion.removeEventListener("change", measure);
+      document.removeEventListener("visibilitychange", paint);
     };
   }, []);
 
   return (
     <section className={styles.section} aria-label="Database cards become particles that fill the Pollybase reservoir">
       <div className={styles.stage} ref={stage} aria-hidden="true">
+        <div className={styles.sources}>
         {cards.map((card, index) => (
           <div className={styles.source} key={card.name} ref={(element) => { incoming.current[index] = element; }}>
             <div className={styles.cardTitle}><Database size={17} /> {card.title}</div>
@@ -458,6 +512,7 @@ export default function TopologyTransform() {
             {fields.map(({ label }, field) => <div className={styles.sourceRow} key={label}><span>{label}</span><b>{card.values[field]}</b></div>)}
           </div>
         ))}
+        </div>
         <div className={styles.beam} />
         <canvas className={styles.particles} ref={canvas} />
         <div className={styles.reservoirBrand}>

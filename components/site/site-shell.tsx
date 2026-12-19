@@ -21,7 +21,7 @@ export function useSiteActions() {
 
 export default function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const authPage = pathname === "/login" || pathname === "/register" || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
+  const authPage = pathname === "/docs" || pathname === "/login" || pathname === "/register" || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -33,6 +33,13 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   const [saveError, setSaveError] = useState("");
   const [selection, setSelection] = useState<PlanSelection>();
   function open(next: Panel, plan?: PlanSelection) {
+    if (next === "docs") {
+      dialog.current?.close();
+      setMobile(false);
+      setMenu(null);
+      router.push("/docs");
+      return;
+    }
     if (next === "signin" || next === "start") {
       setMobile(false);
       setMenu(null);
@@ -77,7 +84,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 
   return (
     <Actions.Provider value={{ open, showFeature }}>
-      {!authPage && <header className="site-header">
+      {(!authPage || pathname === "/docs") && <header className="site-header">
         <div className="nav-container">
           <div className="nav-left">
             <Brand />
@@ -444,3 +451,4 @@ export default function SiteShell({ children }: { children: ReactNode }) {
     </Actions.Provider>
   );
 }
+
