@@ -1,4 +1,4 @@
-.section {
+﻿.section {
   position: relative;
   margin: -15px 0 42px;
   container-type: inline-size;
@@ -45,48 +45,20 @@
 .beam {
   position: absolute;
   z-index: 1;
-  inset: 3% auto 3% var(--beam);
-  width: 3px;
-  transform: translateX(-50%);
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    #7c3aed00 3%,
-    #7c3aedbf 15%,
-    #5b21b6 35%,
-    #4c1d95 50%,
-    #5b21b6 65%,
-    #7c3aedbf 85%,
-    #7c3aed00 97%,
-    transparent 100%
-  );
-  filter: drop-shadow(0 0 4px #6d28d9) drop-shadow(0 0 11px #7c3aedcc);
-  pointer-events: none;
-}
-
-.beam::before {
-  content: "";
-  position: absolute;
-  inset: 1% -14px;
-  background: linear-gradient(90deg, transparent, #7c3aed0a 30%, #a78bfa1a 50%, #7c3aed0a 70%, transparent);
-  mask-image: linear-gradient(transparent, black 4%, black 96%, transparent);
-  opacity: calc(0.85 + var(--beam-contact, 0) * 0.15);
-  pointer-events: none;
-}
-
-.beam::after {
-  content: "";
-  position: absolute;
-  inset: 9% 0.75px;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    #f3e8ff 16%,
-    #ffffff 30%,
-    #ffffff 70%,
-    #f3e8ff 84%,
-    transparent 100%
-  );
+  inset: 5% auto 5% calc(var(--beam) - 27px);
+  width: 56px;
+  background: linear-gradient(to right,
+    rgba(124, 58, 237, 0) 0%,
+    rgba(124, 58, 237, 0.16) 14%,
+    rgba(168, 85, 247, 0.28) 40%,
+    rgba(216, 180, 254, 0.72) 46%,
+    rgba(255, 255, 255, 1) 48%,
+    rgba(216, 180, 254, 0.72) 50%,
+    rgba(168, 85, 247, 0.28) 56%,
+    rgba(124, 58, 237, 0.16) 86%,
+    rgba(124, 58, 237, 0) 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  opacity: calc(0.76 + var(--beam-contact, 0) * 0.24);
   pointer-events: none;
 }
 
@@ -125,3 +97,4 @@
   .stage { --tank-center: 50%; }
   .beam { display: none; }
 }
+

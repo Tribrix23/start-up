@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef } from "react";
 import Image from "next/image";
@@ -6,8 +6,7 @@ import { Database } from "@phosphor-icons/react";
 import styles from "./topology-transform.module.css";
 import { paintReservoir, paintReservoirGlow, waterColumns, waterRows, type WaterSurface } from "@/lib/landing/reservoir";
 import { animationBudget, lighterAnimationBudget } from "@/lib/landing/animation-budget";
-import { particleAtlas, paintParticle } from "@/lib/landing/particle-atlas";
-import { buildParticleFlow, flowSamples, flowStride, sampleFlow, FramePacer } from "@/lib/landing/particle-flow";
+import { FramePacer } from "@/lib/landing/particle-flow";
 
 const fields = [
   { label: "Engine", color: "#1649b7" },
@@ -51,6 +50,32 @@ function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, outer: 
   ctx.fill();
 }
 
+const streamLanes = [
+  { startY: 162, cp1Y: 120, cp2Y: 132, endY: 148, alphaMul: 1, ramp: ["#c4b5fd", "#a78bfa", "#93c5fd", "#7dd3fc", "#60a5fa", "#38bdf8", "#7dd3fc", "#bae6fd"], glowRgb: "96, 165, 250" },
+  { startY: 204, cp1Y: 184, cp2Y: 212, endY: 218, alphaMul: 0.96, ramp: ["#f5f3ff", "#e9d5ff", "#d8b4fe", "#c084fc", "#c4b5fd", "#d8b4fe", "#e9d5ff", "#f3e8ff"], glowRgb: "216, 180, 254" },
+  { startY: 252, cp1Y: 274, cp2Y: 282, endY: 288, alphaMul: 1, ramp: ["#d8b4fe", "#c084fc", "#e2b8a8", "#f5c07a", "#fbbf24", "#f59e0b", "#fcd34d", "#fde68a"], glowRgb: "251, 191, 36" },
+  { startY: 294, cp1Y: 368, cp2Y: 364, endY: 356, alphaMul: 0.98, ramp: ["#c4b5fd", "#94b9b8", "#6ee7b7", "#5eead4", "#34d399", "#10b981", "#34d399", "#a7f3d0"], glowRgb: "52, 211, 153" },
+  { startY: 326, cp1Y: 416, cp2Y: 416, endY: 406, alphaMul: 0.68, ramp: ["#c4b5fd", "#c084fc", "#d8a4c8", "#e899b8", "#f472b6", "#fb7185", "#f9a8d4", "#fbcfe8"], glowRgb: "244, 114, 182" },
+];
+
+function createGlowSprite(rgb: string, size = 22): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const g = c.getContext("2d");
+  if (g) {
+    const r = size / 2;
+    const grad = g.createRadialGradient(r, r, 0, r, r, r);
+    grad.addColorStop(0, "rgba(255, 255, 255, 1)");
+    grad.addColorStop(0.28, `rgba(${rgb}, 0.88)`);
+    grad.addColorStop(0.62, `rgba(${rgb}, 0.28)`);
+    grad.addColorStop(1, `rgba(${rgb}, 0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+  }
+  return c;
+}
+
 export default function TopologyTransform() {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -60,7 +85,8 @@ export default function TopologyTransform() {
     const surface = canvas.current;
     const context = surface?.getContext("2d");
     if (!scene || !surface || !context) return;
-    const atlas = particleAtlas();
+    const whiteGlow = createGlowSprite("233, 213, 255");
+    const laneGlows = streamLanes.map((lane) => createGlowSprite(lane.glowRgb));
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let visible = false;
@@ -82,7 +108,6 @@ export default function TopologyTransform() {
     let budgetDirty = false;
     let reportStarted: number | undefined;
     let reportedFrames = 0;
-    let flow = new Float32Array(0);
     const pacer = new FramePacer();
     const device = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
     let compact = window.matchMedia("(max-width: 720px)").matches || navigator.maxTouchPoints > 0 && window.innerWidth < 1024;
@@ -120,13 +145,37 @@ export default function TopologyTransform() {
       brightness: fract(index * 0.85824286),
       };
     });
-    const beamSparks = Array.from({ length: budget.sparks }, (_, index) => {
+    const poolSize = 2400;
+    const sSpeed = new Float32Array(poolSize), sStart = new Float32Array(poolSize), sSize = new Float32Array(poolSize), sAlpha = new Float32Array(poolSize);
+    const sG = new Float32Array(poolSize), sJit = new Float32Array(poolSize), sWavePh = new Float32Array(poolSize), sWaveAmp = new Float32Array(poolSize), sBias = new Float32Array(poolSize);
+    const sKind = new Uint8Array(poolSize);
+    for (let i = 0; i < poolSize; i++) {
+      const roll = hash(i, 3);
+      const kind = roll < 0.56 ? 0 : roll < 0.84 ? 1 : roll < 0.96 ? 2 : 3;
+      sKind[i] = kind;
+      sSpeed[i] = 0.16 + hash(i, 1) * 0.22;
+      sStart[i] = hash(i, 2);
+      sSize[i] = kind === 0 ? 1.5 + hash(i, 4) * 0.8 : kind === 1 ? 2.5 + hash(i, 4) * 1.3 : kind === 2 ? 9 + hash(i, 4) * 6 : 4 + hash(i, 4) * 2;
+      sAlpha[i] = kind === 0 ? 0.32 + hash(i, 5) * 0.52 : kind === 1 ? 0.48 + hash(i, 5) * 0.46 : kind === 2 ? 0.52 + hash(i, 5) * 0.36 : 0.74 + hash(i, 5) * 0.24;
+      sG[i] = ((hash(i, 6) + hash(i, 7) + hash(i, 8)) / 3 - 0.5) * 2;
+      sJit[i] = (hash(i, 9) - 0.5) * 22;
+      sWavePh[i] = hash(i, 10) * Math.PI * 2;
+      sWaveAmp[i] = 3 + hash(i, 11) * 6.5;
+      sBias[i] = (hash(i, 12) - 0.5) * 0.16;
+    }
+    const beamSparks = Array.from({ length: Math.round(budget.sparks * 1.8) }, (_, index) => {
+      const star = hash(index, 8) < 0.055;
+      const sizeRoll = hash(index, 7);
+      const orb = !star && sizeRoll > 0.78;
       return {
         height: fract(index * 0.61803399),
         phase: hash(index, 4),
         speed: 0.42 + hash(index, 5) * 0.55,
         size: 0.65 + hash(index, 7) ** 2.1 * 1.5,
-        star: hash(index, 8) < 0.06,
+        star,
+        orb,
+        msize: orb ? 8.5 + hash(index, 9) * 5.5 : sizeRoll > 0.42 ? 2.4 + hash(index, 10) * 1.3 : 1.6 + hash(index, 11) * 0.9,
+        mAlpha: orb ? 0.58 + hash(index, 12) * 0.34 : 0.48 + hash(index, 13) * 0.5,
       };
     });
 
@@ -229,10 +278,6 @@ export default function TopologyTransform() {
         const inletY = (tank.top + tank.bottom) / 2;
         const inletRadiusX = 3;
         const inletRadiusY = 6;
-        const driftSin = Math.sin(time * 0.45);
-        const driftCos = Math.cos(time * 0.45);
-        const grainSin = Math.sin(time * 0.5);
-        const grainCos = Math.cos(time * 0.5);
         context.save();
         context.beginPath();
         context.ellipse(inletX, inletY, inletRadiusX, inletRadiusY, 0, 0, Math.PI * 2);
@@ -243,163 +288,90 @@ export default function TopologyTransform() {
         context.stroke();
         context.restore();
 
-        // Keep the incoming stream outside the reservoir, including each pixel's width.
+        // Five-ribbon particle stream from the beam into the reservoir inlet.
+        const k = height / 472;
+        const px = Math.max(0.6, k * 1.25);
+        const streamSpan = inletX - beam;
         context.save();
         context.beginPath();
         context.rect(0, 0, inletX, height);
         context.clip();
-        // At the wall, clip the entire pixel (not just its center) to the inlet.
         context.beginPath();
         context.rect(0, 0, inletX - inletRadiusX, height);
         context.ellipse(inletX, inletY, inletRadiusX, inletRadiusY, 0, 0, Math.PI * 2);
         context.clip();
-        for (let index = 0; index < particleLimit; index++) {
-          const particle = particles[index];
-          // Stagger full-lifetime loops: the whole pool is visible from the first frame,
-          // without the empty gaps caused by emitting only during part of a card cycle.
-          const progress = fract(time / particle.flight + particle.emission);
-          const sample = progress * flowSamples;
-          const segment = Math.min(flowSamples - 1, Math.floor(sample));
-          const mix = sample - segment;
-          const start = (particle.lane * (flowSamples + 1) + segment) * flowStride;
-          // Linear interpolation keeps motion continuous between cached samples.
-          const grainPhaseSin = particle.driftSin * grainCos + particle.driftCos * grainSin;
-          const grainPhaseCos = particle.driftCos * grainCos - particle.driftSin * grainSin;
-          const offset = sampleFlow(flow, start, mix, 2) + particle.spread * sampleFlow(flow, start, mix, 3)
-            + sampleFlow(flow, start, mix, 4) * driftCos + sampleFlow(flow, start, mix, 5) * driftSin
-            + sampleFlow(flow, start, mix, 6) * grainPhaseCos + sampleFlow(flow, start, mix, 7) * grainPhaseSin
-            + particle.inletSpread * sampleFlow(flow, start, mix, 8);
-          const x = sampleFlow(flow, start, mix, 0);
-          const arrival = sampleFlow(flow, start, mix, 9);
-          const halfPixel = particle.size / 2;
-          const safeOffset = Math.max(0, sampleFlow(flow, start, mix, 10) - halfPixel - 0.75);
-          const confinedOffset = Math.max(-safeOffset, Math.min(safeOffset, offset));
-          const y = sampleFlow(flow, start, mix, 1) + offset * (1 - arrival) + confinedOffset * arrival;
-          context.globalAlpha = 0.32 + particle.brightness * 0.6;
-          if (atlas) paintParticle(context, atlas, particle.lane, particle.sprite, x, y);
-          else {
-            context.fillStyle = fields[particle.lane].color;
-            context.fillRect(x, y - halfPixel, particle.size, particle.size);
+        const streamCount = budget.particles >= 3000 ? Math.min(poolSize, Math.round(particleLimit * 1.4)) : Math.min(poolSize, particleLimit);
+        const laneY = streamLanes.map((l) => [height * l.startY / 472, height * l.cp1Y / 472, height * l.cp2Y / 472, inletY + (l.endY - 277) * 0.05 * k]);
+        const x1 = beam + streamSpan * 0.34, x2 = beam + streamSpan * 0.68, x0 = beam + 2;
+        const rate = compact ? 0.9 : 1;
+        for (let index = 0; index < streamCount; index++) {
+          const lane = index < streamCount * 0.86 ? index % 4 : 4;
+          const cfg = streamLanes[lane];
+          const t = fract(time * sSpeed[index] * rate + sStart[index]);
+          const fade = Math.min(1, t * 7.5) * Math.min(1, (1 - t) * 5.2);
+          const alpha = sAlpha[index] * cfg.alphaMul * fade;
+          if (alpha <= 0.03) continue;
+          const kind = sKind[index];
+          const size = sSize[index] * px;
+          const u = 1 - t;
+          const spread = (68 * u ** 1.55 + 4.5) * k;
+          const ly = laneY[lane];
+          const y = u * u * u * ly[0] + 3 * u * u * t * ly[1] + 3 * u * t * t * ly[2] + t * t * t * ly[3]
+            + sG[index] * spread + sJit[index] * k * u + Math.sin(t * 7.5 + sWavePh[index]) * u * sWaveAmp[index] * k;
+          const x = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * inletX;
+          context.globalAlpha = alpha;
+          if (kind === 2) {
+            context.drawImage(t < 0.34 ? whiteGlow : laneGlows[lane], x - size * 0.5, y - size * 0.5, size, size);
+          } else {
+            context.fillStyle = cfg.ramp[Math.min(7, Math.max(0, Math.floor((t + sBias[index]) * 7.99)))];
+            context.fillRect(x - size * 0.5, y - size * 0.5, size, size);
           }
         }
-
         context.restore();
 
-        // A flat vertical glow supports the full-height particle curtain.
-        context.save();
-        const beamTop = height * 0.04;
-        const beamBottom = height * 0.96;
-        const beamH = beamBottom - beamTop;
-        const auraWidth = compact ? 16 : 24;
-        const eAura = context.createLinearGradient(beam - auraWidth, 0, beam + auraWidth, 0);
-        eAura.addColorStop(0, "rgba(124, 58, 237, 0)");
-        eAura.addColorStop(0.3, "rgba(124, 58, 237, 0.08)");
-        eAura.addColorStop(0.5, `rgba(109, 40, 217, ${0.12 + contact * 0.04})`);
-        eAura.addColorStop(0.7, "rgba(124, 58, 237, 0.08)");
-        eAura.addColorStop(1, "rgba(124, 58, 237, 0)");
-        context.fillStyle = eAura;
-        context.fillRect(beam - auraWidth, beamTop, auraWidth * 2, beamH);
-        context.restore();
-
-        // Three soft horizontal lens-flare streaks crossing the beam.
-        for (let f = 0; f < 3; f++) {
-          const flareLife = fract(time * 0.22 + f * 0.33);
-          const flareAlpha = Math.sin(Math.PI * flareLife) * (0.24 + contact * 0.2);
-          const fy = mid + (f - 1) * height * 0.24;
-          const fw = 64 + contact * 24;
-          const grad = context.createLinearGradient(beam - fw, fy, beam + fw, fy);
-          grad.addColorStop(0, "rgba(109, 40, 217, 0)");
-          grad.addColorStop(0.4, `rgba(124, 58, 237, ${flareAlpha})`);
-          grad.addColorStop(0.5, `rgba(255, 255, 255, ${Math.min(1, flareAlpha * 1.8)})`);
-          grad.addColorStop(0.6, `rgba(124, 58, 237, ${flareAlpha})`);
-          grad.addColorStop(1, "rgba(109, 40, 217, 0)");
-          context.fillStyle = grad;
-          context.fillRect(beam - fw, fy - 0.6, fw * 2, 1.2);
-        }
-
-        // Each mote travels through the line: a flat curtain pulls in on the left
-        // and releases on the right, without rounding the edges into a cloud.
+        // Flat vertical particle curtain across the beam (glow band itself is CSS).
+        const maxLeft = compact ? 18 : 27;
+        const maxRight = compact ? 20 : 29;
         for (let index = 0; index < sparkLimit; index++) {
           const spark = beamSparks[index];
           const life = fract(time * spark.speed + spark.phase);
           const vertical = spark.height * 2 - 1;
-          const edgeFade = clamp(Math.min(spark.height, 1 - spark.height) / 0.035);
+          const edgeFade = clamp(Math.min(spark.height, 1 - spark.height) / 0.045);
+          const star = spark.star;
+          const orb = spark.orb;
+          const msize = spark.msize * px;
+          const mAlpha = spark.mAlpha;
 
           let x: number;
-          let y: number;
           let alpha: number;
-
-          if (life < 0.56) {
-            const incoming = life / 0.56;
-            const maxLeft = compact ? 20 : 34;
-            const pull = incoming * incoming;
-            const distFromBeam = (1 - pull) * maxLeft;
-            x = beam - distFromBeam;
-            y = mid + vertical * height * 0.46;
-            alpha = smooth(clamp(incoming / 0.12)) * (0.65 + 0.35 * pull) * edgeFade;
+          if (life < 0.46) {
+            const incomingT = life / 0.46;
+            const pull = incomingT * incomingT;
+            x = beam - (1 - pull) * maxLeft;
+            alpha = smooth(clamp(incomingT / 0.16)) * (0.68 + 0.32 * pull) * edgeFade;
           } else {
-            const outgoing = (life - 0.56) / 0.44;
-            const maxRight = compact ? 24 : 40;
+            const outgoing = (life - 0.46) / 0.54;
             const push = 1 - (1 - outgoing) ** 2;
-            const distFromBeam = push * maxRight;
-            x = beam + distFromBeam;
-            y = mid + vertical * height * 0.46;
-            alpha = (1 - smooth(clamp((outgoing - 0.65) / 0.35))) * (1 - push * 0.35) * edgeFade;
+            x = beam + push * maxRight;
+            alpha = (1 - smooth(clamp((outgoing - 0.65) / 0.35))) * (1 - push * 0.3) * edgeFade;
           }
-
+          const y = mid + vertical * height * 0.44;
           const absDist = Math.abs(x - beam);
-          const inAura = absDist < 14;
-
-          // Soft violet glow halo behind each particle.
-          if (spark.star && !compact) {
-            context.globalAlpha = alpha * (inAura ? 0.34 : 0.22);
-            context.fillStyle = "#7c3aed";
-            const halo = spark.size * 2.6;
-            context.fillRect(x - halo * 0.5, y - halo * 0.5, halo, halo);
-          }
-
-          if (spark.star) {
-            const outer = spark.size * (inAura ? 2.1 : 1.7);
-            context.globalAlpha = alpha * 0.55;
-            context.fillStyle = "#8b5cf6";
-            drawStar(context, x, y, outer * 1.35, outer * 0.36);
-
-            context.globalAlpha = Math.min(1, alpha * 1.15);
-            context.fillStyle = inAura ? "#ffffff" : "#6d28d9";
-            drawStar(context, x, y, outer, outer * 0.26);
+          const inCore = absDist < 10;
+          const finalAlpha = mAlpha * alpha * (0.86 + contact * 0.14);
+          if (finalAlpha <= 0.03) continue;
+          context.globalAlpha = Math.min(1, finalAlpha);
+          if (star) {
+            const outer = msize * (inCore ? 2.1 : 1.75);
+            context.fillStyle = inCore ? "#ffffff" : "#c084fc";
+            drawStar(context, x, y, outer, outer * 0.28);
+          } else if (orb) {
+            context.drawImage(whiteGlow, x - msize * 0.5, y - msize * 0.5, msize, msize);
           } else {
-            context.globalAlpha = Math.min(1, alpha * 1.05);
-            context.fillStyle = inAura
-              ? (spark.size > 2 ? "#ffffff" : "#f3e8ff")
-              : absDist < 26
-              ? "#7c3aed"
-              : "#5b21b6";
-            context.fillRect(x - spark.size * 0.5, y - spark.size * 0.5, spark.size, spark.size);
+            context.fillStyle = inCore ? (msize > 2.6 * px ? "#ffffff" : "#f3e8ff") : absDist < 18 ? "#c084fc" : "#a78bfa";
+            context.fillRect(x - msize * 0.5, y - msize * 0.5, msize, msize);
           }
         }
-
-        // Razor-sharp tapered laser core painted on top so the line is always crisp and luminous.
-        context.globalAlpha = 1;
-        const outerCore = context.createLinearGradient(0, beamTop, 0, beamBottom);
-        outerCore.addColorStop(0, "rgba(124, 58, 237, 0)");
-        outerCore.addColorStop(0.12, "rgba(124, 58, 237, 0.55)");
-        outerCore.addColorStop(0.3, "rgba(91, 33, 182, 0.95)");
-        outerCore.addColorStop(0.5, "rgba(76, 29, 149, 1)");
-        outerCore.addColorStop(0.7, "rgba(91, 33, 182, 0.95)");
-        outerCore.addColorStop(0.88, "rgba(124, 58, 237, 0.55)");
-        outerCore.addColorStop(1, "rgba(124, 58, 237, 0)");
-        context.fillStyle = outerCore;
-        context.fillRect(beam - 1.6, beamTop, 3.2, beamH);
-
-        const innerCore = context.createLinearGradient(0, height * 0.09, 0, height * 0.91);
-        innerCore.addColorStop(0, "rgba(255, 255, 255, 0)");
-        innerCore.addColorStop(0.15, "rgba(243, 232, 255, 0.85)");
-        innerCore.addColorStop(0.3, "rgba(255, 255, 255, 1)");
-        innerCore.addColorStop(0.7, "rgba(255, 255, 255, 1)");
-        innerCore.addColorStop(0.85, "rgba(243, 232, 255, 0.85)");
-        innerCore.addColorStop(1, "rgba(255, 255, 255, 0)");
-        context.fillStyle = innerCore;
-        context.fillRect(beam - 0.75, height * 0.09, 1.5, height * 0.82);
         context.globalAlpha = 1;
       }
       if (!still) {
@@ -441,7 +413,7 @@ export default function TopologyTransform() {
       const nextLimit = Math.min(particles.length, budget.particles);
       absorbedParticles *= nextLimit / particleLimit;
       particleLimit = nextLimit;
-      sparkLimit = Math.min(beamSparks.length, budget.sparks);
+      sparkLimit = Math.min(beamSparks.length, Math.round(budget.sparks * (budget.particles >= 3000 ? 1.8 : 1)));
       const ratio = Math.min(window.devicePixelRatio || 1, budget.pixelRatio);
       const pixelsWide = Math.round(width * ratio);
       const pixelsHigh = Math.round(height * ratio);
@@ -477,7 +449,6 @@ export default function TopologyTransform() {
         else high = probe;
       }
       crossingStart = ((low + high) / 2) * duration;
-      flow = buildParticleFlow(width, height, beam, tankCenter);
       applyBudget();
       paint();
     }
@@ -529,3 +500,7 @@ export default function TopologyTransform() {
     </section>
   );
 }
+
+
+
+
