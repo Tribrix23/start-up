@@ -1,5 +1,77 @@
 @import "tailwindcss";
 
+::view-transition-group(.cluster-content-morph) { animation: none; }
+::view-transition-old(.cluster-content-morph) { animation: clusterPageOut 180ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+::view-transition-new(.cluster-content-morph) { animation: clusterPageIn 280ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.cluster-content-morph) { animation: sitePageFade 200ms linear reverse both; }
+  ::view-transition-new(.cluster-content-morph) { animation: sitePageFade 200ms linear both; }
+}
+
+::view-transition-group(.cluster-brand-morph) { animation-duration: 280ms; animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+::view-transition-old(.cluster-brand-morph), ::view-transition-new(.cluster-brand-morph) { animation-duration: 280ms; }
+::view-transition-group(.cluster-page-morph) { animation: none; }
+::view-transition-old(.cluster-page-morph) { animation: clusterPageOut 180ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+::view-transition-new(.cluster-page-morph) { animation: clusterPageIn 280ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes clusterPageOut { to { opacity: 0; transform: translateY(-6px) scale(.99); } }
+@keyframes clusterPageIn { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.cluster-brand-morph) { animation: none; }
+  ::view-transition-old(.cluster-page-morph) { animation: sitePageFade 200ms linear reverse both; }
+  ::view-transition-new(.cluster-page-morph) { animation: sitePageFade 200ms linear both; }
+}
+
+::view-transition-group(.site-heading-morph) { animation-duration: 280ms; animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+::view-transition-group(.site-page-morph) { animation: none; }
+::view-transition-old(.site-page-morph) { animation: sitePageOut 180ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+::view-transition-new(.site-page-morph) { animation: sitePageIn 280ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+::view-transition-old(.site-heading-morph), ::view-transition-new(.site-heading-morph) { animation-duration: 280ms; }
+@keyframes sitePageOut { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes sitePageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.site-heading-morph) { animation: none; }
+  ::view-transition-old(.site-page-morph) { animation: sitePageFade 200ms linear reverse both; }
+  ::view-transition-new(.site-page-morph) { animation: sitePageFade 200ms linear both; }
+  @keyframes sitePageFade { from { opacity: 0; } to { opacity: 1; } }
+}
+
+::view-transition-group(.auth-form-morph),
+::view-transition-group(.auth-entry-morph),
+::view-transition-group(.auth-illustration-morph) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+}
+::view-transition-old(.auth-form-morph),
+::view-transition-old(.auth-entry-morph),
+::view-transition-new(.auth-entry-morph),
+::view-transition-new(.auth-form-morph),
+::view-transition-old(.auth-illustration-morph),
+::view-transition-new(.auth-illustration-morph) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.auth-form-morph),
+  ::view-transition-group(.auth-entry-morph),
+  ::view-transition-group(.auth-illustration-morph) { animation: none; }
+  ::view-transition-old(.auth-form-morph),
+  ::view-transition-old(.auth-entry-morph),
+  ::view-transition-new(.auth-entry-morph),
+  ::view-transition-new(.auth-form-morph),
+  ::view-transition-old(.auth-illustration-morph),
+  ::view-transition-new(.auth-illustration-morph) { animation-duration: 200ms; animation-timing-function: linear; }
+}
+
+/* Keep the app's accessible visibility toggle without Edge's duplicate eye. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none !important;
+}
+
+.nav-user-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; }
+.mobile-user-name { overflow-wrap: anywhere; font-size: 13px; font-weight: 500; }
+@media (max-width: 640px) { .nav-user-name { display: none; } }
+
 :root {
   --background: #fff;
   --foreground: #171d2b;
@@ -1302,3 +1374,7 @@ h1 > span {
     animation: none !important;
   }
 }
+
+::view-transition-old(.workspace-loading-exit) {animation:workspaceLoadingFade 280ms cubic-bezier(.23,1,.32,1) both;}
+@keyframes workspaceLoadingFade {to{opacity:0}}
+@media(prefers-reduced-motion:reduce){::view-transition-old(.workspace-loading-exit){animation-duration:160ms}}

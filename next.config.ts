@@ -6,9 +6,10 @@ const nextConfig: NextConfig = {
     agentFeedback: true,
   },
   poweredByHeader: false,
+  async headers() { return [{source: "/authenticate/:path*",headers:[{key:"Accept-CH",value:"Sec-CH-UA-Model, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version"}]}]; },
   turbopack: {
     rules: {
-      "*.css": {
+      "globals.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },

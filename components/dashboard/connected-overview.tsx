@@ -4,13 +4,15 @@ import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowsLeftRight, Clock, Copy, Cpu, Database, TreeStructure } from "@phosphor-icons/react";
 import { previewDatabases, previewMetrics } from "@/lib/dashboard/workspace-preview";
+import { databaseProviderLabels, type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import styles from "./connected-overview.module.css";
 
-export function DatabaseHealthTable({ manageHref }: { manageHref?: string }) {
+export function DatabaseHealthTable({ manageHref, databases }: { manageHref?: string; databases?: RegisteredDatabase[] }) {
+  const rows=databases?databases.map(db=>({name:db.name,provider:databaseProviderLabels[db.adapter]??db.adapter,status:db.status==='connected'?'Verified':'Last test failed',role:'Unassigned',latency:db.status==='connected'?`${db.latencyMs} ms`:'—'})):previewDatabases;
   return <section className={styles.health}>
     <div className={styles.panelHeader}><h2>Connected databases</h2>{manageHref && <Link href={manageHref}>Manage all</Link>}</div>
     <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Connected database health">
-      <table><thead><tr>{["Database", "Provider", "Connectivity", "Role", "Latency"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{previewDatabases.map(db => <tr key={db.name}><th scope="row"><code>{db.name}</code></th><td>{db.provider}</td><td><span className={db.status === "Reachable" ? styles.success : styles.warning}><i />{db.status}</span></td><td>{db.role}</td><td className={db.status === "Elevated lag" ? styles.warning : undefined}>{db.latency}</td></tr>)}</tbody></table>
+      <table><thead><tr>{["Database", "Provider", databases?"Last verification":"Connectivity", "Role", "Latency"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{rows.map(db => <tr key={db.name}><th scope="row"><code>{db.name}</code></th><td>{db.provider}</td><td><span className={db.status === "Reachable" || db.status === "Verified" ? styles.success : styles.warning}><i />{db.status}</span></td><td>{db.role}</td><td className={db.status === "Elevated lag" ? styles.warning : undefined}>{db.latency}</td></tr>)}</tbody></table>
     </div>
   </section>;
 }

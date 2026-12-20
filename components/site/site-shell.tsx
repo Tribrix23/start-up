@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { ViewTransition, createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, CaretDown, Code, Database, GridFour, List, LockKey, TerminalWindow, X } from "@phosphor-icons/react";
@@ -10,7 +10,8 @@ import { legalDocuments } from "@/lib/legal/documents";
 
 type Panel = "start" | "signin" | "docs" | "sales" | "faq" | "terms" | "privacy";
 type PlanSelection = { plan: string; billing?: "monthly" | "annual" };
-type SiteActions = { open: (panel: Panel, selection?: PlanSelection) => void; showFeature: (index: number) => void };
+type SiteUser = { fullName: string; destination: string };
+type SiteActions = { open: (panel: Panel, selection?: PlanSelection) => void; showFeature: (index: number) => void; user: SiteUser | null };
 const Actions = createContext<SiteActions | null>(null);
 
 export function useSiteActions() {
@@ -19,9 +20,9 @@ export function useSiteActions() {
   return actions;
 }
 
-export default function SiteShell({ children }: { children: ReactNode }) {
+export default function SiteShell({ children, user }: { children: ReactNode; user: SiteUser | null }) {
   const pathname = usePathname();
-  const authPage = pathname === "/docs" || pathname === "/login" || pathname === "/register" || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
+  const authPage = pathname === "/docs" || pathname === "/login" || pathname === "/register" || pathname.startsWith("/onboarding") || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -32,18 +33,29 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [selection, setSelection] = useState<PlanSelection>();
+  const clusterEntry = user?.destination.startsWith("/dashboard/") ? "/onboarding/launch" : user?.destination;
+  useEffect(() => {
+    if (pathname === "/pricing") { router.prefetch("/docs"); return; }
+    if (pathname === "/docs") { router.prefetch("/pricing"); return; }
+    if (pathname !== "/") return;
+    router.prefetch("/pricing");
+    router.prefetch("/docs");
+    if (user) { router.prefetch(clusterEntry ?? user.destination); return; }
+    router.prefetch("/authenticate/login");
+    router.prefetch("/authenticate/register");
+  }, [pathname, router, user, clusterEntry]);
   function open(next: Panel, plan?: PlanSelection) {
     if (next === "docs") {
       dialog.current?.close();
       setMobile(false);
       setMenu(null);
-      router.push("/docs");
+      router.push("/docs", { transitionTypes: ["site-navigation"] });
       return;
     }
     if (next === "signin" || next === "start") {
       setMobile(false);
       setMenu(null);
-      router.push("/authenticate/login");
+      router.push(clusterEntry ?? (next === "start" ? "/authenticate/register" : "/authenticate/login"), { transitionTypes: [user ? "cluster-entry" : "auth-entry"] });
       return;
     }
     setSelection(plan);
@@ -83,11 +95,11 @@ export default function SiteShell({ children }: { children: ReactNode }) {
 
 
   return (
-    <Actions.Provider value={{ open, showFeature }}>
+    <Actions.Provider value={{ open, showFeature, user }}>
       {(!authPage || pathname === "/docs") && <header className="site-header">
         <div className="nav-container">
           <div className="nav-left">
-            <Brand />
+            <ViewTransition name="auth-brand" default="none" share={{ "auth-entry": "auth-entry-morph", "cluster-entry": "cluster-brand-morph", default: "none" }}><Brand /></ViewTransition>
             <nav ref={navRef} className="desktop-nav" aria-label="Primary">
               <div className="nav-dropdown"
                 onPointerEnter={event => { if (event.pointerType === "mouse") setMenu("product"); }}
@@ -151,19 +163,19 @@ export default function SiteShell({ children }: { children: ReactNode }) {
                   </div>
                 )}
               </div>
-              <Link className="nav-link" href="/pricing" scroll={false} aria-current={pathname === "/pricing" ? "page" : undefined}>Pricing</Link>
-              <button className="nav-link" onClick={() => open("docs")}>
-                Docs
-              </button>
+              <Link className="nav-link" href="/pricing" transitionTypes={["site-navigation"]} aria-current={pathname === "/pricing" ? "page" : undefined}>Pricing</Link>
+              <Link className="nav-link" href="/docs" transitionTypes={["site-navigation"]} aria-current={pathname === "/docs" ? "page" : undefined}>Docs</Link>
               <button className="nav-link" onClick={() => open("faq")}>
                 FAQ
               </button>
             </nav>
           </div>
           <div className="nav-actions">
+            {user ? <><span className="nav-user-name" title={user.fullName}>{user.fullName}</span><Link className="button button-primary button-small" href={clusterEntry ?? user.destination} transitionTypes={["cluster-entry"]}>Open cluster</Link></> : <>
             <Link
               className="button button-small sign-in"
               href="/authenticate/login"
+              transitionTypes={["auth-entry"]}
             >
               Sign in
             </Link>
@@ -173,6 +185,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
             >
               Start your cluster
             </button>
+            </>}
             <button
               className="mobile-toggle"
               aria-label={mobile ? "Close navigation" : "Open navigation"}
@@ -185,11 +198,12 @@ export default function SiteShell({ children }: { children: ReactNode }) {
         </div>
         {mobile && (
           <nav className="mobile-nav" aria-label="Mobile navigation">
+            {user && <span className="mobile-user-name">{user.fullName}</span>}
             <Link href="/#platform" onClick={() => setMobile(false)}>
               Product
             </Link>
-            <Link href="/pricing" scroll={false} aria-current={pathname === "/pricing" ? "page" : undefined} onClick={() => setMobile(false)}>Pricing</Link>
-            <Link href="/authenticate/login" onClick={() => setMobile(false)}>Sign in</Link>
+            <Link href="/pricing" transitionTypes={["site-navigation"]} aria-current={pathname === "/pricing" ? "page" : undefined} onClick={() => setMobile(false)}>Pricing</Link>
+            <Link className={user ? "button button-primary" : undefined} href={clusterEntry ?? "/authenticate/login"} transitionTypes={[user ? "cluster-entry" : "auth-entry"]} onClick={() => setMobile(false)}>{user ? "Open cluster" : "Sign in"}</Link>
             {(["docs", "faq"] as const).map((item) => (
               <button key={item} onClick={() => open(item)}>
                 {item === "docs"
@@ -209,8 +223,8 @@ export default function SiteShell({ children }: { children: ReactNode }) {
             <span>Infrastructure without boundaries.</span>
           </div>
           <div className="footer-links">
-            <button onClick={() => open("docs")}>Documentation</button>
-            <Link href="/pricing" scroll={false}>Pricing</Link>
+            <Link href="/docs" transitionTypes={["site-navigation"]}>Documentation</Link>
+            <Link href="/pricing" transitionTypes={["site-navigation"]}>Pricing</Link>
             <button onClick={() => open("faq")}>FAQ</button>
             <span className="footer-divider" />
             <span>© 2026 Pollybase</span>
@@ -421,11 +435,10 @@ export default function SiteShell({ children }: { children: ReactNode }) {
           ) : panel === "sales" ? (
             <>
               <div className="dialog-icon"><GridFour size={24} /></div>
-              <h2>Enterprise inquiries</h2>
-              <p>A sales contact hasn’t been configured for this preview. You can save an Enterprise cluster draft locally to capture your requirements.</p>
-              <button className="button button-primary" onClick={() => open("start", { plan: "Enterprise" })}>
-                Save an Enterprise draft <ArrowRight size={15} />
-              </button>
+              <h2>{selection?.plan ?? "Enterprise"} inquiries</h2>
+              <p>Paid plans are not available for activation yet. Contact us about {selection?.plan ?? "Enterprise"}{selection?.billing ? ` with ${selection.billing} billing` : ""}, or return to pricing and start free with Developer.</p>
+              <a className="button button-primary" href={`mailto:${legalDocuments.terms.contactEmail}?subject=${encodeURIComponent(`Pollybase ${selection?.plan ?? "Enterprise"} inquiry`)}`}>Contact sales <ArrowRight size={15} /></a>
+              <button className="button" onClick={() => dialog.current?.close()}>Back to plans</button>
             </>
           ) : (
             <>

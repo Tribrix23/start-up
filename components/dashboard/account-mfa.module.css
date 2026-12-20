@@ -1,0 +1,28 @@
+.dialog { position:fixed; inset:0; margin:auto; height:fit-content; width:min(480px,calc(100% - 32px)); max-height:85dvh; overflow:auto; border:1px solid var(--dashboard-border,#e2e8f0); border-radius:12px; padding:24px; color:var(--dashboard-text,#172033); background:var(--dashboard-surface,#fff); }
+.dialog[open] { display:grid; gap:16px; animation:enter 200ms cubic-bezier(.23,1,.32,1) both; }
+.dialog.closing { animation:exit 160ms cubic-bezier(.23,1,.32,1) both; }
+.dialog::backdrop { background:#0005; }
+.dialog label { display:grid; gap:6px; font-size:13px; }
+.dialog input:not([type=checkbox]) { width:100%; padding:10px 12px; border:1px solid var(--dashboard-border,#cbd5e1); border-radius:6px; color:inherit; background:inherit; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; }
+.dialog button:disabled { opacity:.45; cursor:not-allowed; }
+.dialog code { overflow-wrap:anywhere; }
+.dialog footer { display:flex; justify-content:flex-end; }
+@keyframes enter { from {opacity:0;transform:translateY(6px) scale(.97)} to {opacity:1;transform:none} }
+@keyframes exit { to {opacity:0;transform:translateY(4px) scale(.97)} }
+@media(prefers-reduced-motion:reduce){.dialog[open],.dialog.closing{animation-name:fade;animation-duration:160ms}.dialog.closing{animation-direction:reverse}@keyframes fade{from{opacity:0}to{opacity:1}}}
+
+.step {display:grid;gap:16px;animation:enter 200ms ease-out both}
+.qr {display:flex;justify-content:center;background:#fff;border-radius:8px}
+.codes {white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border:1px solid var(--dashboard-border,#e2e8f0);border-radius:8px}
+ .switch {position:relative;display:inline-flex;flex-shrink:0;align-items:center;width:40px;height:24px;border:1px solid transparent;border-radius:999px;padding:3px;background:#cbd5e1;cursor:pointer;transition:background 180ms ease}
+.switch span {display:block;width:16px;height:16px;background:white;border-radius:50%;box-shadow:0 1px 3px #0002;transform:translateX(0);transition:transform 180ms cubic-bezier(.23,1,.32,1)}
+.switch[aria-checked=true] {background:#5141eb}
+.switch[aria-checked=true] span {transform:translateX(16px)}
+.switch:focus-visible {outline:2px solid #5141eb;outline-offset:3px}
+.dialog fieldset input {height:49px;border-radius:8px;font-size:20px;text-align:center;padding:0;color:var(--dashboard-text,#172033);background:var(--dashboard-surface,#fff)}
+.dialog fieldset input:focus-visible {outline:2px solid #5141eb;outline-offset:2px}
+.textButton {justify-self:center;color:#5141eb;font-size:12px;padding:4px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.step{animation:none}.switch,.switch span{transition:none}}
+
+.skeletonRow{display:flex;align-items:center;gap:16px;min-height:80px;padding:18px 26px;border-bottom:1px solid var(--dashboard-border,#e2e8f0)}.skeletonRow:last-child{border-bottom:0}.skeletonRow>div{flex:1;display:grid;gap:9px}.skeletonIcon,.skeletonTitle,.skeletonHint,.skeletonAction{display:block;border-radius:5px;background:var(--dashboard-border,#e2e8f0);animation:skeletonPulse 1.4s ease-in-out infinite alternate}.skeletonIcon{width:38px;height:38px;flex-shrink:0}.skeletonTitle{height:13px;width:45%;max-width:220px}.skeletonHint{height:10px;width:80%;max-width:400px}.skeletonAction{height:30px;width:90px}.loadingError{padding:20px;color:#dc2626}@keyframes skeletonPulse{from{opacity:.45}to{opacity:.9}}@media(prefers-reduced-motion:reduce){.skeletonIcon,.skeletonTitle,.skeletonHint,.skeletonAction{animation:none}}

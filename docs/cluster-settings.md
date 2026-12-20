@@ -1,0 +1,9 @@
+Cluster General and Security settings
+
+Go owns database/cluster-settings.sql. General metadata is persisted on the owned cluster row; immutable UUID and creation time are returned from PostgreSQL. TLS and provider-certificate verification are mandatory persisted policies in pollybase_cluster_security, with database checks that prohibit disabling either. The current Connect Database screen remains a preview; these flags are not evidence of a deployed database connector or credential vault. AES credential encryption remains labeled planned.
+
+CIDR rules are stored as normalized PostgreSQL cidr values, unique per cluster, and cascade on deletion. Network rules and pause state govern /api/cli/connect registration. No gateway routing engine or background maintenance scheduler is deployed by this change. Settings management is deliberately excluded from allowlist checks so owners can recover from incorrect rules. Pause does not delete data, provider instances or existing registrations.
+
+The source IP is the Go peer. Loopback requests marked by the website proxy use only the proxy-provided trusted client IP. Next forwards this value only from the Vercel-managed forwarded header when the Vercel runtime flag is present; arbitrary inbound X-Forwarded-For is never trusted. If a proxied source cannot be established, configured allowlists deny registration. Local development behind the Next proxy therefore cannot validate a real remote source until trusted infrastructure is configured. Keep the Go listener private.
+
+General/security mutations enforce ownership; lifecycle, network changes and deletion honor the account destructive-action MFA policy. Deletion also requires the exact current name. Personal tokens need explicit settings, lifecycle or security scopes. API-key creation and third-party integrations retain their separate unsupported-backend notices and were outside the supplied General/Security screenshots.

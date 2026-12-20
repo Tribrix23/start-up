@@ -1,0 +1,5 @@
+Personal access tokens
+
+Create tokens at the dedicated account/tokens/new page. Granular scopes are listed in lib/auth/token-scopes.ts. PostgreSQL stores the owner foreign key, name, public prefix, SHA-256 hash, scopes, creation/expiration/last-use timestamps and revocation timestamp. The 256-bit secret is returned once and is never recoverable from the database.
+
+Use Authorization: Bearer <token> against the same-origin cluster/account API. Go checks expiration, revocation and an exact route-specific scope before applying existing ownership checks. Unmapped routes are denied. Token creation requires a signed-in browser session and recent MFA when configured. Token metadata and revocation are browser-session managed; token scopes tokens:read/revoke are also accepted at /api/access-tokens, with recent MFA still required for revocation on MFA-enabled accounts. Tokens do not bypass destructive-action MFA. The existing CLI connect command still uses interactive authentication; a dedicated token-login CLI command and Terraform provider are not implemented.

@@ -18,6 +18,11 @@ test("saved dark mode is resolved before dashboard rendering", () => {
   assert.equal(initialize({ saved: "dark" }), "dark");
   assert.equal(initialize({ saved: "light", dark: true }), "light");
 });
+
+test("the launch screen resolves the dashboard theme before its first paint", () => {
+  assert.equal(initialize({ saved: "dark", path: "/onboarding/launch" }), "dark");
+  assert.equal(initialize({ saved: "light", dark: true, path: "/onboarding/launch" }), "light");
+});
 test("system theme follows the device including unavailable storage", () => {
   assert.equal(initialize({ saved: "system", dark: true }), "dark");
   assert.equal(initialize({ saved: "system", dark: false }), "light");

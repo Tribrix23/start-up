@@ -1,3 +1,4 @@
+import ClusterPageTransition from "@/components/dashboard/cluster-page-transition";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import NewClusterForm from "@/components/dashboard/new-cluster-form";
@@ -15,5 +16,5 @@ export default async function BlueprintRoute({ params }: Props) {
   const { blueprint } = await params;
   const preset = blueprints.find(item => item.slug === blueprint);
   if (!preset) notFound();
-  return <NewClusterForm key={preset.slug} blueprint={preset} />;
+  return <ClusterPageTransition><NewClusterForm key={preset.slug} blueprint={preset} /></ClusterPageTransition>;
 }

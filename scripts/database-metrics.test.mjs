@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {databaseMetrics,percentile95} from '../lib/clusters/database-metrics.ts';
+
+const now=Date.parse('2026-12-21T00:00:00Z');
+function database(id,source,queries,latency=100){return{id,name:id,status:'connected',verifiedAt:new Date(now).toISOString(),latencyMs:latency,telemetry:{source,queryCalls:queries,replicationLagMs:null,samples:[{at:new Date(now).toISOString(),latencyMs:latency,queryCalls:queries,replicationLagMs:null}]}};}
+test('query counters do not double count aliases of the same upstream database',()=>{
+  const stats=databaseMetrics([database('first','shared',42),database('second','shared',42),database('third','other',10)],now);
+  assert.equal(stats.queries,52);assert.equal(stats.groups.length,2);assert.equal(stats.lag,null);
+});
+test('P95 uses measured connection checks and ignores observations older than 24 hours',()=>{
+  assert.equal(percentile95(Array.from({length:20},(_,index)=>index+1)),19);
+  const old=database('old','old',null,9999);old.telemetry.samples[0].at=new Date(now-86400001).toISOString();
+  const stats=databaseMetrics([database('current','current',null,123),old],now);
+  assert.equal(stats.p95,123);assert.equal(stats.samples,1);assert.equal(stats.queries,null);
+});
+test('missing replication data is not shown as zero, and actual zero counters remain valid',()=>{
+  const row=database('first','shared',0);
+  const stats=databaseMetrics([row],now);assert.equal(stats.queries,0);assert.equal(stats.lag,null);
+  row.telemetry.replicationLagMs=0;row.telemetry.samples[0].replicationLagMs=0;
+  assert.equal(databaseMetrics([row],now).lag,0);
+});

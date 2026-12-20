@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { randomBytes } from "node:crypto";
+import { Pool } from "pg";
+import { hashPassword, verifyPassword } from "../lib/auth/passwords.ts";
+
+test("password hashes use individual salts and reject incorrect passwords", async () => {
+  const password = "Synthetic-test-password-2026!";
+  const first = await hashPassword(password);
+  const second = await hashPassword(password);
+  assert.notEqual(first, second);
+  assert.ok(!first.includes(password));
+  assert.equal(await verifyPassword(password, first), true);
+  assert.equal(await verifyPassword("wrong-password", first), false);
+  assert.equal(await verifyPassword(password, "invalid-format"), false);
+});
+
+test("registration, 100-day sessions, onboarding foreign keys, login, expiry, and logout", { skip: !process.env.TEST_DATABASE_URL }, async t => {
+  const admin = new Pool({ connectionString: process.env.TEST_DATABASE_URL, connectionTimeoutMillis: 5000 });
+  const schema = `pollybase_test_${randomBytes(8).toString("hex")}`;
+  assert.match(schema, /^pollybase_test_[a-f0-9]{16}$/);
+  await admin.query(`CREATE SCHEMA "${schema}"`);
+  const connection = new URL(process.env.TEST_DATABASE_URL);
+  connection.searchParams.set("options", `-c search_path=${schema}`);
+  process.env.DATABASE_URL = connection.href;
+  process.env.BREVO_API_KEY = "mock-key-never-transmitted";
+  process.env.BREVO_SENDER_EMAIL = "verified@example.com";
+  const messages = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => { messages.push(JSON.parse(options.body)); return Response.json({ messageId: "mock" }); });
+
+  const { database } = await import("../lib/db.ts");
+  const { issueVerification, confirmVerification } = await import("../lib/auth/email-verification.ts");
+  const { findSession, loginWithPassword, revokeSession, tokenHash, sessionCookieOptions, sessionLifetimeSeconds, userDestination } = await import("../lib/auth/sessions.ts");
+  const { saveOnboardingAnswer, selectDeveloperPlan } = await import("../lib/auth/onboarding.ts");
+  const password = "Synthetic-test-password-2026!";
+  try {
+    await assert.rejects(issueVerification("Alex", "weak@example.com", { lastName: "Morgan", password: "weak" }));
+    const challenge = await issueVerification("Alex", "alex@example.com", { lastName: "Morgan", password });
+    const code = messages[0].textContent.split("\n\n").find(line => /^\d{6}$/.test(line));
+    const before = await database().query("SELECT id FROM pollybase_users");
+    assert.equal(before.rowCount, 0);
+    const session = await confirmVerification(challenge, code);
+    const user = await findSession(session.token);
+    assert.equal(user.email, "alex@example.com");
+    assert.equal(user.firstName, "Alex");
+    assert.equal(user.lastName, "Morgan");
+    assert.equal(userDestination(user), "/onboarding");
+    const returnedBeforeQuestions = await loginWithPassword("alex@example.com", password);
+    assert.equal(userDestination(await findSession(returnedBeforeQuestions.token)), "/onboarding");
+    const credentials = await database().query("SELECT password_hash FROM pollybase_users WHERE id = $1", [user.id]);
+    assert.notEqual(credentials.rows[0].password_hash, password);
+    assert.equal(await verifyPassword(password, credentials.rows[0].password_hash), true);
+    const pending = await database().query("SELECT password_hash, user_id FROM pollybase_email_challenges WHERE user_id = $1", [user.id]);
+    assert.equal(pending.rows[0].password_hash, null);
+    assert.equal(pending.rows[0].user_id, user.id);
+    assert.equal(sessionLifetimeSeconds, 8640000);
+    assert.equal(sessionCookieOptions.maxAge, 8640000);
+    assert.equal(sessionCookieOptions.httpOnly, true);
+    assert.equal(sessionCookieOptions.sameSite, "lax");
+    const expiry = new Date(session.expiresAt).getTime() - Date.now();
+    assert.ok(Math.abs(expiry - 100 * 86400000) < 10000);
+    const persisted = await admin.query(`SELECT user_id, token_hash FROM "${schema}".pollybase_sessions`);
+    assert.equal(persisted.rows[0].user_id, user.id);
+    assert.notEqual(persisted.rows[0].token_hash, session.token);
+    await assert.rejects(confirmVerification(challenge, code));
+    await assert.rejects(issueVerification("Other", "alex@example.com", { lastName: "Person", password }), error => error.status === 409);
+
+    await assert.rejects(saveOnboardingAnswer(user.id, { step: "source", choice: "github" }), error => error.status === 409);
+    await assert.rejects(selectDeveloperPlan(user.id, { plan: "developer", billing: "monthly" }), error => error.status === 409);
+    await assert.rejects(saveOnboardingAnswer(user.id, { step: "goal", choice: "invalid" }));
+    await saveOnboardingAnswer(user.id, { step: "goal", choice: "scaling", userId: "ignored-client-user-id" });
+    assert.equal((await findSession(session.token)).goalAnswered, true);
+    const returnedAfterFirst = await loginWithPassword("alex@example.com", password);
+    const resumeSource = await findSession(returnedAfterFirst.token);
+    assert.equal(resumeSource.goalAnswered, true);
+    assert.equal(resumeSource.sourceAnswered, false);
+    assert.equal(userDestination(resumeSource), "/onboarding");
+    await saveOnboardingAnswer(user.id, { step: "goal", choice: "migrating" });
+    const unchangedGoal = await database().query("SELECT choice FROM pollybase_onboarding_goals WHERE user_id = $1", [user.id]);
+    assert.equal(unchangedGoal.rows[0].choice, "scaling");
+    await saveOnboardingAnswer(user.id, { step: "source", choice: "other", detail: "A newsletter" });
+    assert.equal(userDestination(await findSession(session.token)), "/onboarding/pricing");
+    const returnedBeforePlan = await loginWithPassword("alex@example.com", password);
+    assert.equal(userDestination(await findSession(returnedBeforePlan.token)), "/onboarding/pricing");
+    await assert.rejects(selectDeveloperPlan(user.id, { plan: "pro", billing: "monthly" }));
+    assert.equal(await selectDeveloperPlan(user.id, { plan: "developer", billing: "monthly" }), "/onboarding/launch");
+    assert.equal(userDestination(await findSession(session.token)), `/dashboard/${user.id}/cluster`);
+    const chosenPlan = await database().query("SELECT plan, billing FROM pollybase_user_plans WHERE user_id = $1", [user.id]);
+    assert.deepEqual(chosenPlan.rows[0], { plan: "developer", billing: "monthly" });
+    assert.equal(await selectDeveloperPlan(user.id, { plan: "developer", billing: "annual" }), `/dashboard/${user.id}/cluster`);
+    const answers = await database().query("SELECT g.choice AS goal, r.choice AS source, r.detail FROM pollybase_onboarding_goals g JOIN pollybase_onboarding_sources r USING (user_id) WHERE g.user_id = $1", [user.id]);
+    assert.deepEqual(answers.rows[0], { goal: "scaling", source: "other", detail: "A newsletter" });
+    await assert.rejects(database().query("INSERT INTO pollybase_onboarding_goals (user_id, skipped) VALUES ('00000000-0000-0000-0000-000000000001', true)"), error => error.code === "23503");
+
+    await assert.rejects(loginWithPassword("alex@example.com", "incorrect"), error => error.status === 401);
+    const signedIn = await loginWithPassword("alex@example.com", password);
+    assert.equal((await findSession(signedIn.token)).id, user.id);
+    assert.equal(userDestination(await findSession(signedIn.token)), `/dashboard/${user.id}/cluster`);
+    await revokeSession(signedIn.token);
+    assert.equal(await findSession(signedIn.token), null);
+    await database().query("UPDATE pollybase_sessions SET expires_at = now() - interval '1 second' WHERE token_hash = $1", [tokenHash(session.token)]);
+    assert.equal(await findSession(session.token), null);
+    for (let index = 0; index < 10; index++) await assert.rejects(loginWithPassword("missing@example.com", "incorrect"), error => error.status === 401);
+    await assert.rejects(loginWithPassword("missing@example.com", "incorrect"), error => error.status === 429);
+    await database().query("DELETE FROM pollybase_users WHERE id = $1", [user.id]);
+    const children = await database().query("SELECT user_id FROM pollybase_profiles UNION ALL SELECT user_id FROM pollybase_onboarding_goals UNION ALL SELECT user_id FROM pollybase_onboarding_sources UNION ALL SELECT user_id FROM pollybase_sessions UNION ALL SELECT user_id FROM pollybase_user_plans");
+    assert.equal(children.rowCount, 0);
+  } finally {
+    await database().end();
+    await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
+    await admin.end();
+  }
+});

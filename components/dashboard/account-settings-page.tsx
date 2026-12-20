@@ -1,9 +1,12 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import AccessTokens from "./access-tokens";
+import AccountMfa from "./account-mfa";
+import SessionActions from "./session-actions";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowsClockwise, Check, CheckCircle, Copy, CreditCard, DeviceMobile, Key, Lock, Password, Plus, Question, TerminalWindow, X } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowsClockwise, CheckCircle, CreditCard, Lock, Password, Plus, Question, } from "@phosphor-icons/react";
 import { workspacePath } from "@/lib/dashboard/cluster-config";
 import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
 import { useDashboard } from "./dashboard-shell";
@@ -71,11 +74,11 @@ const SHORTCUTS = [
   { id: "logs", label: "Refresh audit logs", keys: "⇧ R" },
 ];
 
-export default function AccountSettingsPage({ userId }: { userId: string }) {
-  const { drafts } = useDashboard();
+export default function AccountSettingsPage({ userId,createToken=false }: { userId: string;createToken?:boolean }) {
+  const { drafts, profile } = useDashboard();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const rawTab = searchParams.get("tab") as AccountTab | null;
+  const rawTab = (createToken?"tokens":searchParams.get("tab")) as AccountTab | null;
   const tab: AccountTab = rawTab && VALID_TABS.includes(rawTab) ? rawTab : "preferences";
   const addingPayment = tab === "billing" && searchParams.get("action") === "add-payment";
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
@@ -83,9 +86,9 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
   function selectTab(next: AccountTab, extra?: string) {
     router.replace(`/dashboard/${userId}/account?tab=${next}${extra ? `&${extra}` : ""}`, { scroll: false });
   }
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [primaryEmail, setPrimaryEmail] = useState("");
+  const [firstName, setFirstName] = useState(profile.firstName);
+  const [lastName, setLastName] = useState(profile.lastName);
+  const [primaryEmail, setPrimaryEmail] = useState(profile.email);
   const [username, setUsername] = useState(userId);
   const [profileSaved, setProfileSaved] = useState(false);
 
@@ -99,18 +102,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordSaved, setPasswordSaved] = useState(false);
-  const [mfaEnabled, setMfaEnabled] = useState(false);
-  const [requireMfaDestructive, setRequireMfaDestructive] = useState(true);
-  const [sessionTimeout, setSessionTimeout] = useState("7 days");
-  const [sessionsRevoked, setSessionsRevoked] = useState(false);
 
-  const tokenModal = useRef<HTMLDialogElement>(null);
-  const [cliCopied, setCliCopied] = useState(false);
-  const [tokens, setTokens] = useState<{ name: string; prefix: string; scopes: string[]; lastUsed: string; expires: string }[]>([]);
-  const [tokenName, setTokenName] = useState("");
-  const [tokenExpiration, setTokenExpiration] = useState("30 days");
-  const [scopeRead, setScopeRead] = useState(true);
-  const [scopeWrite, setScopeWrite] = useState(false);
 
   const [notifPrimaryEmail, setNotifPrimaryEmail] = useState("");
   const [notifBackupEmail, setNotifBackupEmail] = useState("");
@@ -167,45 +159,20 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
     { id: "gpay", title: "Google Pay", subtitle: "Express wallet" },
   ];
 
-  function handleSavePaymentMethod() {
-    if (paymentMethod === "card") {
-      const last4 = cardDigits.slice(-4) || "••••";
-      const brandLabel = detectedBrand === "visa" ? "Visa" : detectedBrand === "mastercard" ? "Mastercard" : "Card";
-      setSavedPaymentLabel(`${brandLabel} ending in ${last4}`);
-    } else if (paymentMethod === "paypal") {
-      setSavedPaymentLabel(paypalEmail ? `PayPal (${paypalEmail})` : "PayPal");
-    } else if (paymentMethod === "gcash") {
-      setSavedPaymentLabel(gcashNumber ? `GCash (+63 ${gcashNumber})` : "GCash");
-    } else {
-      setSavedPaymentLabel(gpayEmail ? `Google Pay (${gpayEmail})` : "Google Pay");
-    }
-    selectTab("billing");
+  async function handleSavePaymentMethod() {
+    if(settingsBusy)return;setSettingsBusy(true);setAccountError('');
+    try{await api('/api/account/billing/payment-setup','POST',{method:paymentMethod,business:isBusinessPurchase,organization:orgName,region:billingRegion,address:billingAddress,taxType:taxIdType,taxNumber:taxIdNumber,default:setDefaultPayment,primaryAddress:useOrgPrimaryAddress});}
+    catch(error){setAccountError((error as Error).message);}
+    finally{setCardNumber('');setCardExpiry('');setCardCvc('');setSettingsBusy(false);}
   }
 
   function toggleAlertPref(key: keyof typeof alertPrefs) {
     setAlertPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  async function copyCliCommand() {
-    try {
-      await navigator.clipboard.writeText('pollybase auth login --token "$POLLYBASE_ACCESS_TOKEN"');
-      setCliCopied(true);
-      window.setTimeout(() => setCliCopied(false), 1800);
-    } catch {
-      setCliCopied(false);
-    }
-  }
 
-  function handleGenerateToken() {
-    const cleanName = tokenName.trim() || "personal-cli-token";
-    const scopes = [scopeRead ? "clusters:read" : null, scopeWrite ? "clusters:write" : null].filter(Boolean) as string[];
-    const prefix = `pb_pat_${Math.random().toString(36).slice(2, 8)}`;
-    setTokens((prev) => [{ name: cleanName, prefix, scopes: scopes.length ? scopes : ["clusters:read"], lastUsed: "Never", expires: tokenExpiration }, ...prev]);
-    setTokenName("");
-    setScopeRead(true);
-    setScopeWrite(false);
-    tokenModal.current?.close();
-  }
+
+
 
   const [enabledShortcuts, setEnabledShortcuts] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(SHORTCUTS.map((s) => [s.id, true]))
@@ -218,10 +185,41 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
     setEnabledShortcuts((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
+  type Activity = { id:string; current:boolean; createdAt:string; metadata:{deviceModel?:string;os?:string;browser?:string;location?:string} };
+  const signOutAllDialog=useRef<HTMLDialogElement>(null);
+  const [sessionBusy,setSessionBusy]=useState<string|null>(null);
+  const [activeSessions,setActiveSessions]=useState<Activity[]>([]);
+  type AccountEvent=Activity&{id:string;category:string;event:string;source:string;status:string};
+ const [events,setEvents]=useState<AccountEvent[]>([]),[activityLoading,setActivityLoading]=useState(true);
+  const [accountError,setAccountError]=useState('');
+  const [prefsReady,setPrefsReady]=useState(false);
+  const [settingsBusy,setSettingsBusy]=useState(false),[notificationsReady,setNotificationsReady]=useState(false),[billingReady,setBillingReady]=useState(false);
+  type Invoice={id:string;number:string;date:string;amountCents:number;currency:string;status:string};
+  const [invoices,setInvoices]=useState<Invoice[]>([]);
+  const [subscription,setSubscription]=useState({plan:'',status:'',monthlyCents:0,databaseLimit:0,topologyLimit:0,seatLimit:0});
+  const [usage,setUsage]=useState({databases:0,topologies:0,seats:0});
+  const notificationSnapshot=useRef('');
+  useEffect(()=>{let active=true;api('/api/account/notifications').then(data=>{if(!active)return;setNotifPrimaryEmail(data.primaryEmail);setNotifBackupEmail(data.backupEmail);setAlertPrefs(data.alerts);setDigestCadence(data.digest);setQuietHours(data.quiet);notificationSnapshot.current=JSON.stringify({alerts:data.alerts,digest:data.digest,quiet:data.quiet});setNotificationsReady(true);}).catch(error=>{if(active)setAccountError(error.message);});api('/api/account/billing').then(data=>{if(!active)return;setBillingEmail(data.details.email??'');setBillingEntity(data.details.entity??'');setBillingCountry(data.details.country??'United States');setSubscription(data.subscription);setUsage(data.usage);setInvoices(data.invoices);setSavedPaymentLabel(data.methods[0]?.label??null);const p=data.setup;setIsBusinessPurchase(p.business??true);setOrgName(p.organization??'');setBillingRegion(p.region??'Philippines');setBillingAddress(p.address??'');setTaxIdType(p.taxType??'Philippines - PH TIN');setTaxIdNumber(p.taxNumber??'');setSetDefaultPayment(p.default??true);setUseOrgPrimaryAddress(p.primaryAddress??true);if(p.method)setPaymentMethod(p.method);setBillingReady(true);}).catch(error=>{if(active)setAccountError(error.message);});return()=>{active=false;};},[]);
+  useEffect(()=>{if(!notificationsReady)return;const snapshot=JSON.stringify({alerts:alertPrefs,digest:digestCadence,quiet:quietHours});if(snapshot===notificationSnapshot.current)return;const timer=window.setTimeout(()=>{api('/api/account/notifications','PUT',{primaryEmail:notifPrimaryEmail,backupEmail:notifBackupEmail,alerts:alertPrefs,digest:digestCadence,quiet:quietHours,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone}).then(()=>{notificationSnapshot.current=snapshot;}).catch(error=>setAccountError(error.message));},400);return()=>window.clearTimeout(timer);},[notificationsReady,alertPrefs,digestCadence,quietHours,notifPrimaryEmail,notifBackupEmail]);
+  async function saveNotifications(){if(!notificationsReady||settingsBusy)return;setSettingsBusy(true);setAccountError('');try{await api('/api/account/notifications','PUT',{primaryEmail:notifPrimaryEmail,backupEmail:notifBackupEmail,alerts:alertPrefs,digest:digestCadence,quiet:quietHours,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone});setNotifSaved(true);}catch(error){setAccountError((error as Error).message);}finally{setSettingsBusy(false);}}
+  async function saveBilling(){if(!billingReady||settingsBusy)return;setSettingsBusy(true);setAccountError('');try{await api('/api/account/billing','PUT',{email:billingEmail,entity:billingEntity,country:billingCountry});setBillingSaved(true);}catch(error){setAccountError((error as Error).message);}finally{setSettingsBusy(false);}}
+
+  async function api(path:string,method='GET',body?:unknown){const response=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not save account.');return result;}
+  useEffect(()=>{let active=true;api('/api/account').then(data=>{if(!active)return;setFirstName(data.profile.firstName);setLastName(data.profile.lastName);setPrimaryEmail(data.profile.email);setUsername(data.profile.username);setActiveSessions(data.sessions);const p=data.settings;setTint(p.tint??0);setContrast(p.contrast??23);setBrightness(p.brightness??100);setLayerContrast(p.layerContrast??100);setSidebarBehavior(p.sidebar??'Expand on hover');if(p.shortcuts)setEnabledShortcuts(p.shortcuts);setThemePreference(p.theme??'system');setPrefsReady(true);}).catch(error=>{if(active)setAccountError(error.message);});return()=>{active=false;};},[]);
+  useEffect(()=>{if(!prefsReady)return;const timer=window.setTimeout(()=>{api('/api/account/preferences','PUT',{theme:preference,tint,contrast,brightness,layerContrast,sidebar:sidebarBehavior,shortcuts:enabledShortcuts}).catch(error=>setAccountError(error.message));},500);return()=>window.clearTimeout(timer);},[prefsReady,preference,tint,contrast,brightness,layerContrast,sidebarBehavior,enabledShortcuts]);
+  useEffect(()=>{if(tab!=='activity')return;let active=true;api(`/api/account/activity?category=${encodeURIComponent(activityFilter)}`).then(data=>{if(active)setEvents(data.events);}).catch(error=>{if(active)setAccountError(error.message);}).finally(()=>{if(active)setActivityLoading(false);});return()=>{active=false;};},[activityFilter,tab]);
+  async function refreshActivity(){setActivityLoading(true);setAccountError('');try{const [activity,account]=await Promise.all([api(`/api/account/activity?category=${encodeURIComponent(activityFilter)}`),api('/api/account')]);setEvents(activity.events);setActiveSessions(account.sessions);}catch(error){setAccountError((error as Error).message);}finally{setActivityLoading(false);}}
+  async function saveProfile(){try{await api('/api/account/profile','PATCH',{firstName,lastName,username});setProfileSaved(true);setAccountError('');router.refresh();}catch(error){setAccountError((error as Error).message);}}
+  async function changePassword(){try{await api('/api/auth/password/change','POST',{current:currentPassword,password:newPassword,confirmation:confirmPassword});setCurrentPassword('');setNewPassword('');setConfirmPassword('');setPasswordSaved(true);setAccountError('');}catch(error){setAccountError((error as Error).message);}}
+  async function signOutDevice(id?:string,all=false){if(sessionBusy)return;setSessionBusy(all?'all':id??'');setAccountError('');try{const result=await api('/api/account/sessions/signout','POST',all?{all:true}:{id});if(result.signedOutCurrent){signOutAllDialog.current?.close();router.replace('/authenticate/login');router.refresh();return;}const data=await api('/api/account');setActiveSessions(data.sessions);}catch(error){setAccountError((error as Error).message);}finally{setSessionBusy(null);}}
+  async function revokeSessions(){if(sessionBusy)return;setSessionBusy('others');setAccountError('');try{await api('/api/account/sessions/revoke','POST',{});const data=await api('/api/account');setActiveSessions(data.sessions);}catch(error){setAccountError((error as Error).message);}finally{setSessionBusy(null);}}
+
   const activeClusterId = drafts[0]?.name ?? "cluster";
 
   return (
     <div className={styles.shell}>
+      {accountError && <p role="alert">{accountError}</p>}
+      <dialog ref={signOutAllDialog} className={styles.sessionDialog} aria-labelledby="all-devices-title" onCancel={event=>{if(sessionBusy)event.preventDefault();}}><h2 id="all-devices-title">Sign out all devices?</h2><p>This signs out every session on your account, including this device. You will need to sign in again.</p>{accountError&&<p role="alert">{accountError}</p>}<footer><button className={styles.secondaryBtn} disabled={!!sessionBusy} onClick={()=>signOutAllDialog.current?.close()}>Cancel</button><button className={styles.dangerBtn} disabled={!!sessionBusy} onClick={()=>void signOutDevice(undefined,true)}>{sessionBusy==='all'?'Signing out…':'Sign out all devices'}</button></footer></dialog>
       <aside
         className={`${workspaceStyles.sidebar} ${sidebarExpanded ? workspaceStyles.sidebarExpanded : ""}`}
         aria-label="Cluster navigation"
@@ -316,7 +314,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       <label htmlFor="primary-email" className={styles.fieldLabel}>Primary email</label>
                       <span className={styles.fieldHint}>Used for account notifications</span>
                     </div>
-                    <input id="primary-email" type="email" value={primaryEmail} onChange={(e) => { setPrimaryEmail(e.target.value); setProfileSaved(false); }} placeholder="you@company.com" className={styles.input} />
+                    <input id="primary-email" type="email" readOnly title="Changing your verified email requires email verification" value={primaryEmail} onChange={(e) => { setPrimaryEmail(e.target.value); setProfileSaved(false); }} placeholder="you@company.com" className={styles.input} />
                   </div>
 
                   <div className={styles.cardRow}>
@@ -329,7 +327,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
 
                   <div className={styles.cardFooter}>
                     {profileSaved && <span className={styles.saveStatus} role="status">Saved</span>}
-                    <button type="button" className={styles.primaryBtn} onClick={() => setProfileSaved(true)}>Save</button>
+                    <button type="button" className={styles.primaryBtn} onClick={() => void saveProfile()}>Save</button>
                   </div>
                 </div>
               </section>
@@ -524,7 +522,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                   <div className={`${styles.cardRow} ${styles.cardRowTheme}`}>
                     <div className={styles.fieldMeta}>
                       <span className={styles.fieldLabel}>Theme colors</span>
-                      <p className={styles.fieldHint}>Changes are saved separately for light and dark mode.</p>
+                      <p className={styles.fieldHint}>Appearance preferences are saved to your account.</p>
                     </div>
                     <div className={styles.sliders}>
                       <div className={styles.sliderItem}>
@@ -619,7 +617,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
               <section className={styles.section}>
                 <div className={styles.pageHeader}>
                   <h2 className={styles.sectionTitle}>Password</h2>
-                  <p className={styles.pageSubtitle}>Update your account password. Use at least 12 characters with mixed symbols.</p>
+                  <p className={styles.pageSubtitle}>Update your account password. Use at least 8 characters and Good password strength. Other sessions are revoked after a password change.</p>
                 </div>
                 <div className={styles.card}>
                   <div className={styles.cardRow}>
@@ -628,7 +626,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                   </div>
                   <div className={styles.cardRow}>
                     <label htmlFor="new-password" className={styles.fieldLabel}>New password</label>
-                    <input id="new-password" type="password" value={newPassword} onChange={(e) => { setNewPassword(e.target.value); setPasswordSaved(false); }} placeholder="Minimum 12 characters" className={styles.input} />
+                    <input id="new-password" type="password" value={newPassword} onChange={(e) => { setNewPassword(e.target.value); setPasswordSaved(false); }} placeholder="Minimum 8 characters" className={styles.input} />
                   </div>
                   <div className={styles.cardRow}>
                     <label htmlFor="confirm-password" className={styles.fieldLabel}>Confirm new password</label>
@@ -636,106 +634,12 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                   </div>
                   <div className={styles.cardFooter}>
                     {passwordSaved && <span className={styles.saveStatus} role="status">Password updated</span>}
-                    <button type="button" className={styles.primaryBtn} onClick={() => setPasswordSaved(true)}>Update password</button>
+                    <button type="button" className={styles.primaryBtn} onClick={() => void changePassword()}>Update password</button>
                   </div>
                 </div>
               </section>
 
-              <section className={styles.section}>
-                <div className={styles.pageHeader}>
-                  <h2 className={styles.sectionTitle}>Multi-factor authentication (MFA)</h2>
-                  <p className={styles.pageSubtitle}>Add a second verification step to protect cluster credentials and orchestration policies.</p>
-                </div>
-                <div className={styles.card}>
-                  <div className={styles.mfaRow}>
-                    <div className={styles.mfaLeft}>
-                      <div className={styles.connectionIcon}>
-                        <DeviceMobile size={18} style={{ color: "#4f46e5" }} aria-hidden="true" />
-                      </div>
-                      <div className={styles.fieldMeta}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <span className={styles.fieldLabel}>Authenticator app (TOTP)</span>
-                          <span className={mfaEnabled ? styles.connectedBadge : styles.warningBadge}>
-                            {mfaEnabled ? "Configured" : "Not configured"}
-                          </span>
-                        </div>
-                        <p className={styles.fieldHint}>Use 1Password, Authy, or Google Authenticator to generate 6-digit codes.</p>
-                      </div>
-                    </div>
-                    <button type="button" className={mfaEnabled ? styles.secondaryBtn : styles.primaryBtn} onClick={() => setMfaEnabled(!mfaEnabled)}>
-                      {mfaEnabled ? "Disable authenticator" : "Enable authenticator"}
-                    </button>
-                  </div>
-
-                  <div className={styles.mfaRow}>
-                    <div className={styles.mfaLeft}>
-                      <div className={styles.connectionIcon}>
-                        <Key size={18} style={{ color: "var(--dashboard-muted, #64748b)" }} aria-hidden="true" />
-                      </div>
-                      <div className={styles.fieldMeta}>
-                        <span className={styles.fieldLabel}>Passkeys &amp; hardware keys</span>
-                        <p className={styles.fieldHint}>Sign in with Touch ID, Face ID, or a FIDO2 hardware key (0 registered).</p>
-                      </div>
-                    </div>
-                    <button type="button" className={styles.secondaryBtn}>
-                      <Plus size={14} aria-hidden="true" />
-                      <span>Add passkey</span>
-                    </button>
-                  </div>
-
-                  <div className={styles.mfaRow}>
-                    <div className={styles.mfaLeft}>
-                      <div className={styles.connectionIcon}>
-                        <Password size={18} style={{ color: "var(--dashboard-muted, #64748b)" }} aria-hidden="true" />
-                      </div>
-                      <div className={styles.fieldMeta}>
-                        <span className={styles.fieldLabel}>Recovery codes</span>
-                        <p className={styles.fieldHint}>One-time backup codes generated once an MFA method is active.</p>
-                      </div>
-                    </div>
-                    <button type="button" disabled={!mfaEnabled} className={mfaEnabled ? styles.secondaryBtn : styles.disabledBtn}>
-                      View codes
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-              <section className={styles.section}>
-                <div className={styles.pageHeader}>
-                  <h2 className={styles.sectionTitle}>Sign-in &amp; session policy</h2>
-                  <p className={styles.pageSubtitle}>Configure verification prompts and session expiration for your account.</p>
-                </div>
-                <div className={styles.card}>
-                  <div className={styles.mfaRow}>
-                    <div className={styles.fieldMeta}>
-                      <span className={styles.fieldLabel}>Require MFA for destructive actions</span>
-                      <p className={styles.fieldHint}>Prompt for a fresh verification code before deleting clusters or revoking API keys.</p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={requireMfaDestructive}
-                      aria-label="Require MFA for destructive actions"
-                      onClick={() => setRequireMfaDestructive(!requireMfaDestructive)}
-                      className={styles.switch}
-                    >
-                      <span className={styles.switchThumb} />
-                    </button>
-                  </div>
-
-                  <div className={`${styles.cardRow} ${styles.cardRowPolicy}`}>
-                    <div className={styles.fieldMeta}>
-                      <label htmlFor="session-timeout" className={styles.fieldLabel}>Idle session timeout</label>
-                      <p className={styles.fieldHint}>Automatically sign out inactive browser sessions after this window.</p>
-                    </div>
-                    <select id="session-timeout" value={sessionTimeout} onChange={(e) => setSessionTimeout(e.target.value)} className={styles.select}>
-                      <option value="7 days">7 days</option>
-                      <option value="24 hours">24 hours</option>
-                      <option value="12 hours">12 hours</option>
-                    </select>
-                  </div>
-                </div>
-              </section>
+              <AccountMfa />
 
               <section className={styles.section}>
                 <div className={styles.pageHeaderRow}>
@@ -743,115 +647,16 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                     <h2 className={styles.sectionTitle}>Active sessions</h2>
                     <p className={styles.pageSubtitle}>Devices currently signed in to your Pollybase account.</p>
                   </div>
-                  <button type="button" className={styles.dangerBtn} onClick={() => setSessionsRevoked(true)}>
-                    {sessionsRevoked ? "Other sessions revoked" : "Revoke other sessions"}
-                  </button>
+                  <SessionActions busy={!!sessionBusy} onOthers={()=>void revokeSessions()} onAll={()=>signOutAllDialog.current?.showModal()}/>
                 </div>
-                <div className={styles.emptyPanel}>
-                  <p className={styles.fieldHint}>No active sessions recorded.</p>
+                <div className={styles.sessionList} role="list" aria-label="Active sessions" tabIndex={0}>
+                  {!prefsReady?<p role="status" className={styles.fieldHint}>Loading sessions…</p>:activeSessions.length===0?<p className={styles.fieldHint}>No active sessions recorded.</p>:activeSessions.map((session,index)=><div key={session.id??index} className={styles.sessionItem} role="listitem"><div className={styles.sessionRowTop}><strong>{session.metadata.deviceModel??'Model unavailable'} {session.current&&<span className={styles.fieldHint}>· This device</span>}</strong><button type="button" className={styles.dangerBtn} disabled={!!sessionBusy||!session.id} onClick={()=>void signOutDevice(session.id)}>{sessionBusy===session.id?'Signing out…':'Sign out'}</button></div><p>{session.metadata.os??'Unknown OS'} · {session.metadata.browser??'Unknown browser'} · {session.metadata.location??'Location unavailable'}</p><p>Signed in: {new Date(session.createdAt).toLocaleString()}</p></div>)}
                 </div>
               </section>
             </>
           )}
 
-          {tab === "tokens" && (
-            <>
-              <div className={styles.pageHeaderRow}>
-                <div className={styles.pageHeader}>
-                  <h1 className={styles.pageTitle}>Access Tokens</h1>
-                  <p className={styles.pageSubtitle}>Personal access tokens for authenticating the Pollybase CLI, Terraform provider, and CI/CD pipelines.</p>
-                </div>
-                <button type="button" className={styles.primaryBtn} style={{ display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => tokenModal.current?.showModal()}>
-                  <Plus size={15} aria-hidden="true" />
-                  <span>Generate new token</span>
-                </button>
-              </div>
-
-              <section className={styles.quickstartBox}>
-                <div className={styles.quickstartHeader}>
-                  <div className={styles.quickstartTitle}>
-                    <TerminalWindow size={18} style={{ color: "#4f46e5" }} aria-hidden="true" />
-                    <h2 className={styles.fieldLabel} style={{ margin: 0 }}>Authenticate via CLI or environment variable</h2>
-                  </div>
-                  <span className={styles.fieldHint}>Account-scoped</span>
-                </div>
-                <div className={styles.commandBar}>
-                  <code className={styles.commandCode}>pollybase auth login --token &quot;$POLLYBASE_ACCESS_TOKEN&quot;</code>
-                  <button type="button" aria-label="Copy CLI command" title="Copy CLI command" className={styles.iconBtn} onClick={copyCliCommand}>
-                    {cliCopied ? <Check size={16} style={{ color: "#15803d" }} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-                  </button>
-                </div>
-                <p className={styles.fieldHint}>Tokens are shown once at creation and stored as SHA-256 hashes. Use cluster-scoped API keys inside Cluster Settings for application traffic.</p>
-              </section>
-
-              <section className={styles.section}>
-                <div className={styles.pageHeaderRow}>
-                  <h2 className={styles.sectionTitle}>Personal access tokens</h2>
-                  <span className={styles.monoMeta}>{tokens.length} active</span>
-                </div>
-
-                <div className={styles.tableWrap}>
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Token prefix</th>
-                        <th>Scopes</th>
-                        <th>Last used</th>
-                        <th style={{ textAlign: "right" }}>Expires</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {tokens.length === 0 ? (
-                        <tr>
-                          <td colSpan={5} className={styles.emptyTableCell}>
-                            <div className={styles.emptyTableInner}>
-                              <div className={styles.connectionIcon}>
-                                <Key size={20} style={{ color: "var(--dashboard-muted, #64748b)" }} aria-hidden="true" />
-                              </div>
-                              <span className={styles.fieldLabel}>No personal access tokens</span>
-                              <p className={styles.fieldHint}>Generate a personal access token to manage clusters from the Pollybase CLI, Terraform, or GitHub Actions.</p>
-                            </div>
-                          </td>
-                        </tr>
-                      ) : (
-                        tokens.map((item, idx) => (
-                          <tr key={`${item.prefix}-${idx}`}>
-                            <td><span className={styles.fieldLabel}>{item.name}</span></td>
-                            <td><code className={styles.scopeCode}>{item.prefix}…</code></td>
-                            <td><span className={styles.monoMeta}>{item.scopes.join(", ")}</span></td>
-                            <td><span className={styles.fieldHint}>{item.lastUsed}</span></td>
-                            <td style={{ textAlign: "right" }}><span className={styles.fieldHint}>{item.expires}</span></td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <section className={styles.section}>
-                <div className={styles.pageHeader}>
-                  <h2 className={styles.sectionTitle}>Permission scopes</h2>
-                  <p className={styles.pageSubtitle}>Restrict each token to the minimum access required for its workflow.</p>
-                </div>
-                <div className={styles.card}>
-                  <div className={styles.scopeRow}>
-                    <code className={styles.scopeCode}>clusters:read</code>
-                    <span className={styles.fieldHint}>Inspect cluster topology, health metrics, and connected database metadata.</span>
-                  </div>
-                  <div className={styles.scopeRow}>
-                    <code className={styles.scopeCode}>clusters:write</code>
-                    <span className={styles.fieldHint}>Provision clusters, attach databases, and deploy orchestration policies.</span>
-                  </div>
-                  <div className={styles.scopeRow}>
-                    <code className={styles.scopeCode}>account:admin</code>
-                    <span className={styles.fieldHint}>Manage personal access tokens, SSH/GitHub connections, and account security settings.</span>
-                  </div>
-                </div>
-              </section>
-            </>
-          )}
+          {tab === "tokens" && <AccessTokens userId={userId} create={createToken}/>}
 
           {tab === "notifications" && (
             <>
@@ -871,7 +676,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       <label htmlFor="notif-primary-email" className={styles.fieldLabel}>Primary email</label>
                       <span className={styles.fieldHint}>Used for security and billing notices</span>
                     </div>
-                    <input id="notif-primary-email" type="email" value={notifPrimaryEmail} onChange={(e) => { setNotifPrimaryEmail(e.target.value); setNotifSaved(false); }} placeholder="you@company.com" className={styles.input} />
+                    <input id="notif-primary-email" disabled={!notificationsReady} type="email" value={notifPrimaryEmail} onChange={(e) => { setNotifPrimaryEmail(e.target.value); setNotifSaved(false); }} placeholder="you@company.com" className={styles.input} />
                   </div>
 
                   <div className={styles.cardRow}>
@@ -879,12 +684,12 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       <label htmlFor="notif-backup-email" className={styles.fieldLabel}>Backup routing email</label>
                       <span className={styles.fieldHint}>Optional on-call alias for critical failover alerts</span>
                     </div>
-                    <input id="notif-backup-email" type="email" value={notifBackupEmail} onChange={(e) => { setNotifBackupEmail(e.target.value); setNotifSaved(false); }} placeholder="oncall@company.io" className={styles.input} />
+                    <input id="notif-backup-email" disabled={!notificationsReady} type="email" value={notifBackupEmail} onChange={(e) => { setNotifBackupEmail(e.target.value); setNotifSaved(false); }} placeholder="oncall@company.io" className={styles.input} />
                   </div>
 
                   <div className={styles.cardFooter}>
                     {notifSaved && <span className={styles.saveStatus} role="status">Saved</span>}
-                    <button type="button" className={styles.primaryBtn} onClick={() => setNotifSaved(true)}>Save</button>
+                    <button type="button" className={styles.primaryBtn} disabled={!notificationsReady||settingsBusy} onClick={()=>void saveNotifications()}>Save</button>
                   </div>
                 </div>
               </section>
@@ -907,12 +712,12 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       <span className={styles.fieldHint}>Immediate notice when a primary database fails over or a node becomes unreachable.</span>
                     </div>
                     <div className={styles.alertColCenter}>
-                      <button type="button" role="switch" aria-checked={alertPrefs.failoverEmail} aria-label="Email for failover alerts" onClick={() => toggleAlertPref("failoverEmail")} className={styles.switch}>
+                      <button type="button" role="switch" aria-checked={alertPrefs.failoverEmail} aria-label="Email for failover alerts" disabled={!notificationsReady} onClick={() => toggleAlertPref("failoverEmail")} className={styles.switch}>
                         <span className={styles.switchThumb} />
                       </button>
                     </div>
                     <div className={styles.alertColCenter}>
-                      <button type="button" role="switch" aria-checked={alertPrefs.failoverInApp} aria-label="In-app for failover alerts" onClick={() => toggleAlertPref("failoverInApp")} className={styles.switch}>
+                      <button type="button" role="switch" aria-checked={alertPrefs.failoverInApp} aria-label="In-app for failover alerts" disabled={!notificationsReady} onClick={() => toggleAlertPref("failoverInApp")} className={styles.switch}>
                         <span className={styles.switchThumb} />
                       </button>
                     </div>
@@ -924,12 +729,12 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       <span className={styles.fieldHint}>Sign-ins from new devices, MFA updates, and personal access token generation.</span>
                     </div>
                     <div className={styles.alertColCenter}>
-                      <button type="button" role="switch" aria-checked={alertPrefs.securityEmail} aria-label="Email for security alerts" onClick={() => toggleAlertPref("securityEmail")} className={styles.switch}>
+                      <button type="button" role="switch" aria-checked={alertPrefs.securityEmail} aria-label="Email for security alerts" disabled={!notificationsReady} onClick={() => toggleAlertPref("securityEmail")} className={styles.switch}>
                         <span className={styles.switchThumb} />
                       </button>
                     </div>
                     <div className={styles.alertColCenter}>
-                      <button type="button" role="switch" aria-checked={alertPrefs.securityInApp} aria-label="In-app for security alerts" onClick={() => toggleAlertPref("securityInApp")} className={styles.switch}>
+                      <button type="button" role="switch" aria-checked={alertPrefs.securityInApp} aria-label="In-app for security alerts" disabled={!notificationsReady} onClick={() => toggleAlertPref("securityInApp")} className={styles.switch}>
                         <span className={styles.switchThumb} />
                       </button>
                     </div>
@@ -941,12 +746,12 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       <span className={styles.fieldHint}>Completion or failure reports for automated schema migrations and backups.</span>
                     </div>
                     <div className={styles.alertColCenter}>
-                      <button type="button" role="switch" aria-checked={alertPrefs.migrationEmail} aria-label="Email for migration runs" onClick={() => toggleAlertPref("migrationEmail")} className={styles.switch}>
+                      <button type="button" role="switch" aria-checked={alertPrefs.migrationEmail} aria-label="Email for migration runs" disabled={!notificationsReady} onClick={() => toggleAlertPref("migrationEmail")} className={styles.switch}>
                         <span className={styles.switchThumb} />
                       </button>
                     </div>
                     <div className={styles.alertColCenter}>
-                      <button type="button" role="switch" aria-checked={alertPrefs.migrationInApp} aria-label="In-app for migration runs" onClick={() => toggleAlertPref("migrationInApp")} className={styles.switch}>
+                      <button type="button" role="switch" aria-checked={alertPrefs.migrationInApp} aria-label="In-app for migration runs" disabled={!notificationsReady} onClick={() => toggleAlertPref("migrationInApp")} className={styles.switch}>
                         <span className={styles.switchThumb} />
                       </button>
                     </div>
@@ -958,12 +763,12 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       <span className={styles.fieldHint}>Warnings when connected database or gateway throughput limits reach 80%.</span>
                     </div>
                     <div className={styles.alertColCenter}>
-                      <button type="button" role="switch" aria-checked={alertPrefs.billingEmail} aria-label="Email for billing alerts" onClick={() => toggleAlertPref("billingEmail")} className={styles.switch}>
+                      <button type="button" role="switch" aria-checked={alertPrefs.billingEmail} aria-label="Email for billing alerts" disabled={!notificationsReady} onClick={() => toggleAlertPref("billingEmail")} className={styles.switch}>
                         <span className={styles.switchThumb} />
                       </button>
                     </div>
                     <div className={styles.alertColCenter}>
-                      <button type="button" role="switch" aria-checked={alertPrefs.billingInApp} aria-label="In-app for billing alerts" onClick={() => toggleAlertPref("billingInApp")} className={styles.switch}>
+                      <button type="button" role="switch" aria-checked={alertPrefs.billingInApp} aria-label="In-app for billing alerts" disabled={!notificationsReady} onClick={() => toggleAlertPref("billingInApp")} className={styles.switch}>
                         <span className={styles.switchThumb} />
                       </button>
                     </div>
@@ -982,7 +787,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       <label htmlFor="digest-cadence" className={styles.fieldLabel}>Cluster health digest</label>
                       <p className={styles.fieldHint}>Summary of query volume, latency p95, and backup status across clusters.</p>
                     </div>
-                    <select id="digest-cadence" value={digestCadence} onChange={(e) => setDigestCadence(e.target.value)} className={styles.select}>
+                    <select id="digest-cadence" disabled={!notificationsReady} value={digestCadence} onChange={(e) => setDigestCadence(e.target.value)} className={styles.select}>
                       <option value="Weekly on Monday">Weekly on Monday</option>
                       <option value="Daily at 08:00 UTC">Daily at 08:00 UTC</option>
                       <option value="Off">Off</option>
@@ -994,7 +799,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       <span className={styles.fieldLabel}>Quiet hours</span>
                       <p className={styles.fieldHint}>Pause non-critical notifications between 22:00 and 07:00 local time. Critical failover alerts always deliver.</p>
                     </div>
-                    <button type="button" role="switch" aria-checked={quietHours} aria-label="Quiet hours" onClick={() => setQuietHours(!quietHours)} className={styles.switch}>
+                    <button type="button" role="switch" aria-checked={quietHours} aria-label="Quiet hours" disabled={!notificationsReady} onClick={() => setQuietHours(!quietHours)} className={styles.switch}>
                       <span className={styles.switchThumb} />
                     </button>
                   </div>
@@ -1016,7 +821,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                 </div>
               </div>
 
-              <form className={styles.card} onSubmit={(e) => { e.preventDefault(); handleSavePaymentMethod(); }}>
+              <form className={styles.card} onSubmit={(e) => { e.preventDefault(); void handleSavePaymentMethod(); }}>
                 <div className={styles.modalBody} style={{ padding: 24, gap: 20 }}>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     <div className={styles.pageHeaderRow}>
@@ -1241,7 +1046,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
 
                 <div className={styles.cardFooter}>
                   <button type="button" className={styles.secondaryBtn} onClick={() => selectTab("billing")}>Cancel</button>
-                  <button type="submit" className={styles.primaryBtn}>Add payment method</button>
+                  <button type="submit" disabled={settingsBusy||!billingReady} className={styles.primaryBtn}>Add payment method</button>
                 </div>
               </form>
             </>
@@ -1260,11 +1065,11 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                   <div className={styles.planHeaderRow}>
                     <div className={styles.fieldMeta}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span className={styles.sectionTitle}>Developer</span>
-                        <span className={styles.connectedBadge}>Active</span>
-                        <span className={styles.monoMeta}>$0 / month</span>
+                        <span className={styles.sectionTitle}>{billingReady?subscription.plan:"Loading…"}</span>
+                        <span className={styles.connectedBadge}>{billingReady?subscription.status:"…"}</span>
+                        <span className={styles.monoMeta}>{billingReady?`$${subscription.monthlyCents/100} / month`:"…"}</span>
                       </div>
-                      <p className={styles.fieldHint}>Includes 2 connected databases, sharding &amp; 1 active topology, Query Studio (read &amp; explain), and community support.</p>
+                      <p className={styles.fieldHint}>{billingReady?`Includes ${subscription.databaseLimit} connected databases, ${subscription.topologyLimit} active topologies and ${subscription.seatLimit} team seats.`:"Loading plan details…"}</p>
                     </div>
                     <Link href="/pricing" className={styles.primaryBtn}>Upgrade plan</Link>
                   </div>
@@ -1273,30 +1078,30 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                     <div className={styles.quotaItem}>
                       <div className={styles.quotaHeader}>
                         <span className={styles.fieldHint}>Connected databases</span>
-                        <span className={styles.monoMeta}>0 / 2</span>
+                        <span className={styles.monoMeta}>{billingReady?`${usage.databases} / ${subscription.databaseLimit}`:"…"}</span>
                       </div>
                       <div className={styles.progressTrack}>
-                        <div className={styles.progressFill} style={{ width: "0%" }} />
+                        <div className={styles.progressFill} style={{width:`${Math.min(100,usage.databases/Math.max(1,subscription.databaseLimit)*100)}%`}} />
                       </div>
                     </div>
 
                     <div className={styles.quotaItem}>
                       <div className={styles.quotaHeader}>
                         <span className={styles.fieldHint}>Active topologies</span>
-                        <span className={styles.monoMeta}>{Math.min(drafts.length, 1)} / 1</span>
+                        <span className={styles.monoMeta}>{billingReady?`${usage.topologies} / ${subscription.topologyLimit}`:"…"}</span>
                       </div>
                       <div className={styles.progressTrack}>
-                        <div className={styles.progressFill} style={{ width: `${Math.min(100, drafts.length * 100)}%` }} />
+                        <div className={styles.progressFill} style={{ width: `${Math.min(100,usage.topologies/Math.max(1,subscription.topologyLimit)*100)}%` }} />
                       </div>
                     </div>
 
                     <div className={styles.quotaItem}>
                       <div className={styles.quotaHeader}>
                         <span className={styles.fieldHint}>Team seats</span>
-                        <span className={styles.monoMeta}>1 / 1</span>
+                        <span className={styles.monoMeta}>{billingReady?`${usage.seats} / ${subscription.seatLimit}`:"…"}</span>
                       </div>
                       <div className={styles.progressTrack}>
-                        <div className={styles.progressFill} style={{ width: "100%" }} />
+                        <div className={styles.progressFill} style={{width:`${Math.min(100,usage.seats/Math.max(1,subscription.seatLimit)*100)}%`}} />
                       </div>
                     </div>
                   </div>
@@ -1322,9 +1127,9 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                         <CreditCard size={18} style={{ color: "var(--dashboard-muted, #64748b)" }} aria-hidden="true" />
                       </div>
                       <div className={styles.fieldMeta}>
-                        <span className={styles.fieldLabel}>{savedPaymentLabel ?? "No payment method on file"}</span>
+                        <span className={styles.fieldLabel}>{billingReady?(savedPaymentLabel ?? "No payment method on file"):"Loading payment methods…"}</span>
                         <span className={styles.fieldHint}>
-                          {savedPaymentLabel ? "Saved for this UI session." : "No card is required on the free Developer plan."}
+                          {savedPaymentLabel ? "Authorized payment method on file." : "No card is required on the free Developer plan."}
                         </span>
                       </div>
                     </div>
@@ -1340,17 +1145,17 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                 <div className={styles.card}>
                   <div className={styles.cardRow}>
                     <label htmlFor="billing-email" className={styles.fieldLabel}>Billing email</label>
-                    <input id="billing-email" type="email" value={billingEmail} onChange={(e) => { setBillingEmail(e.target.value); setBillingSaved(false); }} placeholder="billing@company.com" className={styles.input} />
+                    <input id="billing-email" disabled={!billingReady} type="email" value={billingEmail} onChange={(e) => { setBillingEmail(e.target.value); setBillingSaved(false); }} placeholder="billing@company.com" className={styles.input} />
                   </div>
 
                   <div className={styles.cardRow}>
                     <label htmlFor="billing-entity" className={styles.fieldLabel}>Company or legal name</label>
-                    <input id="billing-entity" type="text" value={billingEntity} onChange={(e) => { setBillingEntity(e.target.value); setBillingSaved(false); }} placeholder="Optional" className={styles.input} />
+                    <input id="billing-entity" disabled={!billingReady} type="text" value={billingEntity} onChange={(e) => { setBillingEntity(e.target.value); setBillingSaved(false); }} placeholder="Optional" className={styles.input} />
                   </div>
 
                   <div className={styles.cardRow}>
                     <label htmlFor="billing-country" className={styles.fieldLabel}>Country</label>
-                    <select id="billing-country" value={billingCountry} onChange={(e) => { setBillingCountry(e.target.value); setBillingSaved(false); }} className={styles.select}>
+                    <select id="billing-country" disabled={!billingReady} value={billingCountry} onChange={(e) => { setBillingCountry(e.target.value); setBillingSaved(false); }} className={styles.select}>
                       <option value="United States">United States</option>
                       <option value="Canada">Canada</option>
                       <option value="United Kingdom">United Kingdom</option>
@@ -1360,7 +1165,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
 
                   <div className={styles.cardFooter}>
                     {billingSaved && <span className={styles.saveStatus} role="status">Saved</span>}
-                    <button type="button" className={styles.primaryBtn} onClick={() => setBillingSaved(true)}>Save</button>
+                    <button type="button" className={styles.primaryBtn} disabled={!billingReady||settingsBusy} onClick={()=>void saveBilling()}>Save</button>
                   </div>
                 </div>
               </section>
@@ -1368,7 +1173,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
               <section className={styles.section}>
                 <div className={styles.pageHeaderRow}>
                   <h2 className={styles.sectionTitle}>Invoices</h2>
-                  <span className={styles.monoMeta}>0 invoices</span>
+                  <span className={styles.monoMeta}>{invoices.length} invoices</span>
                 </div>
                 <div className={styles.tableWrap}>
                   <table className={styles.table}>
@@ -1381,11 +1186,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       </tr>
                     </thead>
                     <tbody>
-                      <tr>
-                        <td colSpan={4} className={styles.emptyTableCell}>
-                          <p className={styles.fieldHint}>No invoices issued yet. Invoices appear here once you upgrade to a paid plan.</p>
-                        </td>
-                      </tr>
+                      {invoices.length?invoices.map(invoice=><tr key={invoice.id}><td>{invoice.number}</td><td>{new Date(invoice.date).toLocaleDateString()}</td><td>{new Intl.NumberFormat(undefined,{style:'currency',currency:invoice.currency}).format(invoice.amountCents/100)}</td><td style={{textAlign:'right'}}>{invoice.status}</td></tr>):<tr><td colSpan={4} className={styles.emptyTableCell}><p className={styles.fieldHint}>{billingReady?'No invoices issued yet. Invoices appear here once you upgrade to a paid plan.':'Loading invoices…'}</p></td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -1406,12 +1207,10 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                     <h2 className={styles.sectionTitle}>Active sessions</h2>
                     <p className={styles.pageSubtitle}>Browsers and CLI clients currently authenticated with your account.</p>
                   </div>
-                  <button type="button" className={styles.dangerBtn} onClick={() => setSessionsRevoked(true)}>
-                    {sessionsRevoked ? "Other sessions revoked" : "Revoke other sessions"}
-                  </button>
+                  <SessionActions busy={!!sessionBusy} onOthers={()=>void revokeSessions()} onAll={()=>signOutAllDialog.current?.showModal()}/>
                 </div>
-                <div className={styles.emptyPanel}>
-                  <p className={styles.fieldHint}>No active sessions recorded.</p>
+                <div className={styles.sessionList} role="list" aria-label="Active sessions" tabIndex={0}>
+                  {!prefsReady?<p role="status" className={styles.fieldHint}>Loading sessions…</p>:activeSessions.length===0?<p className={styles.fieldHint}>No active sessions recorded.</p>:activeSessions.map((session,index)=><div key={session.id??index} className={styles.sessionItem} role="listitem"><div className={styles.sessionRowTop}><strong>{session.metadata.deviceModel??'Model unavailable'} {session.current&&<span className={styles.fieldHint}>· This device</span>}</strong><button type="button" className={styles.dangerBtn} disabled={!!sessionBusy||!session.id} onClick={()=>void signOutDevice(session.id)}>{sessionBusy===session.id?'Signing out…':'Sign out'}</button></div><p>{session.metadata.os??'Unknown OS'} · {session.metadata.browser??'Unknown browser'} · {session.metadata.location??'Location unavailable'}</p><p>Signed in: {new Date(session.createdAt).toLocaleString()}</p></div>)}
                 </div>
               </section>
 
@@ -1422,13 +1221,13 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                     <p className={styles.pageSubtitle}>Recent sign-ins, cluster provisioning, and profile updates.</p>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <select aria-label="Filter activity events" value={activityFilter} onChange={(e) => setActivityFilter(e.target.value)} className={styles.select} style={{ width: "auto" }}>
+                    <select aria-label="Filter activity events" value={activityFilter} onChange={(e)=>{setActivityLoading(true);setActivityFilter(e.target.value);}} className={styles.select} style={{ width: "auto" }}>
                       <option value="All events">All events</option>
                       <option value="Authentication">Authentication</option>
                       <option value="Access tokens">Access tokens</option>
-                      <option value="Clusters">Clusters</option>
+                      <option value="Clusters">Clusters</option><option value="Account">Account</option>
                     </select>
-                    <button type="button" className={styles.secondaryBtn}>
+                    <button type="button" disabled={activityLoading} onClick={()=>void refreshActivity()} className={styles.secondaryBtn}>
                       <ArrowsClockwise size={14} aria-hidden="true" />
                       <span>Refresh</span>
                     </button>
@@ -1446,11 +1245,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
                       </tr>
                     </thead>
                     <tbody>
-                      <tr>
-                        <td colSpan={4} className={styles.emptyTableCell}>
-                          <p className={styles.fieldHint}>No account activity recorded yet.</p>
-                        </td>
-                      </tr>
+                      {activityLoading?<tr><td colSpan={4} className={styles.emptyTableCell}><p role="status" className={styles.fieldHint}>Loading activity…</p></td></tr>:events.length===0?<tr><td colSpan={4} className={styles.emptyTableCell}><p className={styles.fieldHint}>No account activity recorded for this filter.</p></td></tr>:events.map(event=><tr key={event.id}><td><span className={styles.fieldLabel}>{event.event}</span></td><td><span className={styles.fieldHint}>{event.source}{event.category==='Authentication'&&event.metadata.os?` · ${event.metadata.os}`:''}</span></td><td><span className={styles.connectedBadge}>{event.status}</span></td><td style={{textAlign:'right'}}><span className={styles.fieldHint}>{new Date(event.createdAt).toLocaleString()}</span></td></tr>)}
                     </tbody>
                   </table>
                 </div>
@@ -1460,49 +1255,7 @@ export default function AccountSettingsPage({ userId }: { userId: string }) {
         </div>
       </main>
 
-      <dialog
-        ref={tokenModal}
-        aria-labelledby="new-token-title"
-        className={styles.modalDialog}
-        onClick={(event) => { if (event.target === event.currentTarget) tokenModal.current?.close(); }}
-      >
-        <header className={styles.modalHeader}>
-          <h2 id="new-token-title" className={styles.modalTitle}>Generate personal access token</h2>
-          <button type="button" onClick={() => tokenModal.current?.close()} aria-label="Close modal" className={styles.iconBtn}>
-            <X size={18} aria-hidden="true" />
-          </button>
-        </header>
-        <div className={styles.modalBody}>
-          <label className={styles.modalField}>
-            <span className={styles.fieldLabel}>Token name</span>
-            <input type="text" value={tokenName} onChange={(e) => setTokenName(e.target.value)} placeholder="e.g. macbook-cli or terraform-ci" className={styles.input} />
-          </label>
-          <label className={styles.modalField}>
-            <span className={styles.fieldLabel}>Expiration</span>
-            <select value={tokenExpiration} onChange={(e) => setTokenExpiration(e.target.value)} className={styles.select}>
-              <option value="30 days">30 days</option>
-              <option value="90 days">90 days</option>
-              <option value="1 year">1 year</option>
-              <option value="Never">Never</option>
-            </select>
-          </label>
-          <div className={styles.modalField}>
-            <span className={styles.fieldLabel}>Scopes</span>
-            <label className={styles.checkboxRow}>
-              <input type="checkbox" checked={scopeRead} onChange={(e) => setScopeRead(e.target.checked)} className={styles.checkbox} />
-              <code className={styles.monoMeta}>clusters:read</code>
-            </label>
-            <label className={styles.checkboxRow}>
-              <input type="checkbox" checked={scopeWrite} onChange={(e) => setScopeWrite(e.target.checked)} className={styles.checkbox} />
-              <code className={styles.monoMeta}>clusters:write</code>
-            </label>
-          </div>
-        </div>
-        <footer className={styles.modalFooter}>
-          <button type="button" onClick={() => tokenModal.current?.close()} className={styles.secondaryBtn}>Cancel</button>
-          <button type="button" onClick={handleGenerateToken} className={styles.primaryBtn}>Generate token</button>
-        </footer>
-      </dialog>
+
     </div>
   );
 }

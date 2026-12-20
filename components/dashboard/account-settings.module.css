@@ -1160,3 +1160,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+.sessionList { min-height:300px; max-height:440px; overflow-y:auto; overscroll-behavior:contain; border:1px solid var(--dashboard-border,#e2e8f0); border-radius:10px; background:var(--dashboard-surface,#fff); }
+.sessionItem { padding:22px 24px; text-align:left; border-bottom:1px solid var(--dashboard-border,#e2e8f0); display:grid; gap:6px; font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+.sessionItem:last-child { border-bottom:0; }.sessionItem p {margin:0;color:var(--dashboard-muted,#64748b)}.sessionList:focus-visible {outline:2px solid #4f46e5;outline-offset:2px}
+
+.sessionRowTop{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.sessionDialog{position:fixed;inset:0;margin:auto;height:fit-content;width:min(440px,calc(100% - 32px));max-height:85dvh;overflow:auto;border:1px solid var(--dashboard-border,#e2e8f0);border-radius:12px;padding:24px;background:var(--dashboard-surface,#fff);color:var(--dashboard-text,#172033)}.sessionDialog::backdrop{background:#0005}.sessionDialog p{line-height:1.6;margin:16px 0}.sessionDialog footer{display:flex;justify-content:flex-end;gap:12px}.sessionDialog[open]{animation:sessionDialogIn 200ms cubic-bezier(.23,1,.32,1) both}@keyframes sessionDialogIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.sessionDialog[open]{animation:sessionDialogFade 160ms linear both}@keyframes sessionDialogFade{from{opacity:0}to{opacity:1}}}

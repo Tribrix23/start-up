@@ -13,7 +13,7 @@ export const termsDocument = {
     },
     {
       title: "Service scope and previews",
-      text: "Pollybase provides tools for organizing database connections, cluster configurations, routing, sharding, replication, migrations, and related workflows where those features are available and enabled. A configuration preview, diagram, estimate, or saved draft does not itself establish a database connection, provision infrastructure, or guarantee a deployment outcome. Features marked as preview, beta, experimental, or demonstration may be incomplete. The current UI preview does not create real accounts, authenticate credentials, provision databases, or purchase subscriptions.",
+      text: "Pollybase provides tools for organizing database connections, cluster configurations, routing, sharding, replication, migrations, and related workflows where those features are available and enabled. A configuration preview, diagram, estimate, or saved draft does not itself establish a database connection, provision infrastructure, or guarantee a deployment outcome. Features marked as preview, beta, experimental, or demonstration may be incomplete. Email/password account registration, authentication, and onboarding operate when their backing services are configured. Infrastructure provisioning, customer database workflows, and subscription purchases remain previews unless separately enabled.",
     },
     {
       title: "Accounts and workspace administration",

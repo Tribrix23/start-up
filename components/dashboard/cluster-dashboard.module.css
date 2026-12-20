@@ -153,3 +153,29 @@
   .clusterSearch input, .directoryCreate { min-height: 44px; }
   .clusterGrid { grid-template-columns: minmax(0, 1fr); }
 }
+.cardMain { display:flex; gap:16px; align-items:center; min-width:0; flex:1; }
+.cardMain > div { min-width:0; }
+.clusterCard { position:relative; }
+.clusterCard > .cardActions { display:block; margin-left:auto; flex-shrink:0; }
+.cardActions summary { list-style:none; cursor:pointer; padding:6px; border-radius:6px; }
+.cardActions summary::-webkit-details-marker { display:none; }
+.cardActions summary:focus-visible { outline:2px solid #4f46e5; outline-offset:2px; }
+.cardDropdown { position:absolute; z-index:10; right:12px; top:60px; display:grid; padding:6px; min-width:170px; border:1px solid var(--dashboard-border,#e2e8f0); border-radius:9px; background:var(--dashboard-surface,#fff); box-shadow:0 8px 24px #0002; }
+.cardDropdown a,.cardDropdown button { padding:9px 12px; text-align:left; border-radius:5px; }
+.cardDropdown a:hover,.cardDropdown button:hover { background:var(--dashboard-subtle,#f5f3ff); }
+.deleteAction { color:#dc2626; }
+.deleteDialog { position:fixed; inset:0; margin:auto; height:fit-content; max-height:calc(100dvh - 40px); overflow-y:auto; max-width:440px; width:calc(100% - 40px); border:1px solid var(--dashboard-border,#e2e8f0); border-radius:12px; padding:24px; background:var(--dashboard-surface,#fff); color:inherit; }
+.deleteDialog::backdrop { background:#0005; }
+.deleteDialog p { line-height:1.6; margin:14px 0; }
+.deleteDialog footer { display:flex; justify-content:flex-end; gap:16px; margin-top:24px; }
+
+.deleteDialog h2 { white-space:normal; overflow-wrap:anywhere; }
+.confirmLabel { display:block; margin-top:18px; font-size:13px; overflow-wrap:anywhere; }
+.confirmInput { width:100%; margin-top:8px; padding:10px 12px; border:1px solid var(--dashboard-border,#e2e8f0); border-radius:6px; background:var(--dashboard-surface,#fff); color:inherit; }
+.confirmInput:focus { outline:2px solid #4f46e5; outline-offset:1px; }
+.deleteDialog button:disabled { opacity:.45; cursor:not-allowed; }
+.cardDropdown { transform-origin:top right; }
+.deleteDialog { transform-origin:center; }
+.deleteDialog::backdrop { transition:background-color 160ms linear; }
+.deleteDialog[data-closing="true"]::backdrop { background-color:transparent; }
+@starting-style { .deleteDialog[open]::backdrop { background-color:transparent; } }

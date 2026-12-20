@@ -37,6 +37,25 @@
 .checklist strong { font-size: 13px; line-height: 18px; font-weight: 500; }
 .checklist .firstStep { background: var(--dashboard-subtle, #f8fafc); }
 .checklist .firstStep strong { color: var(--dashboard-text, #111827); }
+.checklist .completedStep svg { color: #15803d; flex-shrink: 0; }
+.checklist .completedStep strong { color: var(--dashboard-text, #111827); }
+.panelHeader > a { color: var(--dashboard-accent,#4f46e5); font-size: 12px; }
+.databaseTable { overflow-x: auto; }
+.databaseTable table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.databaseTable :is(th,td) { padding: 14px 12px; border-bottom: 1px solid var(--dashboard-border,#e2e8f0); vertical-align: top; }
+.databaseTable thead th { color: var(--dashboard-muted,#64748b); font-weight: 500; white-space: nowrap; }
+.databaseTable tbody th { text-align: left; font-weight: 500; }
+.databaseTable tbody tr:last-child > * { border-bottom: 0; }
+.databaseTable small { display: block; color: var(--dashboard-muted,#64748b); font-size: 11px; font-weight: 400; margin-top: 4px; overflow-wrap: anywhere; }
+.verified { color: #15803d; }
+.unreachable, .loadError { color: #dc2626; }
+.loadError { font-size: 13px; }
+.loadError button { text-decoration: underline; margin-left: 8px; }
+.verifications { display: grid; gap: 12px; font-size: 13px; }
+.verifications h3 { font-size: 14px; font-weight: 500; }
+.verifications > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-block: 8px; border-bottom: 1px solid var(--dashboard-border,#e2e8f0); }
+.verifications > div > strong { font-weight: 500; overflow-wrap: anywhere; }
+.verifications p { font-size: 12px; line-height: 18px; color: var(--dashboard-muted,#64748b); }
 .checklist p { margin: 0; font-size: 13px; line-height: 18px; }
 .telemetry { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 0; gap: 8px; }
 .telemetry .emptyIcon { width: 40px; height: 40px; color: var(--dashboard-muted, #64748b); background: var(--dashboard-subtle, #f8fafc); }

@@ -90,6 +90,8 @@ export default function TopologyTransform() {
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let visible = false;
+    let disposed = false;
+    let measured = false;
     let frame = 0;
     let elapsed = 0;
     let absorbedParticles = 0;
@@ -181,7 +183,7 @@ export default function TopologyTransform() {
 
     function draw(now: number) {
       frame = 0;
-      if (!context || !visible || document.hidden) return;
+      if (disposed || !measured || !context || !visible || document.hidden) return;
       // A bounded paint rate also prevents 120/144Hz screens from multiplying the work.
       if (!reducedMotion.matches && !pacer.due(now, budget.fps)) {
         frame = requestAnimationFrame(draw);
@@ -405,7 +407,7 @@ export default function TopologyTransform() {
       reportedFrames = 0;
       pacer.reset();
       if (scene) scene.dataset.animationState = document.hidden ? "paused-hidden" : !visible ? "paused-offscreen" : reducedMotion.matches ? "static" : "running";
-      if (visible && !document.hidden) frame = requestAnimationFrame(draw);
+      if (!disposed && measured && visible && !document.hidden) frame = requestAnimationFrame(draw);
     }
 
     function applyBudget() {
@@ -428,13 +430,20 @@ export default function TopologyTransform() {
     }
 
     function measure() {
-      if (!scene || !surface || !context) return;
+      if (disposed || !scene || !surface || !context) return;
       width = scene.clientWidth;
       height = scene.clientHeight;
+      measured = Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
+      if (!measured) { paint(); return; }
       cardWidth = incoming.current[0]?.offsetWidth ?? 0;
       const sceneStyles = getComputedStyle(scene);
-      beam = width * (parseFloat(sceneStyles.getPropertyValue("--beam")) / 100);
-      tankCenter = width * (parseFloat(sceneStyles.getPropertyValue("--tank-center")) / 100);
+      // Styles can be temporarily unavailable while a route transition detaches the scene.
+      const percentage = (name: string, fallback: number) => {
+        const value = parseFloat(sceneStyles.getPropertyValue(name));
+        return Number.isFinite(value) && value >= 0 && value <= 100 ? value : fallback;
+      };
+      beam = width * (percentage("--beam", 53) / 100);
+      tankCenter = width * (percentage("--tank-center", 86.5) / 100);
       compact = window.matchMedia("(max-width: 720px)").matches || navigator.maxTouchPoints > 0 && window.innerWidth < 1024;
       const resizedBudget = animationBudget({ compact, cores: device.hardwareConcurrency, memory: device.deviceMemory, saveData: device.connection?.saveData });
       // Resizing must never undo an automatic downshift on a struggling device.
@@ -464,6 +473,7 @@ export default function TopologyTransform() {
     document.addEventListener("visibilitychange", paint);
     measure();
     return () => {
+      disposed = true;
       cancelAnimationFrame(frame);
       resize.disconnect();
       visibility.disconnect();

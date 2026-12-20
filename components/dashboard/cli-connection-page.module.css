@@ -26,3 +26,5 @@
 .primary { display: inline-flex; padding: 9px 12px; border: 1px solid #4f46e5; border-radius: 5px; color: white; background: #4f46e5; font-size: 12px; margin-top: 16px; }
 .primary:hover { background: #4338ca; }
 @media (max-width: 600px) { .main { padding: 32px 16px; align-items: flex-start; } .step { padding: 20px 16px; gap: 12px; } .cardHeader { padding: 20px 16px; } }
+
+.step select { width:100%; border:1px solid var(--dashboard-border,#e2e8f0); border-radius:6px; padding:10px 12px; background:var(--dashboard-surface,#fff); color:inherit; margin-top:8px; }

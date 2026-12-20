@@ -19,6 +19,11 @@
 .fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 16px; min-width: 0; }
 .fields input { width: 100%; min-width: 0; padding: 9px 12px; border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 8px; background: var(--dashboard-surface,#fff); color: var(--dashboard-text,#111827); font-size: 13px; line-height: 18px; }
 .mode input { font-family: var(--font-geist-mono),monospace; font-size: 12px; }
+.secretField { position: relative; min-width: 0; margin-top: 4px; }
+.secretField input { padding-right: 42px; }
+.secretField button { position: absolute; inset-block: 0; right: 2px; width: 38px; display: flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--dashboard-muted,#64748b); cursor: pointer; }
+.secretField button:hover { color: var(--dashboard-text,#111827); }
+.passwordField { min-width: 0; }
 .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--dashboard-border,#e2e8f0); padding-top: 4px; }
 .tabs button { padding: 0 0 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--dashboard-muted,#64748b); border-bottom: 2px solid transparent; }
 .tabs button[aria-selected=true] { color: var(--dashboard-accent,#4f46e5); border-bottom-color: var(--dashboard-accent,#4f46e5); }
@@ -41,3 +46,5 @@
 .status strong { font-size: 12px; font-weight: 500; }
 .page :is(a,button,input):focus-visible { outline: 2px solid var(--dashboard-accent,#4f46e5); outline-offset: 2px; }
 @media (max-width: 600px) { .providers > div, .identity, .parameters { grid-template-columns: minmax(0,1fr); } .host { grid-column: auto; } .fields, .tls { padding: 20px 16px; } .details footer { padding: 16px; gap: 12px; } .details footer :is(a,button) { min-height: 44px; padding-inline: 12px; } .tabs button { min-height: 40px; } .page h1 { font-size: 22px; } }
+
+.page button:disabled{opacity:.55;cursor:not-allowed}

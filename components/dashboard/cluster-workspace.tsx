@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect,useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChartBar, Circle, Database, List, X } from "@phosphor-icons/react";
+import { ChartBar, CheckCircle, Circle, Database, List, X } from "@phosphor-icons/react";
+import { databaseSetupProgress, type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import { workspacePath } from "@/lib/dashboard/cluster-config";
 import { useDashboard } from "./dashboard-shell";
 import { workspaceNavigation } from "./workspace-navigation";
@@ -11,6 +12,8 @@ import styles from "./cluster-workspace.module.css";
 import motion from "./navigation-motion.module.css";
 import NavigationIcon from "./navigation-icon";
 import ConnectedOverview from "./connected-overview";
+import DatabaseConnectedOverview from "./database-connected-overview";
+import RegisteredDatabaseOverview from "./registered-database-overview";
 import ConnectionIcon from "./connection-icon";
 import TopologyIcon from "./topology-icon";
 import WorkspaceDatabases from "./workspace-databases";
@@ -24,19 +27,41 @@ const checklist = [
   ["Connect a database", "Register your first hosted database instance.", "connect"],
   ["Connect additional instances", "Required for replication or cross-database sharding.", "connect"],
   ["Configure orchestration policy", "Define routing, replication, or sharding in Topology.", "topology"],
-  ["Verify connectivity & telemetry", "Confirm health checks and query metrics are reporting.", "monitoring"],
+  ["Verify database connectivity", "Confirm each saved database passes a connection test.", "databases"],
 ] as const;
 
-export default function ClusterWorkspace({ userId, clusterId }: { userId: string; clusterId: string }) {
+export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { userId: string; clusterId: string;clusterUUID?:string }) {
   const query = useSearchParams();
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const requested = query.get("") ?? query.get("view") ?? "home";
   const current = workspaceNavigation.find(item => item.id === (requested === "connect" ? "databases" : requested)) ?? workspaceNavigation[0];
   const { drafts } = useDashboard();
-  const cluster = drafts.find(item => item.name === clusterId);
+  const cluster = drafts.find(item => (!!clusterUUID&&item.id===clusterUUID)||item.name===clusterId||item.id===clusterId);
   const name = cluster?.name ?? clusterId;
-  // Explicit design preview until a real connection service is introduced.
+  const persistentId=clusterUUID??cluster?.id??clusterId;
+  const [snapshot,setSnapshot]=useState<{clusterId:string;databases:RegisteredDatabase[]}|null>(null);
+  const [loadError,setLoadError]=useState<{clusterId:string;message:string}|null>(null);
+  const [refresh,setRefresh]=useState(0);
+  useEffect(()=>{
+    const controller=new AbortController();
+    async function load(){
+      try{
+        const response=await fetch(`/api/clusters/${persistentId}/databases`,{cache:'no-store',signal:controller.signal});
+        if(!response.ok)throw Error('Could not load saved database connections.');
+        const data=await response.json();
+        if(!controller.signal.aborted){setSnapshot({clusterId:persistentId,databases:data.databases});setLoadError(null);}
+      }catch(error){if(!controller.signal.aborted)setLoadError({clusterId:persistentId,message:(error as Error).message});}
+    }
+    void load();
+    const onFocus=()=>void load();window.addEventListener('focus',onFocus);
+    return()=>{controller.abort();window.removeEventListener('focus',onFocus);};
+  },[persistentId,requested,refresh]);
+  const databases=snapshot?.clusterId===persistentId?snapshot.databases:null;
+  const registeredCount=databases?.length??null;
+  const error=loadError?.clusterId===persistentId?loadError.message:'';
+  const progress=databaseSetupProgress(databases??[]);
+  // Sample metrics are available only through the explicit design-preview query.
   const connected = query.get("preview") === "connected";
   const href = (view: string) => workspacePath(userId, clusterId, view) + (connected ? "&preview=connected" : "");
 
@@ -58,21 +83,22 @@ export default function ClusterWorkspace({ userId, clusterId }: { userId: string
     </aside>
     <main className={`${styles.main} ${(current.id === "topology" || current.id === "settings") ? styles.topologyMain : ""}`}>
       <div className={styles.content}>
-        {requested === "connect" ? <ConnectDatabasePage key={clusterId} name={name} databasesHref={href("databases")} /> : current.id === "home" ? connected ? <ConnectedOverview name={name} topologyHref={href("topology")} databasesHref={href("databases")} /> : <>
+        {requested === "connect" ? <ConnectDatabasePage key={clusterId} clusterId={persistentId} name={name} databasesHref={href("databases")} /> : current.id === "home" ? connected ? <ConnectedOverview name={name} topologyHref={href("topology")} databasesHref={href("databases")} /> : databases?.length ? <DatabaseConnectedOverview name={name} databases={databases} clusterId={persistentId} onRefresh={()=>setRefresh(value=>value+1)} databasesHref={href('databases')} connectHref={`/dashboard/${encodeURIComponent(userId)}/cluster/connect-cli?workspace=${encodeURIComponent(name)}`} /> : <>
           <section className={styles.overviewHeader}>
-            <div><div className={styles.headingRow}><h1>{name}</h1><span className={styles.status}><i />No databases connected</span></div><p>Cluster orchestration boundary · 0 connected databases · 0 active policies</p></div>
+            <div><div className={styles.headingRow}><h1>{name}</h1><span className={styles.status}><i />{registeredCount===null?(error?"Connections unavailable":"Loading connections…"):registeredCount?`${registeredCount} ${registeredCount===1?'database':'databases'} registered`:"No databases connected"}</span></div><p>Cluster orchestration boundary{registeredCount!==null?` · ${registeredCount} registered ${registeredCount===1?'database':'databases'}`:''}</p></div>
             <div className={styles.actions}><Link href={href("topology")}><TopologyIcon />Open topology</Link><Link className={styles.primary} href={href("connect")}><ConnectionIcon />Connect database</Link></div>
           </section>
-          <section className={styles.onboarding}>
+          {error&&<div role="alert" className={styles.loadError}>{error} <button type="button" onClick={()=>setRefresh(value=>value+1)}>Retry</button></div>}
+          {databases===null?<section className={styles.panel} role="status">{error?'Saved connections are unavailable. Retry to load them.':'Loading saved database connections…'}</section>:databases.length?<RegisteredDatabaseOverview databases={databases} manageHref={href('databases')} />:<section className={styles.onboarding}>
             <span className={styles.emptyIcon}><Database size={24} /></span>
-            <div><h2>Connect your first database</h2><p>Connect an independently hosted PostgreSQL, Neon, Supabase, or MongoDB instance to configure topology, orchestration policies, and real-time telemetry.</p></div>
+            <div><h2>Connect your first database</h2><p>Connect an independently hosted PostgreSQL, Neon, Supabase, or MongoDB instance to get started.</p></div>
             <Link className={styles.primary} href={href("connect")}><ConnectionIcon />Connect database</Link>
-          </section>
+          </section>}
           <section className={styles.panels}>
-            <div className={styles.panel}><div className={styles.panelHeader}><h2>Cluster setup</h2><span>0 / 4 complete</span></div><div className={styles.checklist}>{checklist.map(([title, description, view], index) => <Link key={title} className={index === 0 ? styles.firstStep : undefined} href={href(view)}><Circle size={18} /><div><strong>{title}</strong><p>{description}</p></div></Link>)}</div></div>
-            <div className={styles.panel}><div className={styles.panelHeader}><h2>Cluster telemetry</h2><span>No observations</span></div><div className={styles.telemetry}><span className={styles.emptyIcon}><ChartBar size={20} weight="fill" /></span><h3>No telemetry recorded yet</h3><p>Bar charts for queries by database, storage capacity, and latency trends will appear here once at least one database is connected and reporting.</p></div></div>
+            <div className={styles.panel}><div className={styles.panelHeader}><h2>Cluster setup</h2><span>{databases===null?'Loading…':`${progress.complete} / 4 complete`}</span></div><div className={styles.checklist}>{checklist.map(([title, description, view], index) => <Link key={title} className={progress.steps[index]?styles.completedStep:index === 0 ? styles.firstStep : undefined} href={href(progress.steps[index]&&index<2?'databases':view)}>{progress.steps[index]?<CheckCircle size={18} weight="fill" aria-label="Complete" />:<Circle size={18} aria-label="Pending" />}<div><strong>{title}</strong><p>{progress.steps[index]?(index===0?'Your first database is registered.':index===1?`${registeredCount} database instances are registered.`:'All saved databases passed their latest connection test.'):description}</p></div></Link>)}</div></div>
+            <div className={styles.panel}><div className={styles.panelHeader}><h2>Cluster telemetry</h2><span>{databases===null?'Loading…':`${progress.verified} verified ${progress.verified===1?'connection':'connections'}`}</span></div>{databases?.length?<div className={styles.verifications}><h3>Latest connection checks</h3>{databases.map(database=><div key={database.id}><strong>{database.name}</strong><span className={database.status==='connected'?styles.verified:styles.unreachable}>{database.status==='connected'?`${database.latencyMs} ms · TLS verified`:'Last test failed'}</span></div>)}<p>These are saved connection-test results. Continuous query, CPU, and storage telemetry is not collected yet.</p></div>:<div className={styles.telemetry}><span className={styles.emptyIcon}><ChartBar size={20} weight="fill" /></span><h3>{databases===null?'Loading connection checks…':'No connection checks yet'}</h3><p>Verified connection results appear here after you save a database.</p></div>}</div>
           </section>
-        </> : current.id === "databases" ? <WorkspaceDatabases connected={connected} connectHref={href("connect")} /> : current.id === "topology" ? <WorkspaceTopology connected={connected} databasesHref={href("connect")} policiesHref={href("policies")} /> : current.id === "policies" ? <WorkspacePolicies topologyHref={href("topology")} databasesHref={href("connect")} /> : current.id === "automation" ? <WorkspaceAutomation databasesHref={href("connect")} /> : current.id === "data" ? <WorkspaceData databasesHref={href("connect")} /> : current.id === "operations" ? <WorkspaceOperations databasesHref={href("connect")} /> : current.id === "monitoring" ? <WorkspaceMonitoring databasesHref={href("connect")} /> : current.id === "events" ? <WorkspaceLogs /> : <WorkspaceSettings key={clusterId} name={name} clusterId={clusterId} />}
+        </> : current.id === "databases" ? <WorkspaceDatabases clusterId={persistentId} connected={connected} connectHref={href("connect")} /> : current.id === "topology" ? <WorkspaceTopology connected={connected} databasesHref={href("connect")} policiesHref={href("policies")} /> : current.id === "policies" ? <WorkspacePolicies topologyHref={href("topology")} databasesHref={href("connect")} /> : current.id === "automation" ? <WorkspaceAutomation databasesHref={href("connect")} /> : current.id === "data" ? <WorkspaceData databasesHref={href("connect")} /> : current.id === "operations" ? <WorkspaceOperations databasesHref={href("connect")} /> : current.id === "monitoring" ? <WorkspaceMonitoring databasesHref={href("connect")} /> : current.id === "events" ? <WorkspaceLogs /> : <WorkspaceSettings key={clusterUUID??cluster?.id??clusterId} name={name} clusterId={clusterUUID??cluster?.id??clusterId} />}
       </div>
     </main>
   </div>;

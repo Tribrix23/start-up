@@ -1,0 +1,9 @@
+.word { display: inline-block; opacity: 0; filter: blur(22px); transform: translate3d(0,22px,0) scale(1.12); animation: smokeReveal 1.25s cubic-bezier(0.16,1,0.3,1) forwards; }
+@keyframes smokeReveal {
+  0% { opacity: 0; filter: blur(22px); transform: translate3d(0,22px,0) scale(1.12); }
+  100% { opacity: 1; filter: blur(0px); transform: translate3d(0,0,0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .word { filter: none; transform: none; animation: revealFade 200ms linear forwards; }
+  @keyframes revealFade { from { opacity: 0; } to { opacity: 1; } }
+}

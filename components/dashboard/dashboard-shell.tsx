@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ViewTransition, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { CaretDown, User, X } from "@phosphor-icons/react";
@@ -16,8 +16,9 @@ import NavigationIcon from "./navigation-icon";
 import motion from "./navigation-motion.module.css";
 import workspaceStyles from "./cluster-workspace.module.css";
 import { workspacePath } from "@/lib/dashboard/cluster-config";
+import type { AuthenticatedUser } from "@/lib/auth/sessions";
 
-type DashboardState = { userId: string; drafts: ClusterDraft[]; addDraft: (draft: ClusterDraft) => string | null };
+type DashboardState = { updateCluster:(id:string,changes:Partial<ClusterDraft>)=>void; removeCluster: (id:string) => void; userId: string; profile: AuthenticatedUser; drafts: ClusterDraft[]; addDraft: (draft: ClusterDraft, password: string, blueprint?: string) => Promise<string | null> };
 const DashboardContext = createContext<DashboardState | null>(null);
 
 export function useDashboard() {
@@ -26,14 +27,16 @@ export function useDashboard() {
   return context;
 }
 
-export default function DashboardShell({ userId, children }: { userId: string; children: ReactNode }) {
+export default function DashboardShell({ userId, profile, children, initialClusters }: { userId: string; profile: AuthenticatedUser; children: ReactNode; initialClusters: ClusterDraft[] }) {
   const { open } = useSiteActions();
   const router = useRouter();
   const params = useParams();
   const search = useSearchParams();
   const clusterId = typeof params.clusterId === "string" ? params.clusterId : null;
   const [accountOpen, setAccountOpen] = useState(false);
-  const [drafts, setDrafts] = useState<ClusterDraft[]>([]);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  const [drafts, setDrafts] = useState<ClusterDraft[]>(initialClusters);
   const theme = useSyncExternalStore(subscribeTheme, readThemeSnapshot, getServerThemeSnapshot);
   const [preference, resolvedTheme] = theme.split(":");
   useEffect(() => {
@@ -66,18 +69,35 @@ export default function DashboardShell({ userId, children }: { userId: string; c
     };
   }, [accountOpen]);
 
-  function addDraft(draft: ClusterDraft) {
+  const [clusterError, setClusterError] = useState('');
+  async function addDraft(draft: ClusterDraft, password: string, blueprint?: string) {
     const error = validateClusterDraft(draft);
     if (error) return error;
-    if (drafts.some(item => item.name.toLowerCase() === draft.name.toLowerCase())) return "A cluster with this name already exists.";
-    // Retain only these non-secret configuration fields in this UI session.
-    setDrafts(previous => [...previous, { name: draft.name, plan: draft.plan, topology: draft.topology, audience: draft.audience, useCase: draft.useCase, provider: draft.provider }]);
-    return null;
+    try {
+      const response = await fetch('/api/clusters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...draft, password, blueprint }) });
+      const result = await response.json();
+      if (!response.ok) return result.error || 'Could not create cluster.';
+      setDrafts(previous => [result.cluster, ...previous]);
+      setClusterError('');
+      return null;
+    } catch { return 'Could not create cluster. Check your connection and try again.'; }
   }
 
-  return <DashboardContext.Provider value={{ userId, drafts, addDraft }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme}>
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true); setSignOutError("");
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      if (!response.ok) throw new Error("Could not sign out. Please try again.");
+      signOutDialog.current?.close(); setDrafts([]);
+      router.replace("/authenticate/login"); router.refresh();
+    } catch (error) { setSignOutError(error instanceof Error ? error.message : "Could not sign out. Please try again."); }
+    finally { setSigningOut(false); }
+  }
+
+  return <DashboardContext.Provider value={{ userId, profile, drafts, addDraft,updateCluster:(id,changes)=>setDrafts(previous=>previous.map(cluster=>cluster.id===id?{...cluster,...changes}:cluster)), removeCluster: id => setDrafts(previous => previous.filter(cluster => cluster.id !== id)) }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme}>
     <header className={styles.header} data-dashboard-header>
-      <div className={styles.identity}><Brand /><span className={styles.separator}>/</span>{clusterId ? <><WorkspaceSwitcher clusterId={clusterId} /><Link className={workspaceStyles.headerConnect} href={workspacePath(userId, clusterId, "connect") + (search.get("preview") === "connected" ? "&preview=connected" : "")}><ConnectionIcon />Connect database</Link></> : <Link href={clusterPath(userId)} className={styles.pageLabel}>Dashboard</Link>}</div>
+      <div className={styles.identity}><ViewTransition name="auth-brand" default="none" share={{ "cluster-entry": "cluster-brand-morph", default: "none" }}><Brand /></ViewTransition><span className={styles.separator}>/</span>{clusterId ? <><WorkspaceSwitcher clusterId={clusterId} /><Link className={workspaceStyles.headerConnect} href={workspacePath(userId, clusterId, "connect") + (search.get("preview") === "connected" ? "&preview=connected" : "")}><ConnectionIcon />Connect database</Link></> : <Link href={clusterPath(userId)} transitionTypes={["cluster-navigation"]} className={styles.pageLabel}>Dashboard</Link>}</div>
       <div className={styles.actions}>
         <nav className={styles.shortcutDock} aria-label="Dashboard shortcuts">
           <DashboardTools />
@@ -85,11 +105,11 @@ export default function DashboardShell({ userId, children }: { userId: string; c
         </nav>
         <Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>
         <div ref={account} className={styles.account}>
-          <button ref={accountButton} className={styles.accountButton} type="button" aria-label={`Account: ${userId}`} aria-expanded={accountOpen} aria-controls={accountOpen ? "dashboard-account-dropdown" : undefined} onClick={() => setAccountOpen(!accountOpen)}><span><User size={15} aria-hidden="true" /></span><b>{userId}</b><CaretDown size={12} /></button>
+          <button ref={accountButton} className={styles.accountButton} type="button" aria-label={`Account: ${profile.email}`} aria-expanded={accountOpen} aria-controls={accountOpen ? "dashboard-account-dropdown" : undefined} onClick={() => setAccountOpen(!accountOpen)}><span><User size={15} aria-hidden="true" /></span><b>{profile.firstName}</b><CaretDown size={12} /></button>
           {accountOpen && <div id="dashboard-account-dropdown" className={styles.accountMenu}>
-            <span>Current workspace</span><strong>{userId}</strong>
+            <span>Signed in as</span><strong>{profile.email}</strong>
             <div className={styles.accountLinks}>
-              <Link href={`/dashboard/${userId}/account`} className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="account" size={16} /><span>Account</span></Link>
+              {clusterId && <Link href={`/dashboard/${userId}/account`} className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="account" size={16} /><span>Account</span></Link>}
               <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="previews" size={16} /><span>Feature previews</span></button>
               <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="changelog" size={16} /><span>Changelog</span></button>
             </div>
@@ -101,16 +121,17 @@ export default function DashboardShell({ userId, children }: { userId: string; c
           </div>}
         </div>
       </div>
-    </header>{children}
+    </header>{clusterError && <p role="alert">{clusterError}</p>}{children}
     <dialog ref={signOutDialog} className={styles.signOutDialog} aria-labelledby="sign-out-title" onClick={event => { if (event.target === event.currentTarget) signOutDialog.current?.close(); }}>
       <header className={styles.signOutHeader}>
         <h2 id="sign-out-title">Sign out</h2>
         <button type="button" aria-label="Close confirmation" onClick={() => signOutDialog.current?.close()}><X size={16} /></button>
       </header>
-      <p className={styles.signOutBody}>Are you sure you want to sign out of <strong>{userId}</strong>? Any unsaved UI session drafts will be cleared.</p>
+      <p className={styles.signOutBody}>Are you sure you want to sign out of <strong>{profile.email}</strong>? Any unsaved UI session drafts will be cleared.</p>
+      {signOutError && <p className={styles.signOutBody} role="alert">{signOutError}</p>}
       <footer className={styles.signOutFooter}>
-        <button type="button" className={styles.signOutCancel} onClick={() => signOutDialog.current?.close()}>Cancel</button>
-        <button type="button" className={styles.signOutConfirm} onClick={() => { signOutDialog.current?.close(); setDrafts([]); router.push("/authenticate/login"); }}>Sign out</button>
+        <button type="button" className={styles.signOutCancel} disabled={signingOut} onClick={() => signOutDialog.current?.close()}>Cancel</button>
+        <button type="button" className={styles.signOutConfirm} disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out…" : "Sign out"}</button>
       </footer>
     </dialog>
   </div></DashboardContext.Provider>;

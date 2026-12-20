@@ -3,7 +3,15 @@
 .top, .bottom { display: flex; align-items: center; justify-content: space-between; color: #64748b; font-size: 12px; }
 .top button:hover, .bottom button:hover { color: #4f46e5; }
 .formWrap { width: 100%; max-width: 360px; margin: 25px auto; display: grid; gap: 22px; }
+.signupDetails { display: grid; gap: 22px; grid-area: 1 / 1; }
+.signupHidden { visibility: hidden; pointer-events: none; }
+.verificationSlot { grid-area: 1 / 1; align-self: center; min-width: 0; }
+.signupLeaving { pointer-events: none; animation: signupOut 240ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes signupOut { to { opacity: 0; transform: translateY(-8px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .signupLeaving { animation: signupFade 200ms linear both; } @keyframes signupFade { to { opacity: 0; } } }
 .heading h1 { white-space: normal; font-size: 25px; letter-spacing: -.6px; font-weight: 600; line-height: 1.3; }
+.signInEyebrow { display: block; margin-bottom: 12px; color: #4f46e5; font-size: 10px; font-weight: 500; letter-spacing: 1.6px; }
+.signIn .heading h1 { font-size: 30px; letter-spacing: -.8px; }
 .heading p { margin: 7px 0 0; color: #64748b; font-size: 13px; }
 .sso { display: grid; gap: 9px; }
 .sso button { width: 100%; }
@@ -17,14 +25,31 @@
 .passwordLabel button, .passwordLabel a { color: #64748b; font-size: 11px; }
 .password { position: relative; }
 .password input { padding-right: 42px; }
+.password input::-ms-reveal, .password input::-ms-clear { display: none; }
+.formWrap input.emailConflict, .formWrap input.emailConflict:focus { border-color: #dc2626; box-shadow: 0 0 0 2px #dc262633; outline: none; }
+.emailShake { animation: emailShake 250ms cubic-bezier(0.77, 0, 0.175, 1); }
+@keyframes emailShake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .emailShake { animation: emailErrorFade 200ms linear; } @keyframes emailErrorFade { from { opacity: .7; } to { opacity: 1; } } }
+.passwordFeedback { display: grid; gap: 5px; }
+.passwordFeedback p, .matchFeedback { margin: 0; color: #64748b; font-size: 11px; line-height: 1.5; }
+.strengthMeter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.strengthMeter span { height: 3px; border-radius: 2px; background: #e2e8f0; }
+.strengthMeter[data-strength="1"] span[data-active="true"] { background: #dc2626; }
+.strengthMeter[data-strength="2"] span[data-active="true"] { background: #b45309; }
+.strengthMeter[data-strength="3"] span[data-active="true"] { background: #4f46e5; }
+.strengthMeter[data-strength="4"] span[data-active="true"] { background: #15803d; }
+.matchFeedback.matchSuccess { color: #15803d; }
+.matchFeedback.matchError { color: #b91c1c; }
 .password button { display: grid; place-items: center; position: absolute; top: 0; bottom: 0; right: 8px; color: #64748b; padding: 6px; }
 .formWrap form > button { margin-top: 9px; }
+.formWrap form > button:disabled { opacity: .5; cursor: not-allowed; }
 .signup { margin: 0; text-align: center; color: #64748b; font-size: 13px; }
 .signup button, .signup a { color: #4f46e5; font-weight: 500; }
 .consent { margin: 0; text-align: center; color: #8b91a0; font-size: 10px; line-height: 1.6; }
 .consent button { text-decoration: underline; text-underline-offset: 2px; color: #697184; }
 .registerSso { grid-template-columns: 1fr 1fr; }
-.slug { font-family: var(--font-geist-mono), monospace !important; }
+.nameFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nameFields > div { display: grid; gap: 7px; }
 .formWrap .terms { display: flex; align-items: start; gap: 9px; margin-top: 8px; color: #64748b; font-weight: 400; font-size: 12px; line-height: 1.6; }
 .formWrap .terms input { width: 14px; height: 14px; margin-top: 3px; padding: 0; accent-color: #4f46e5; }
 .terms button { color: #4f46e5; }
@@ -60,6 +85,7 @@
 .canvas > p { max-width: 475px; text-align: center; color: #64748b; font-size: 13px; line-height: 1.6; margin: 0; }
 .mapCanvas { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #f8fafc; }
 .register .formWrap { margin: auto; gap: 12px; }
+.register .signupDetails { gap: 12px; }
 .register .formWrap form { gap: 7px; }
 .register .passwordLabel { margin-top: 3px; }
 .register .formWrap input { padding-top: 9px; padding-bottom: 9px; }
@@ -68,13 +94,14 @@
 
 @media (min-width: 761px) and (min-height: 650px) {
   .page { height: 100dvh; min-height: 0; grid-template-rows: minmax(0, 1fr); overflow: hidden; }
-  .left { min-height: 0; }
+  .left { min-height: 0; overflow-y: auto; }
   .formWrap { margin: auto; }
 }
 
 @media (min-width: 761px) and (max-height: 760px) {
   .left { padding-top: 18px; padding-bottom: 18px; gap: 12px; }
   .register .formWrap { gap: 10px; }
+  .register .signupDetails { gap: 10px; }
   .register .heading p { margin-top: 5px; font-size: 12px; }
   .register .formWrap input { padding-top: 7px; padding-bottom: 7px; }
   .register .formWrap form { gap: 5px; }

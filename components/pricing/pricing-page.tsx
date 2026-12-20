@@ -1,32 +1,25 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { ViewTransition, useState } from "react";
 import { Check } from "@phosphor-icons/react";
 import { useSiteActions } from "@/components/site/site-shell";
 import { business, comparison, developer, enterprise, pro, type Billing, type BusinessTier } from "@/lib/pricing/plans";
 import styles from "./pricing-page.module.css";
 
-export default function PricingPage() {
+export default function PricingPage({ onboarding = false, onStartFree, pending = false }: { onboarding?: boolean; onStartFree?: (billing: Billing) => void; pending?: boolean }) {
   const [billing, setBilling] = useState<Billing>("monthly");
   const [tier, setTier] = useState<BusinessTier>("basic");
   const { open } = useSiteActions();
-  const comparisonSection = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const timer = window.setTimeout(() => {
-      comparisonSection.current?.scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "instant" : "smooth" });
-    }, 650);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   return (
-    <main className={`main-container ${styles.page}`}>
+    <main className={`main-container ${styles.page} ${onboarding ? styles.onboarding : ""}`}>
       <section className={styles.intro}>
+        <ViewTransition name="auth-form" default="none" share={{ "site-navigation": "site-heading-morph", default: "none" }} enter={{ "site-navigation": "site-heading-morph", default: "none" }} exit={{ "site-navigation": "site-heading-morph", default: "none" }}>
         <div>
           <h1>Predictable control plane pricing</h1>
           <p>Connect your own AWS RDS, Neon, Supabase, or MongoDB Atlas instances. Pay Pollybase for orchestration. Your database provider bills you separately for storage.</p>
         </div>
+        </ViewTransition>
         <div className={styles.toggle} role="group" aria-label="Billing interval">
           <button type="button" aria-pressed={billing === "monthly"} onClick={() => setBilling("monthly")}>Monthly</button>
           <button type="button" aria-pressed={billing === "annual"} onClick={() => setBilling("annual")}>Annual <span className={styles.badge}>Save ~10%</span></button>
@@ -54,7 +47,7 @@ export default function PricingPage() {
               )}
               {plan.price && <span>{billing === "annual" && plan.price.annual > 0 ? "/ month, billed annually" : "/ month"}</span>}
             </div>
-            <button type="button" className={`button ${index === 1 ? "button-primary" : ""}`} onClick={() => plan.price ? open("start", { plan: plan.name, billing }) : open("sales")}>{plan.action}</button>
+            <button type="button" className={`button ${index === 1 ? "button-primary" : ""}`} disabled={onboarding && pending} onClick={() => onboarding ? index === 0 ? onStartFree?.(billing) : open("sales", { plan: plan.name, billing }) : plan.price ? open("start", { plan: plan.name, billing }) : open("sales")}>{onboarding && pending && index === 0 ? "Preparing your workspace…" : plan.action}</button>
             <ul>
               {plan.features.map((feature) => <li key={feature}><Check size={15} aria-hidden="true" />{feature}</li>)}
             </ul>
@@ -62,7 +55,7 @@ export default function PricingPage() {
         ))}
       </section>
 
-      <section ref={comparisonSection} id="compare-capabilities" aria-labelledby="comparison-title">
+      {onboarding ? <p id="onboarding-plan-note" className={styles.onboardingNote}>Start free with Developer, or contact us about a paid plan.</p> : <section id="compare-capabilities" aria-labelledby="comparison-title">
         <div className={styles.comparisonHeader}>
           <h2 id="comparison-title">Compare capabilities</h2>
           <span>Control-plane tiers</span>
@@ -79,7 +72,7 @@ export default function PricingPage() {
             ))}
           </table>
         </div>
-      </section>
+      </section>}
     </main>
   );
 }

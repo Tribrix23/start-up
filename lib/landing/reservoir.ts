@@ -4,8 +4,14 @@ export const waterColumns = 30;
 export const waterRows = 18;
 export type WaterSurface = (x: number, depth: number) => number;
 
+function validReservoir(tank: Reservoir) {
+  const { x, top, bottom, radius, rim } = tank;
+  return [x, top, bottom, radius, rim, x - radius, x + radius, top - rim, bottom + rim].every(Number.isFinite)
+    && radius > 0 && rim > 0 && bottom > top;
+}
+
 export function paintReservoirGlow(ctx: CanvasRenderingContext2D, tank: Reservoir, strength: number, time: number) {
-  if (strength < 0.01) return;
+  if (!validReservoir(tank) || !Number.isFinite(strength) || !Number.isFinite(time) || strength < 0.01) return;
   const { x, top, bottom, radius, rim } = tank;
   const pulse = strength * (0.76 + 0.24 * Math.sin(time * 3.2));
   ctx.save();
@@ -27,6 +33,7 @@ export function paintReservoirGlow(ctx: CanvasRenderingContext2D, tank: Reservoi
 }
 
 export function paintReservoir(ctx: CanvasRenderingContext2D, tank: Reservoir, level: number, water: WaterSurface) {
+  if (!validReservoir(tank) || !Number.isFinite(level) || !Number.isFinite(level - tank.rim) || !Number.isFinite(level + tank.rim)) return;
   const { x, top, bottom, radius, rim } = tank;
   const left = x - radius;
   const right = x + radius;

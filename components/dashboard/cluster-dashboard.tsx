@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import ClusterCard from "./cluster-card";
 import { useState } from "react";
 import { GridFour, MagnifyingGlass, Plus, ShieldCheck, TerminalWindow, TreeStructure } from "@phosphor-icons/react";
 import { useDashboard } from "./dashboard-shell";
-import { clusterPath, workspacePath } from "@/lib/dashboard/cluster-config";
+import { clusterPath } from "@/lib/dashboard/cluster-config";
 import { blueprints } from "@/lib/dashboard/blueprints";
 import styles from "./cluster-dashboard.module.css";
 
@@ -25,7 +26,7 @@ function TopologyPreview() {
 }
 
 export default function ClusterDashboard({ userId }: { userId: string }) {
-  const { drafts } = useDashboard();
+  const { drafts, removeCluster } = useDashboard();
   const [query, setQuery] = useState("");
   const newPath = `${clusterPath(userId)}/new`;
   const filtered = drafts.filter(draft => `${draft.name} ${draft.plan}`.toLowerCase().includes(query.trim().toLowerCase()));
@@ -35,13 +36,10 @@ export default function ClusterDashboard({ userId }: { userId: string }) {
       <div className={styles.title}><h1>Your clusters</h1></div>
       <div className={styles.directoryToolbar}>
         <div className={styles.clusterSearch}><MagnifyingGlass size={18} aria-hidden="true" /><input type="search" aria-label="Search for a cluster" placeholder="Search for a cluster" value={query} onChange={event => setQuery(event.target.value)} maxLength={100} /></div>
-        <Link className={styles.directoryCreate} href={newPath}><Plus size={16} />New cluster</Link>
+        <Link className={styles.directoryCreate} href={newPath} transitionTypes={["cluster-navigation"]}><Plus size={16} />New cluster</Link>
       </div>
       <section className={styles.clusterGrid} aria-label="Your clusters" aria-live="polite">
-        {filtered.map(draft => <Link className={styles.clusterCard} href={workspacePath(userId, draft.name)} key={draft.name}>
-          <span className={styles.clusterIcon}><TreeStructure size={21} aria-hidden="true" /></span>
-          <div><h2 title={draft.name}>{draft.name}</h2><p>{draft.plan} Plan · 0 databases</p></div>
-        </Link>)}
+        {filtered.map(draft => <ClusterCard key={draft.id ?? draft.name} cluster={draft} userId={userId} onDelete={removeCluster} />)}
       </section>
       {filtered.length === 0 && <div className={styles.noClusters} role="status"><MagnifyingGlass size={24} aria-hidden="true" /><h2>No clusters found</h2><p>Try a different name or plan.</p><button type="button" onClick={() => setQuery("")}>Clear search</button></div>}
     </div>
@@ -52,10 +50,10 @@ export default function ClusterDashboard({ userId }: { userId: string }) {
       <div className={styles.workspace}>
         <div className={styles.title}><div><h1>Your clusters</h1></div><p>No clusters provisioned yet</p></div>
         <section className={styles.hero}>
-          <div className={styles.heroContent}><span className={styles.ready}>Ready to connect</span><h2>Create your first cluster</h2><p>Group your AWS RDS, Neon, Supabase, or MongoDB Atlas databases into a single control plane for routing, sharding, and replication.</p><div className={styles.heroActions}><Link className={styles.primary} href={newPath}><Plus size={16} />New cluster</Link><Link href={`${clusterPath(userId)}/connect-cli`}><TerminalWindow size={16} />Connect via CLI</Link></div></div>
+          <div className={styles.heroContent}><span className={styles.ready}>Ready to connect</span><h2>Create your first cluster</h2><p>Group your AWS RDS, Neon, Supabase, or MongoDB Atlas databases into a single control plane for routing, sharding, and replication.</p><div className={styles.heroActions}><Link className={styles.primary} href={newPath} transitionTypes={["cluster-navigation"]}><Plus size={16} />New cluster</Link><Link href={`${clusterPath(userId)}/connect-cli`} transitionTypes={["cluster-navigation"]}><TerminalWindow size={16} />Connect via CLI</Link></div></div>
           <div className={styles.preview}><TopologyPreview /></div>
         </section>
-        <section className={styles.blueprints} aria-labelledby="blueprints-title"><h2 id="blueprints-title">Or start from a blueprint</h2><div>{blueprints.map((blueprint, index) => { const Icon = [TreeStructure, GridFour, ShieldCheck][index]; return <Link key={blueprint.name} href={`${clusterPath(userId)}/blueprints/${blueprint.slug}`}><h3><Icon size={18} />{blueprint.name}</h3><p>{blueprint.description}</p></Link>; })}</div></section>
+        <section className={styles.blueprints} aria-labelledby="blueprints-title"><h2 id="blueprints-title">Or start from a blueprint</h2><div>{blueprints.map((blueprint, index) => { const Icon = [TreeStructure, GridFour, ShieldCheck][index]; return <Link key={blueprint.name} href={`${clusterPath(userId)}/blueprints/${blueprint.slug}`} transitionTypes={["cluster-navigation"]}><h3><Icon size={18} />{blueprint.name}</h3><p>{blueprint.description}</p></Link>; })}</div></section>
       </div>
     </main>
   </>;

@@ -4,6 +4,8 @@ import SiteShell from "@/components/site/site-shell";
 import { connection } from "next/server";
 import { headers } from "next/headers";
 import { dashboardThemeInitializer } from "@/lib/dashboard/theme-initializer";
+import { currentUser } from "@/lib/auth/current-user";
+import { userDestination } from "@/lib/auth/sessions";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -31,6 +33,8 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const user = await currentUser();
+  const siteUser = user ? { fullName: `${user.firstName} ${user.lastName}`.trim(), destination: userDestination(user) } : null;
   return (
     <html
       lang="en"
@@ -38,7 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head><script nonce={nonce} dangerouslySetInnerHTML={{ __html: dashboardThemeInitializer }} /></head>
-      <body className="min-h-full flex flex-col"><SiteShell>{children}</SiteShell></body>
+      <body className="min-h-full flex flex-col"><SiteShell user={siteUser}>{children}</SiteShell></body>
     </html>
   );
 }

@@ -3,7 +3,7 @@ import styles from "./cluster-button.module.css";
 
 const flameHeights = [7, 12, 17, 11, 22, 16, 10, 19, 26, 15, 10, 16, 23, 18, 11, 15, 25, 16, 11, 20, 14, 9, 17, 12, 7, 10];
 
-export default function ClusterButton({ onClick }: { onClick: () => void }) {
+export default function ClusterButton({ onClick, label = "Start your cluster" }: { onClick: () => void; label?: string }) {
   return (
     <button type="button" className={`button button-primary ${styles.button}`} onClick={onClick}>
       <span className={styles.flames} aria-hidden="true">
@@ -15,7 +15,7 @@ export default function ClusterButton({ onClick }: { onClick: () => void }) {
           } as CSSProperties} />
         ))}
       </span>
-      <span className={styles.label}>Start your cluster</span>
+      <span className={styles.label}>{label}</span>
     </button>
   );
 }

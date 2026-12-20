@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { ViewTransition, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { BracketsCurly, Check, Copy, Key, X } from "@phosphor-icons/react";
 import TopologyIcon from "@/components/dashboard/topology-icon";
@@ -26,7 +26,7 @@ export default function DocsPage() {
   return <div className={styles.page} data-docs-page>
     <main>
       <section id="hero-docs" className={styles.hero}><div className={styles.heroInner}>
-        <div className={styles.intro}><h1>Pollybase Docs</h1><p>Learn how to get up and running with Pollybase through tutorials, APIs and platform resources.</p><div className={styles.ctas}><a className={styles.primary} href="#frameworks">Browse frameworks</a><a href="#guides">Core guides</a></div></div>
+        <ViewTransition name="auth-form" default="none" share={{ "site-navigation": "site-heading-morph", default: "none" }} enter={{ "site-navigation": "site-heading-morph", default: "none" }} exit={{ "site-navigation": "site-heading-morph", default: "none" }}><div className={styles.intro}><h1>Pollybase Docs</h1><p>Learn how to get up and running with Pollybase through tutorials, APIs and platform resources.</p><div className={styles.ctas}><a className={styles.primary} href="#frameworks">Browse frameworks</a><a href="#guides">Core guides</a></div></div></ViewTransition>
         <div id="quickstart" className={styles.quickstart}><div className={styles.snippetHeader}><div role="tablist" aria-label="Setup snippet">{["Agent Prompt", "CLI"].map((label,index) => <button type="button" role="tab" key={label} ref={node => { tabs.current[index] = node; }} id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`} aria-selected={tab === index} tabIndex={tab === index ? 0 : -1} onClick={() => { setTab(index); setCopyStatus(""); }} onKeyDown={event => {
           let next = index;
           if (event.key === "ArrowLeft" || event.key === "ArrowRight") next = 1 - index;

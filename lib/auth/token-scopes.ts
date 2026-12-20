@@ -1,0 +1,18 @@
+export const TOKEN_SCOPES=[
+ ['clusters:read','Read clusters','View cluster configurations and topology.'],
+ ['clusters:create','Create clusters','Create new cluster configurations.'],
+ ['clusters:delete','Delete clusters','Permanently delete owned cluster configurations.'],
+ ['clusters:settings','Update cluster settings','Rename clusters and update descriptions, region and maintenance preferences.'],
+ ['clusters:lifecycle','Manage cluster lifecycle','Pause or resume programmatic cluster connections.'],
+ ['clusters:security','Manage network rules','Add and remove cluster CIDR rules, subject to MFA policy.'],
+ ['databases:read','Read database connections','Read saved connection metadata without credentials.'],
+ ['databases:connect','Connect databases','Test and register verified database connections.'],
+ ['databases:disconnect','Disconnect databases','Remove saved database connections, subject to MFA.'],
+ ['cli:connect','Connect CLI','Register a CLI connection to a workspace.'],
+ ['account:read','Read account','Read profile, preferences and session metadata.'],
+ ['profile:write','Update profile','Change account display name and username.'],
+ ['preferences:write','Update preferences','Change dashboard appearance and shortcuts.'],
+ ['sessions:revoke','Revoke sessions','Sign out account devices, subject to the MFA policy.'],
+ ['tokens:read','Read tokens','List token metadata without revealing credentials.'],
+ ['tokens:revoke','Revoke tokens','Revoke personal access tokens, subject to the MFA policy.'],
+] as const;

@@ -39,3 +39,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Compiled Go backend
+/backend/*.exe
+/backend/pollybase-server
+
+/public/downloads/*
+
+/.codex/mfa-key
+
+/.codex/database-key
+
+/.codex/style-dev.*.log

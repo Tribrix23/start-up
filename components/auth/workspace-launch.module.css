@@ -1,0 +1,14 @@
+.screen { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; min-height: 100dvh; padding: 24px; background: #fff; color: #172033; overflow: hidden; }
+:global(html[data-dashboard-theme="dark"]) .screen { background: #090a0c; color: #f8fafc; }
+.brand { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.symbolFrame { width: 52px; height: 52px; transform: translateX(var(--start-offset, 0px)); transition: transform 280ms cubic-bezier(0.77, 0, 0.175, 1); }
+.brand[data-revealing="true"] .symbolFrame { transform: translateX(0); }
+.symbol { width: 52px; height: 52px; object-fit: contain; transform: scale(1.75); }
+.wordmark { font-size: clamp(28px, 5vw, 32px); font-weight: 650; line-height: 1.2; letter-spacing: -1px; }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 450px) { .symbolFrame, .symbol { width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .symbolFrame { transition: none; } }
+
+.exiting { animation: launchOut 280ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes launchOut { from { opacity:1; } to { opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .exiting { animation-duration:200ms; } }
