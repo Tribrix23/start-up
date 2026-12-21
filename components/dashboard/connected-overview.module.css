@@ -18,7 +18,10 @@
 .facts > div > div > span { color: var(--dashboard-muted,#64748b); font-size: 10px; }
 .facts strong { font-size: 11px; line-height: 18px; font-weight: 400; overflow-wrap: anywhere; }
 .topology { display: grid; place-items: center; min-height: 320px; padding: 26px; border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 12px; background: radial-gradient(var(--dashboard-border,#cbd5e1) .8px,transparent 1px) 0 0/20px 20px,var(--dashboard-surface,#f8fafc); }
-.databaseCanvas { position: relative; min-width: 0; height: 320px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 12px; background: var(--dashboard-subtle,#f8fafc); }
+.databaseCanvas { position: relative; min-width: 0; height: 320px; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; scroll-behavior: auto; border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 12px; background: var(--dashboard-subtle,#f8fafc); }
+.databaseCanvas::-webkit-scrollbar { display: none; }
+.liveIndicator { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.liveIndicator i { width: 5px; height: 5px; border-radius: 50%; background: #16a34a; }
 .canvasBounds { position: relative; width: max(100%,960px); background: radial-gradient(var(--dashboard-border,#cbd5e1) .8px,transparent 1px) 0 0/20px 20px; }
 .canvasCard { position: absolute; width: 280px; height: 98px; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 8px; background: var(--dashboard-surface,#fff); box-shadow: 0 2px 6px #00000005; touch-action: none; user-select: none; cursor: grab; }
 .canvasCard:focus-visible { outline: 2px solid var(--dashboard-accent,#4f46e5); outline-offset: 3px; }

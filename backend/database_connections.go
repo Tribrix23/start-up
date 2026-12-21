@@ -72,15 +72,41 @@ func (s *server) databaseConnections(w http.ResponseWriter, r *http.Request, use
 		}
 		return true
 	}
-	if r.Method != "POST" || len(parts) > 6 || (len(parts) == 5 && parts[4] != "test") || (len(parts) == 6 && (parts[5] != "test" || !uuidPattern.MatchString(parts[4]))) {
+	if r.Method != "POST" || len(parts) > 6 || (len(parts) == 5 && parts[4] != "test") || (len(parts) == 6 && (!allowed(parts[5], "test", "observe") || !uuidPattern.MatchString(parts[4]))) {
 		fail(w, 405, "Unsupported database action.")
 		return true
 	}
 	if !s.allowClusterConnection(w, r, cid) {
 		return true
 	}
+	observing := len(parts) == 6 && parts[5] == "observe"
+	if observing {
+		// Claim once per registration across tabs and API replicas. Failed attempts also cool down.
+		tag, e := s.db.Exec(ctx, "UPDATE pollybase_database_connections SET observed_attempt_at=now() WHERE id=$1 AND cluster_id=$2 AND user_id=$3 AND (observed_attempt_at IS NULL OR observed_attempt_at<now()-interval '45 seconds')", parts[4], cid, user)
+		if e != nil {
+			fail(w, 503, "Measurements temporarily unavailable.")
+			return true
+		}
+		if tag.RowsAffected() == 0 {
+			var exists bool
+			if e := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM pollybase_database_connections WHERE id=$1 AND cluster_id=$2 AND user_id=$3)", parts[4], cid, user).Scan(&exists); e != nil {
+				fail(w, 503, "Measurements temporarily unavailable.")
+				return true
+			}
+			if !exists {
+				fail(w, 404, "Database not found.")
+				return true
+			}
+			respond(w, 200, map[string]bool{"cached": true})
+			return true
+		}
+	}
 	// Bound expensive authentication/connection work and attempts per account.
-	tag, e := s.db.Exec(ctx, `INSERT INTO pollybase_login_limits(id,window_started,attempts) VALUES($1,now(),1) ON CONFLICT(id) DO UPDATE SET attempts=CASE WHEN pollybase_login_limits.window_started<now()-interval '15 minutes' THEN 1 ELSE pollybase_login_limits.attempts+1 END,window_started=CASE WHEN pollybase_login_limits.window_started<now()-interval '15 minutes' THEN now() ELSE pollybase_login_limits.window_started END WHERE pollybase_login_limits.attempts<30 OR pollybase_login_limits.window_started<now()-interval '15 minutes'`, "database-connect:"+user)
+	attemptBudget, bucket := 30, "database-connect:"
+	if observing {
+		attemptBudget, bucket = 120, "database-observe:"
+	}
+	tag, e := s.db.Exec(ctx, `INSERT INTO pollybase_login_limits(id,window_started,attempts) VALUES($1,now(),1) ON CONFLICT(id) DO UPDATE SET attempts=CASE WHEN pollybase_login_limits.window_started<now()-interval '15 minutes' THEN 1 ELSE pollybase_login_limits.attempts+1 END,window_started=CASE WHEN pollybase_login_limits.window_started<now()-interval '15 minutes' THEN now() ELSE pollybase_login_limits.window_started END WHERE pollybase_login_limits.attempts<$2 OR pollybase_login_limits.window_started<now()-interval '15 minutes'`, bucket+user, attemptBudget)
 	if e != nil {
 		fail(w, 503, "Connection limits unavailable.")
 		return true

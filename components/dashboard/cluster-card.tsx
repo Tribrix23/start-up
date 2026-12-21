@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { DotsThree, TreeStructure } from '@phosphor-icons/react';
 import { workspacePath, type ClusterDraft } from '@/lib/dashboard/cluster-config';
 import styles from './cluster-dashboard.module.css';
+import skeleton from './dashboard-skeleton.module.css';
 
-export default function ClusterCard({cluster,userId,onDelete}:{cluster:ClusterDraft & {id?:string};userId:string;onDelete:(id:string)=>void}) {
+export default function ClusterCard({cluster,userId,onDelete,databaseCount}:{cluster:ClusterDraft & {id?:string};userId:string;onDelete:(id:string)=>void;databaseCount?:number|null}) {
   const titleId=useId(), helpId=useId(), inputId=useId();
   const confirmationInput=useRef<HTMLInputElement>(null);
   const menu=useRef<HTMLDetailsElement>(null), dropdown=useRef<HTMLDivElement>(null), dialog=useRef<HTMLDialogElement>(null), trigger=useRef<HTMLElement>(null);
@@ -61,7 +62,7 @@ export default function ClusterCard({cluster,userId,onDelete}:{cluster:ClusterDr
     finally{setBusy(false);}
   }
   return <article className={styles.clusterCard}>
-    <Link className={styles.cardMain} href={workspacePath(userId,cluster.name)}><span className={styles.clusterIcon}><TreeStructure size={21}/></span><div><h2 title={cluster.name}>{cluster.name}</h2><p>{cluster.plan}{cluster.planStatus==='requested'?' requested':' Plan'} · 0 databases</p></div></Link>
+    <Link className={styles.cardMain} href={workspacePath(userId,cluster.name)}><span className={styles.clusterIcon}><TreeStructure size={21}/></span><div><h2 title={cluster.name}>{cluster.name}</h2><p>{cluster.plan}{cluster.planStatus==='requested'?' requested':' Plan'} · {databaseCount===undefined?<span role="status" aria-label="Loading database count" className={`${skeleton.block} ${skeleton.count}`}/>:databaseCount===null?'Count unavailable':`${databaseCount} ${databaseCount===1?'database':'databases'}`}</p></div></Link>
     <details className={styles.cardActions} ref={menu}>
       <summary ref={node=>{trigger.current=node;}} aria-label={`Actions for ${cluster.name}`} onClick={event=>{event.preventDefault();toggleMenu();}}><DotsThree size={22} weight="bold"/></summary>
       <div ref={dropdown} className={styles.cardDropdown}>

@@ -247,6 +247,16 @@ func TestDatabaseConnectionPersistence(t *testing.T) {
 	if e = db.QueryRow(ctx, "SELECT capacity_bytes FROM pollybase_database_connections WHERE id=$1", result.ID).Scan(&measuredSize); e != nil || measuredSize != 10485760 {
 		t.Fatal("database size was not persisted", e, measuredSize)
 	}
+	clusterRequest := httptest.NewRequest("GET", "/api/clusters", nil)
+	clusterRequest.Header.Set("Cookie", "pollybase_session="+token)
+	clusterResponse := httptest.NewRecorder()
+	server.handle(clusterResponse, clusterRequest)
+	var clusterResult struct {
+		Clusters []cluster `json:"clusters"`
+	}
+	if e := json.Unmarshal(clusterResponse.Body.Bytes(), &clusterResult); e != nil || clusterResponse.Code != 200 || len(clusterResult.Clusters) != 1 || clusterResult.Clusters[0].DatabaseCount != 1 {
+		t.Fatal("cluster directory did not return the actual database count", clusterResponse.Code)
+	}
 	if e = db.QueryRow(ctx, "SELECT credentials FROM pollybase_database_connections WHERE id=$1", result.ID).Scan(&encrypted); e != nil {
 		t.Fatal(e)
 	}
@@ -294,6 +304,19 @@ func TestDatabaseConnectionPersistence(t *testing.T) {
 	}
 	if e := db.QueryRow(ctx, "SELECT jsonb_array_length(telemetry->'samples') FROM pollybase_database_connections WHERE id=$1", result.ID).Scan(&observations); e != nil || observations != 96 {
 		t.Fatal("measurement history was not bounded", e, observations)
+	}
+	if observation := call("/"+result.ID+"/observe", "POST", nil); observation.Code != 200 {
+		t.Fatal("automatic observation", observation.Code, observation.Body.String())
+	}
+	if cached := call("/"+result.ID+"/observe", "POST", nil); cached.Code != 200 || !strings.Contains(cached.Body.String(), `"cached":true`) {
+		t.Fatal("automatic observations were not deduplicated", cached.Code)
+	}
+	var observationAttempts int
+	if e := db.QueryRow(ctx, "SELECT attempts FROM pollybase_login_limits WHERE id=$1", "database-observe:"+owner).Scan(&observationAttempts); e != nil || observationAttempts != 1 {
+		t.Fatal("cached observation consumed the test or sampling budget", e, observationAttempts)
+	}
+	if missing := call("/"+id()+"/observe", "POST", nil); missing.Code != 404 {
+		t.Fatal("nonexistent observation did not fail closed", missing.Code)
 	}
 	t.Setenv("DATABASE_CA_FILE", "")
 	if untrusted := call("/"+result.ID+"/test", "POST", nil); untrusted.Code != 422 || strings.Contains(untrusted.Body.String(), "fixture-secret") {

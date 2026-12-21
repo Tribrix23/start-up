@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect,useState } from "react";
+import { useCallback,useEffect,useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ChartBar, CheckCircle, Circle, Database, List, X } from "@phosphor-icons/react";
@@ -13,6 +13,7 @@ import motion from "./navigation-motion.module.css";
 import NavigationIcon from "./navigation-icon";
 import ConnectedOverview from "./connected-overview";
 import DatabaseConnectedOverview from "./database-connected-overview";
+import ClusterOverviewSkeleton from "./cluster-overview-skeleton";
 import RegisteredDatabaseOverview from "./registered-database-overview";
 import ConnectionIcon from "./connection-icon";
 import TopologyIcon from "./topology-icon";
@@ -43,6 +44,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
   const [snapshot,setSnapshot]=useState<{clusterId:string;databases:RegisteredDatabase[]}|null>(null);
   const [loadError,setLoadError]=useState<{clusterId:string;message:string}|null>(null);
   const [refresh,setRefresh]=useState(0);
+  const refreshOverview=useCallback(()=>setRefresh(value=>value+1),[]);
   useEffect(()=>{
     const controller=new AbortController();
     async function load(){
@@ -83,7 +85,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
     </aside>
     <main className={`${styles.main} ${(current.id === "topology" || current.id === "settings") ? styles.topologyMain : ""}`}>
       <div className={styles.content}>
-        {requested === "connect" ? <ConnectDatabasePage key={clusterId} clusterId={persistentId} name={name} databasesHref={href("databases")} /> : current.id === "home" ? connected ? <ConnectedOverview name={name} topologyHref={href("topology")} databasesHref={href("databases")} /> : databases?.length ? <DatabaseConnectedOverview name={name} databases={databases} clusterId={persistentId} onRefresh={()=>setRefresh(value=>value+1)} databasesHref={href('databases')} connectHref={`/dashboard/${encodeURIComponent(userId)}/cluster/connect-cli?workspace=${encodeURIComponent(name)}`} /> : <>
+        {requested === "connect" ? <ConnectDatabasePage key={clusterId} clusterId={persistentId} name={name} databasesHref={href("databases")} /> : current.id === "home" ? connected ? <ConnectedOverview name={name} topologyHref={href("topology")} databasesHref={href("databases")} /> : databases===null ? error?<section className={styles.panel} role="alert">{error}</section>:<ClusterOverviewSkeleton/> : databases.length ? <DatabaseConnectedOverview name={name} databases={databases} clusterId={persistentId} onRefresh={refreshOverview} databasesHref={href('databases')} connectHref={`/dashboard/${encodeURIComponent(userId)}/cluster/connect-cli?workspace=${encodeURIComponent(name)}`} /> : <>
           <section className={styles.overviewHeader}>
             <div><div className={styles.headingRow}><h1>{name}</h1><span className={styles.status}><i />{registeredCount===null?(error?"Connections unavailable":"Loading connections…"):registeredCount?`${registeredCount} ${registeredCount===1?'database':'databases'} registered`:"No databases connected"}</span></div><p>Cluster orchestration boundary{registeredCount!==null?` · ${registeredCount} registered ${registeredCount===1?'database':'databases'}`:''}</p></div>
             <div className={styles.actions}><Link href={href("topology")}><TopologyIcon />Open topology</Link><Link className={styles.primary} href={href("connect")}><ConnectionIcon />Connect database</Link></div>

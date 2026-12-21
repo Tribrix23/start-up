@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowClockwise, ArrowsLeftRight, ChartLine, Clock, Cpu, TreeStructure } from "@phosphor-icons/react";
+import { ArrowsLeftRight, ChartLine, Clock, Cpu, TreeStructure } from "@phosphor-icons/react";
 import { formatDatabaseBytes, type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import DatabaseOverviewCanvas from "./database-overview-canvas";
 import DatabaseProviderIcon from "./database-provider-icon";
@@ -19,23 +19,36 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
   const [capacityError,setCapacityError]=useState("");
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
+  const databaseIds=databases.map(database=>database.id).join(',');
   const verified = databases.filter(database => database.status === "connected").length;
   const latest = databases.map(database => Date.parse(database.verifiedAt)).filter(Number.isFinite).sort((a,b) => b-a)[0];
   const readings=databaseMetrics(databases);
   const metricValues=[readings.queries===null?'—':readings.queries.toLocaleString(),readings.p95===null?'—':`${Math.round(readings.p95).toLocaleString()} ms`,readings.lag===null?'—':`${Math.round(readings.lag).toLocaleString()} ms`];
-  const metricNotes=[readings.queries===null?'Counter unavailable':readings.partialQueries?'Partial · since reset':'Since statistics reset',`${readings.samples} checks · 24h`,readings.lag===null?'No lag reported':'Last reported'];
-  async function refreshCapacity(){
-    if(refreshing)return;
-    setRefreshing(true);setCapacityError("");
-    const failures:string[]=[];
-    for(const database of databases){
-      try{
-        const response=await fetch(`/api/clusters/${clusterId}/databases/${database.id}/test`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-        if(!response.ok){const result=await response.json();throw Error(result.error??'Could not refresh storage usage.');}
-      }catch(error){failures.push(`${database.name}: ${(error as Error).message}`);}
+  const metricNotes=[readings.queries===null?'Counter unavailable':readings.partialQueries?'Partial · since reset':'Since statistics reset',`${readings.samples} recent checks`,readings.lag===null?'No lag reported':'Last reported'];
+  useEffect(()=>{
+    const ids=databaseIds.split(',').filter(Boolean),controller=new AbortController();
+    let active=true,running=false,timer:ReturnType<typeof setTimeout>;
+    const interval=Math.max(30000,ids.length*10000);
+    async function update(){
+      if(!active||running)return;
+      clearTimeout(timer);
+      if(document.hidden||!navigator.onLine){timer=setTimeout(update,interval);return;}
+      running=true;setRefreshing(true);
+      const failures:string[]=[];
+      for(const databaseId of ids){
+        if(!active)break;
+        try{
+          const response=await fetch(`/api/clusters/${clusterId}/databases/${databaseId}/observe`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:controller.signal});
+          if(!response.ok){const result=await response.json();throw Error(result.error??'Measurements are temporarily unavailable.');}
+        }catch(error){if(active)failures.push((error as Error).message);}
+      }
+      running=false;
+      if(active){setCapacityError([...new Set(failures)].join(' '));setRefreshing(false);onRefresh();timer=setTimeout(update,interval);}
     }
-    setCapacityError(failures.join(' '));setRefreshing(false);onRefresh();
-  }
+    const resume=()=>{if(!document.hidden)void update();};
+    timer=setTimeout(update,0);document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);
+    return()=>{active=false;clearTimeout(timer);controller.abort();document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);};
+  },[clusterId,databaseIds,onRefresh]);
 
   return <>
     <section className={styles.summary}>
@@ -60,13 +73,13 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
         }}><span>{label}</span><div><strong>{metricValues[index]}</strong><small>{metricNotes[index]}</small></div></button>)}
       </div>
       <div className={styles.chartPanel} role="tabpanel" id={`${id}-chart`} aria-labelledby={`${id}-tab-${selected}`} tabIndex={0}>
-        <div className={styles.metricTools}><span>{selected===0?'Tracked statement calls; shared sources counted once.':selected===1?'Successful connection checks, not query execution time.':'Reported replica replay lag; no synthetic readings.'}</span><button type="button" title="Refresh database measurements" aria-label={refreshing?'Refreshing database measurements':'Refresh database measurements'} disabled={refreshing} onClick={()=>void refreshCapacity()}><ArrowClockwise size={16} className={refreshing?styles.refreshSpinning:undefined}/></button></div>
+        <div className={styles.metricTools}><span>{selected===0?'Tracked statement calls; shared sources counted once.':selected===1?'Successful connection checks, not query execution time.':'Reported replica replay lag; no synthetic readings.'}</span><span className={styles.liveIndicator} role="status"><i/>{refreshing?'Updating…':'Automatic updates'}</span></div>
         <DatabaseMetricChart points={readings.series[selected]} label={metrics[selected]} unit={selected===0?'':'ms'} empty={selected===0?'Query counters are not exposed by this database.':selected===1?'No successful connection checks in the last 24 hours.':'No replication lag is reported by this database.'}/>
       </div>
     </section>
     <section className={styles.barPanels}>
       <div className={styles.panel}><div className={styles.panelHeader}><h2>Queries by database</h2><span>Since statistics reset</span></div>{readings.queries===null?<div className={styles.queryPlaceholder}><ChartLine size={22}/><p>Query counters are unavailable. PostgreSQL requires access to pg_stat_statements.</p></div>:<div className={styles.measuredBars}>{readings.groups.map(database=><div key={database.id}><div><span>{database.name}</span><code>{typeof database.queries==='number'?database.queries.toLocaleString():'Unavailable'}</code></div><div className={styles.track}>{typeof database.queries==='number'&&<span style={{width:`${Math.max(0,database.queries/Math.max(1,...readings.groups.map(group=>group.queries??0))*100)}%`}}/>}</div></div>)}</div>}</div>
-      <div className={styles.panel}><div className={styles.panelHeader}><h2>Storage used</h2><div className={styles.capacityActions}><button type="button" aria-label={refreshing?'Refreshing storage usage':'Refresh storage usage'} title="Refresh storage usage" disabled={refreshing} aria-busy={refreshing} onClick={()=>void refreshCapacity()}><ArrowClockwise size={17} className={refreshing?styles.refreshSpinning:undefined}/></button></div></div><div className={styles.capacities}>{databases.map(database=><div key={database.id}><div><span className={styles.providerName}><DatabaseProviderIcon adapter={database.adapter} size={16}/>{database.name}</span><code>{typeof database.capacityBytes==='number'?`${formatDatabaseBytes(database.capacityBytes)} used`:database.capacityCheckedAt?'Size unavailable':'Not measured yet'}</code></div><p className={styles.capacityNote}>{typeof database.capacityBytes==='number'?`Measured ${database.capacityCheckedAt?new Date(database.capacityCheckedAt).toLocaleString():''}`:database.capacityCheckedAt?'The provider did not return a storage measurement.':'Refresh to read storage usage from this database.'}</p></div>)}</div>{capacityError&&<p role="alert" className={styles.capacityError}>{capacityError}</p>}</div>
+      <div className={styles.panel}><div className={styles.panelHeader}><h2>Storage used</h2><span>{refreshing?'Updating…':'Automatic updates'}</span></div><div className={styles.capacities}>{databases.map(database=><div key={database.id}><div><span className={styles.providerName}><DatabaseProviderIcon adapter={database.adapter} size={16}/>{database.name}</span><code>{typeof database.capacityBytes==='number'?`${formatDatabaseBytes(database.capacityBytes)} used`:database.capacityCheckedAt?'Size unavailable':'Measuring…'}</code></div><p className={styles.capacityNote}>{typeof database.capacityBytes==='number'?`Measured ${database.capacityCheckedAt?new Date(database.capacityCheckedAt).toLocaleString():''}`:database.capacityCheckedAt?'The provider did not return a storage measurement.':'Reading storage usage automatically.'}</p></div>)}</div>{capacityError&&<p role="status" className={styles.capacityError}>{capacityError} Updates will resume automatically.</p>}</div>
     </section>
     <DatabaseHealthTable databases={databases} manageHref={databasesHref} />
   </>;

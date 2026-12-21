@@ -13,6 +13,7 @@ export const topologies = ["Custom", "Mirrored", "Sharded", "Private bridge"] as
 
 export type ClusterDraft = {
   id?: string;
+  databaseCount?: number;
   planStatus?: "active" | "requested";
   name: string;
   plan: string;

@@ -33,17 +33,18 @@ type server struct {
 	hashes chan struct{}
 }
 type cluster struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"name"`
-	Plan       string    `json:"plan"`
-	PlanStatus string    `json:"planStatus"`
-	Topology   string    `json:"topology"`
-	Audience   string    `json:"audience"`
-	UseCase    string    `json:"useCase"`
-	Provider   string    `json:"provider"`
-	Blueprint  *string   `json:"blueprint"`
-	Status     string    `json:"status"`
-	CreatedAt  time.Time `json:"createdAt"`
+	ID            string    `json:"id"`
+	Name          string    `json:"name"`
+	Plan          string    `json:"plan"`
+	PlanStatus    string    `json:"planStatus"`
+	Topology      string    `json:"topology"`
+	Audience      string    `json:"audience"`
+	UseCase       string    `json:"useCase"`
+	Provider      string    `json:"provider"`
+	Blueprint     *string   `json:"blueprint"`
+	Status        string    `json:"status"`
+	CreatedAt     time.Time `json:"createdAt"`
+	DatabaseCount int       `json:"databaseCount"`
 }
 type input struct {
 	Name      string `json:"name"`
@@ -237,7 +238,7 @@ func (s *server) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/clusters" && r.Method == "GET" {
-		rows, e := s.db.Query(ctx, `SELECT id,name,plan,plan_status,topology,audience,use_case,provider,blueprint,status,created_at FROM pollybase_clusters WHERE user_id=$1 ORDER BY created_at DESC`, user)
+		rows, e := s.db.Query(ctx, `SELECT c.id,c.name,c.plan,c.plan_status,c.topology,c.audience,c.use_case,c.provider,c.blueprint,c.status,c.created_at,(SELECT count(*) FROM pollybase_database_connections d WHERE d.cluster_id=c.id AND d.user_id=$1) FROM pollybase_clusters c WHERE c.user_id=$1 ORDER BY c.created_at DESC`, user)
 		if e != nil {
 			fail(w, 503, "Could not load clusters.")
 			return
@@ -246,7 +247,7 @@ func (s *server) handle(w http.ResponseWriter, r *http.Request) {
 		result := []cluster{}
 		for rows.Next() {
 			var c cluster
-			if rows.Scan(&c.ID, &c.Name, &c.Plan, &c.PlanStatus, &c.Topology, &c.Audience, &c.UseCase, &c.Provider, &c.Blueprint, &c.Status, &c.CreatedAt) != nil {
+			if rows.Scan(&c.ID, &c.Name, &c.Plan, &c.PlanStatus, &c.Topology, &c.Audience, &c.UseCase, &c.Provider, &c.Blueprint, &c.Status, &c.CreatedAt, &c.DatabaseCount) != nil {
 				fail(w, 503, "Could not load clusters.")
 				return
 			}

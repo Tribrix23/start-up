@@ -4,18 +4,20 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import ConnectionIcon from "./connection-icon";
 import { DatabaseHealthTable } from "./connected-overview";
+import DatabaseProviderIcon from "./database-provider-icon";
+import {DatabaseTableSkeleton} from './cluster-overview-skeleton';
+import {databaseProviderLabels,type RegisteredDatabase} from '@/lib/clusters/database-overview';
 import styles from "./workspace-databases.module.css";
 
 const adapters = [
-  ["AWS RDS", "PostgreSQL · Verified TLS"],
-  ["Neon", "Serverless Postgres · Pooled"],
-  ["Supabase", "Postgres · Direct & Supavisor"],
-  ["MongoDB Atlas", "SRV URI · Replica sets"],
+  ["postgres","AWS RDS", "PostgreSQL · Verified TLS"],
+  ["neon","Neon", "Serverless Postgres · Pooled"],
+  ["supabase","Supabase", "Postgres · Direct & Supavisor"],
+  ["mongo","MongoDB Atlas", "SRV URI · Replica sets"],
 ];
 
 export default function WorkspaceDatabases({ connected, connectHref,clusterId }: { connected: boolean; connectHref: string;clusterId:string }) {
-  type Registered={id:string;name:string;adapter:string;region:string;host:string;database:string;status:string;version:string;latencyMs:number;verifiedAt:string};
-  const [rows,setRows]=useState<Registered[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(''),[confirm,setConfirm]=useState('');
+  const [rows,setRows]=useState<RegisteredDatabase[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(''),[confirm,setConfirm]=useState('');
   async function load(){const response=await fetch(`/api/clusters/${clusterId}/databases`,{cache:'no-store'});if(!response.ok)throw Error('Could not load saved database connections.');const result=await response.json();setRows(result.databases);}
   useEffect(()=>{let active=true;fetch(`/api/clusters/${clusterId}/databases`,{cache:'no-store'}).then(async response=>{if(!response.ok)throw Error('Could not load saved database connections.');return response.json();}).then(data=>{if(active)setRows(data.databases);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[clusterId]);
   async function act(id:string,remove=false){if(busy)return;setBusy(id);setError('');try{const response=await fetch(`/api/clusters/${clusterId}/databases/${id}${remove?'':'/test'}`,{method:remove?'DELETE':'POST',headers:{'Content-Type':'application/json'},body:remove?undefined:'{}'});const result=await response.json();await load();if(!response.ok)throw Error(result.error??'Database action failed.');setConfirm('');}catch(e){setError((e as Error).message);}finally{setBusy('');}}
@@ -27,12 +29,12 @@ export default function WorkspaceDatabases({ connected, connectHref,clusterId }:
       <Link className={styles.primary} href={connectHref}>{connect}</Link>
     </section>
     {error&&<p role="alert" className={styles.error}>{error}</p>}
-    {connected ? <DatabaseHealthTable /> : loading?<p role="status">Loading saved databases…</p>:rows.length?<div className={styles.table}><table><thead><tr><th>Database</th><th>Provider / region</th><th>Last verification</th><th>Actions</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td><strong>{row.name}</strong><small>{row.host} · {row.database}</small></td><td>{row.adapter}<small>{row.region||'No region specified'}</small></td><td>{row.status==='connected'?'Verified':'Unreachable'} · {row.latencyMs} ms<small>{new Date(row.verifiedAt).toLocaleString()} · {row.status==='connected'?'TLS verified':'Last successful verification'}</small></td><td><button disabled={!!busy} onClick={()=>void act(row.id)}>{busy===row.id?'Working…':'Test connection'}</button>{confirm===row.id?<><button disabled={!!busy} onClick={()=>void act(row.id,true)}>Confirm disconnect</button><button disabled={!!busy} onClick={()=>setConfirm('')}>Cancel</button></>:<button disabled={!!busy} onClick={()=>setConfirm(row.id)}>Disconnect</button>}</td></tr>)}</tbody></table></div>:<section className={styles.empty}>
+    {connected ? <DatabaseHealthTable /> : loading?<DatabaseTableSkeleton/>:rows.length?<div className={styles.table}><table><thead><tr><th>Database</th><th>Provider / region</th><th>Last verification</th><th>Actions</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td><strong className={styles.providerName}><DatabaseProviderIcon adapter={row.adapter} size={18}/>{row.name}</strong><small>{row.host} · {row.database}</small></td><td>{databaseProviderLabels[row.adapter]??row.adapter}<small>{row.region||'No region specified'}</small></td><td>{row.status==='connected'?'Verified':'Unreachable'} · {row.latencyMs} ms<small>{new Date(row.verifiedAt).toLocaleString()} · {row.status==='connected'?'TLS verified':'Last successful verification'}</small></td><td><button disabled={!!busy} onClick={()=>void act(row.id)}>{busy===row.id?'Working…':'Test connection'}</button>{confirm===row.id?<><button disabled={!!busy} onClick={()=>void act(row.id,true)}>Confirm disconnect</button><button disabled={!!busy} onClick={()=>setConfirm('')}>Cancel</button></>:<button disabled={!!busy} onClick={()=>setConfirm(row.id)}>Disconnect</button>}</td></tr>)}</tbody></table></div>:<section className={styles.empty}>
       <span className={styles.icon}><ConnectionIcon /></span>
       <div><h2>No databases connected yet</h2><p>Add an external PostgreSQL, Neon, Supabase, or MongoDB Atlas instance via connection string or host credentials. Database changes require explicit policy approval.</p></div>
       <Link className={styles.primary} href={connectHref}>{connect}</Link>
     </section>}
-    <section className={styles.adapters}><h2>Supported provider adapters</h2><div>{adapters.map(([name, detail]) => <article key={name}><h3>{name}</h3><p>{detail}</p></article>)}</div></section>
+    <section className={styles.adapters}><h2>Supported provider adapters</h2><div>{adapters.map(([adapter,name, detail]) => <article key={name}><h3 className={styles.providerName}><DatabaseProviderIcon adapter={adapter}/>{name}</h3><p>{detail}</p></article>)}</div></section>
 
   </>;
 }
