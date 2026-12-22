@@ -1,4 +1,4 @@
-export type Column = { name: string; type: string; primary: boolean; sensitive?: boolean };
+export type Column = { name: string; type: string; primary: boolean; sensitive?: boolean; foreign?:boolean; foreignSources?:string[] };
 export type Table = { schema: string; name: string; columns: Column[] };
 export type Source = { id: string; name: string; adapter: string };
 export type Group = Table & { key: string; sources: Source[] };
@@ -16,11 +16,11 @@ export function groupTables(catalogs: {source: Source; tables: Table[]}[]) {
       const key = signature(table);
       const group = groups.get(key);
       if (!group) {
-        groups.set(key, {...table, columns: table.columns.map(c => ({...c})), key, sources: [source]});
+        groups.set(key, {...table, columns: table.columns.map(c => ({...c,foreignSources:c.foreign?[source.name]:[]})), key, sources: [source]});
       } else {
         group.sources.push(source);
         const primary = new Set(table.columns.filter(c => c.primary).map(c => c.name));
-        for (const col of group.columns) col.primary &&= primary.has(col.name);
+        for (const col of group.columns) {col.primary &&= primary.has(col.name);if(table.columns.some(c=>c.name===col.name&&c.foreign)){col.foreign=true;col.foreignSources=[...col.foreignSources??[],source.name]}}
       }
     }
   }

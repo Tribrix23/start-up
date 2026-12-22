@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowsClockwise, CaretDown, Database, MagnifyingGlass, Table as TableIcon } from "@phosphor-icons/react";
 import DatabaseProviderIcon from "./database-provider-icon";
 import {databaseProviderLabels, type RegisteredDatabase } from "@/lib/clusters/database-overview";
-import {CellEditor,AddColumn,DeleteRows,deleteLabel} from "./explorer-actions";
+import InsertMenu from "./explorer-insert";
+import {EditColumn,CellEditor,AddColumn,DeleteRows,deleteLabel} from "./explorer-actions";
 import { mergePage, type Positions, alignRows, groupTables, type Group, type Page, type Source, type Table } from "@/lib/clusters/explorer";
 import {ColumnDialog,ColumnMenu,FilterBar,type Edit} from "./explorer-controls";
-import type {RowFilter,RowSort} from "@/lib/clusters/explorer-filters";
+import {matchesDatabase,type RowFilter,type RowSort} from "@/lib/clusters/explorer-filters";
 import WorkspaceTabs from "./workspace-tabs";
 import base from "./workspace-policies.module.css";
 import styles from "./workspace-data.module.css";
@@ -124,7 +125,7 @@ function Explorer({refresh,revision,selection,cluster,empty,databases,databasesH
       </aside>
       {table?<div className={styles.content}>
         {view==="schema"&&<header><strong>{table.schema}.{table.name}</strong><span>{table.columns.length} columns · {table.sources.map(s=>s.name).join(", ")}</span></header>}
-        {view==="explorer"?<Rows databases={databases??[]} selection={selection} catalog={groups} refresh={refresh} single={JSON.parse(selection).length===1} key={table.key} group={table} cluster={cluster}/>:
+        {view==="explorer"?<Rows databases={databases??[]} selection={selection} catalog={groups} refresh={refresh} key={table.key} group={table} cluster={cluster}/>:
           <div className={styles.scroll}><table><thead><tr><th>Column</th><th>Type</th><th>Primary key in all sources</th></tr></thead><tbody>
             {table.columns.map(c=><tr key={c.name}><td>{c.name}</td><td>{c.type}</td><td>{c.primary?"Yes":"—"}</td></tr>)}
           </tbody></table></div>}
@@ -136,7 +137,7 @@ function Explorer({refresh,revision,selection,cluster,empty,databases,databasesH
   }))}/>;
 }
 
-function Rows({group,cluster,refresh,single,catalog,databases,selection}:{databases:RegisteredDatabase[];selection:string;catalog:Group[];group:Group;cluster:string;refresh:()=>void;single:boolean}) {
+function Rows({group,cluster,refresh,catalog,databases,selection}:{databases:RegisteredDatabase[];selection:string;catalog:Group[];group:Group;cluster:string;refresh:()=>void;}) {
   const [query,updateQuery]=useState<{page:number;filters:RowFilter[];sort:RowSort|null}>({page:0,filters:[],sort:null});
   const {page,filters,sort}=query;
   const [frozen,freeze]=useState<string|null>(null);
@@ -157,8 +158,9 @@ function Rows({group,cluster,refresh,single,catalog,databases,selection}:{databa
   useEffect(()=>{
     scroller.current?.scrollTo(0,0);
     const controller=new AbortController();
-    void collect(group.sources,async db=>{
-      const data=await read<Page>(cluster,db.id,{schema:group.schema,table:group.name,page,filters,sort,offset:positions[db.id]??0},controller.signal);
+    const sources=group.sources.filter(db=>filters.filter(f=>f.column==="@database").every(f=>matchesDatabase(db.name,f)));
+    void collect(sources,async db=>{
+      const data=await read<Page>(cluster,db.id,{schema:group.schema,table:group.name,page,filters:filters.filter(f=>f.column!=="@database"),sort,offset:positions[db.id]??0},controller.signal);
       return {...data,rows:alignRows(group,data)};
     },controller.signal).then(data=>{if(!controller.signal.aborted)setLoaded({query,data})});
     return ()=>controller.abort();
@@ -175,6 +177,7 @@ function Rows({group,cluster,refresh,single,catalog,databases,selection}:{databa
   return <>
     <div className={styles.rowToolbar}>
     <FilterBar group={group} filters={filters} loading={!result} apply={next=>setQuery({page:0,filters:next,sort})}/>
+    <InsertMenu group={group} cluster={cluster} addColumn={()=>show("add")} done={message=>{setNotice(message);setQuery({...query,page:0})}}/>
     {!!selected.length&&<button className={styles.removeRows} onClick={()=>show("delete")}>{deleteLabel(selected.length)}</button>}
     </div>
     {popup==="delete"&&<DeleteRows rows={selected.map(i=>rows[i])} group={group} cluster={cluster} close={()=>show(null)} done={message=>{
@@ -184,7 +187,7 @@ function Rows({group,cluster,refresh,single,catalog,databases,selection}:{databa
     {cell&&<CellEditor group={group} cluster={cluster} record={rows[cell.index]} field={cell.field} rect={cell.rect}
       close={()=>setCell(null)} done={()=>{setCell(null);select([]);updateQuery({...query})}}/>}
     {notice&&<div className={styles.warning} role="status">{notice} <button onClick={()=>setNotice("")}>Dismiss</button></div>}
-    {edit&&<ColumnDialog edit={edit} group={group} cluster={cluster} close={()=>setEdit(null)} refresh={refresh}/>}
+    {edit?.action==="rename"?<EditColumn column={edit.column} databases={databases} selection={selection} managed={!!managed} catalog={catalog} group={group} cluster={cluster} close={()=>setEdit(null)} done={()=>{setEdit(null);refresh()}}/>:edit&&<ColumnDialog databases={databases} selection={selection} edit={edit} group={group} cluster={cluster} close={()=>setEdit(null)} refresh={refresh}/>}
     {!!result?.errors.length&&<div role="alert" className={styles.warning}>{result.errors.join(" · ")}</div>}
     <div ref={scroller} className={styles.scroll}>
       <table aria-label={group.schema+"."+group.name}><thead><tr>
@@ -193,7 +196,7 @@ function Rows({group,cluster,refresh,single,catalog,databases,selection}:{databa
           checked={count>0&&selected.length===count} onChange={e=>select(e.target.checked?rows.map((_,i)=>i):[])}/></th>
         <th>Database</th>{order.map(({c})=><th key={c.name} className={frozen===c.name?styles.frozen:undefined}>
           <ColumnMenu column={c} frozen={frozen===c.name} onFreeze={()=>{freeze(frozen===c.name?null:c.name);scroller.current?.scrollTo({left:0})}}
-            canEdit={!managed&&single&&group.schema==="public"&&!c.primary} onEdit={setEdit}
+            canEdit={group.schema==="public"&&!c.primary} onEdit={setEdit}
             sort={sort} onSort={next=>setQuery({filters,page:0,sort:next})}/>
         </th>)}
         <th className={styles.addCell}><button className={styles.plus} title={group.schema==="public"?"Add column":"Only public tables support column changes"} aria-label="Add column" disabled={!result||group.schema!=="public"} onClick={()=>show("add")}>+</button></th>

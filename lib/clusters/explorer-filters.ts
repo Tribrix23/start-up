@@ -23,3 +23,17 @@ export function parseFilter(text:string, columns:string[]):RowFilter|null {
   }
   return {column,op,value};
 }
+
+export function matchesDatabase(name:string,filter:RowFilter){
+ const a=name.toLowerCase(),b=filter.value.toLowerCase();
+ switch(filter.op){
+ case "=":return a===b;case "<>":return a!==b;
+ case ">":return a>b;case "<":return a<b;case ">=":return a>=b;case "<=":return a<=b;
+ case "IS NULL":return false;case "IS NOT NULL":return true;
+ case "LIKE":case "ILIKE":{
+  const pattern=Array.from(filter.value,c=>c==="%"?".*":c==="_"?".":c.replace(/[.*+?^${}()|[\]\\]/g,character=>"\\"+character)).join("");
+  return new RegExp("^"+pattern+"$",filter.op==="ILIKE"?"i":"").test(name);
+ }
+ default:return false;
+ }
+}

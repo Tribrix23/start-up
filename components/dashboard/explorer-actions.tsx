@@ -5,6 +5,8 @@ import {policyDatabaseIDs,type TopologyGraph} from "@/lib/clusters/topology";
 import DatabaseProviderIcon from "./database-provider-icon";
 import type {GridRow,Group} from "@/lib/clusters/explorer";
 import styles from "./explorer-actions.module.css";
+import ForeignKeyDialog from "./foreign-key-dialog";
+import RoundedSelect from "./rounded-select";
 import base from "./workspace-policies.module.css";
 
 type Props={group:Group;cluster:string;close:()=>void;done:(message:string)=>void};
@@ -22,7 +24,7 @@ function Popup({title,busy,close,children}:{title:string;busy:boolean;close:()=>
   return <dialog className={styles.popup} ref={ref} aria-labelledby="explorer-popup-title" data-closing={closing}
     onCancel={e=>{e.preventDefault();dismiss()}}>
     <header><h2 id="explorer-popup-title">{title}</h2><button type="button" aria-label="Close" disabled={busy} onClick={dismiss}>×</button></header>
-    <div inert={closing} onClick={e=>{if((e.target as HTMLElement).closest("[data-cancel]"))dismiss()}}>{children}</div>
+    <div inert={closing} onClick={e=>{if((e.target as HTMLElement).closest("[data-cancel]")&&(e.target as HTMLElement).closest("dialog")===ref.current)dismiss()}}>{children}</div>
   </dialog>;
 }
 
@@ -58,7 +60,9 @@ export function DeleteRows({group,cluster,close,done,rows}:Props&{rows:GridRow[]
   </Popup>
 }
 
-export function AddColumn({group,cluster,close,done,catalog,managed,selection,databases}:Props&{selection:string;databases:Group["sources"];managed:boolean;catalog:Group[]}){
+type ColumnOptions={Type:string;Description:string;DefaultMode:string;Value:string;Reference:string;ReferenceColumn:string;OnDelete:string;OnUpdate:string;Check:string;Compare:string;Array:boolean;Primary:boolean;Nullable:boolean;Unique:boolean;Sensitive:boolean};
+
+export function AddColumn({loading=false,loadError,editing,initial,group,cluster,close,done,catalog,managed,selection,databases}:Props&{loading?:boolean;loadError?:string;editing?:string;initial?:ColumnOptions;selection:string;databases:Group["sources"];managed:boolean;catalog:Group[]}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [policy,setPolicy]=useState("");
@@ -73,83 +77,96 @@ export function AddColumn({group,cluster,close,done,catalog,managed,selection,da
   },[cluster]);
   const selected=new Set((JSON.parse(selection) as Group["sources"]).map(s=>s.id));
   const policies=graph?.edges.filter(e=>!e.draft&&policyDatabaseIDs(e).some(id=>selected.has(id)))??[];
-  const chosen=policies.find(e=>e.id===policy);
+  const chosen=policies.find(e=>e.id===policy)??(policies.length===1?policies[0]:undefined);
+  const activePolicy=chosen?.id??"";
+  const [columnName,setColumnName]=useState(editing??"");
+  const duplicate=group.columns.some(c=>c.name!==editing&&c.name.toLowerCase()===columnName.trim().toLowerCase());
   const members=chosen?policyDatabaseIDs(chosen):[];
   const source=group.sources.find(s=>members.includes(s.id))?.id??group.sources[0].id;
-  const [type,setType]=useState("text");
-  const [array,setArray]=useState(false);
-  const [mode,setMode]=useState("none");
-  const [primary,setPrimary]=useState(false);
-  const [check,setCheck]=useState("");
-  const [reference,setReference]=useState("");
+  const [type,setType]=useState(initial?.Type??"text");
+  const [array,setArray]=useState(initial?.Array??false);
+  const [mode,setMode]=useState(initial?.DefaultMode??"none");
+  const [primary,setPrimary]=useState(initial?.Primary??false);
+  const [check,setCheck]=useState(initial?.Check??"");
+  const [reference,setReference]=useState(initial?.Reference??"");
+  const [foreignOpen,setForeignOpen]=useState(false);
+  const [referenceColumn,setReferenceColumn]=useState(initial?.ReferenceColumn??"");
+  const [onDelete,setOnDelete]=useState(initial?.OnDelete??"NO ACTION");
+  const [onUpdate,setOnUpdate]=useState(initial?.OnUpdate??"NO ACTION");
   const tables=catalog.filter(t=>t.schema==="public"&&t.sources.some(s=>s.id===source));
-  const table=tables.find(t=>t.name===reference);
+
   const hasKey=group.columns.some(c=>c.primary);
-  return <Popup title="Add column" close={close} busy={busy}>
+  return <Popup title={editing?"Edit column":"Add column"} close={close} busy={busy}>
     <form onSubmit={async e=>{
       e.preventDefault();
-      if(busy||!chosen)return;
+      if(loading||busy||!chosen||duplicate)return;
       const fields=new FormData(e.currentTarget);
       const column=String(fields.get("column")).trim();
       if(!column||new TextEncoder().encode(column).length>63){setError("Use a name between 1 and 63 bytes.");return}
       setBusy(true);setError("");
       try{
-        await write(cluster,source,"PATCH",{schema:group.schema,table:group.name,action:"add",policy,members,column,confirmation:column,
-          options:{type,array,primary,nullable:managed||fields.has("nullable"),unique:fields.has("unique"),sensitive:fields.has("sensitive"),
+        await write(cluster,source,"PATCH",{schema:group.schema,table:group.name,action:editing?"edit":"add",policy:activePolicy,members,column:editing??column,newName:column,confirmation:editing??column,
+          options:{type,array,primary,nullable:fields.has("nullable"),unique:primary?(initial?.Unique??false):fields.has("unique"),sensitive:fields.has("sensitive"),
           description:fields.get("description"),defaultMode:mode,value:fields.get("value")??"",reference,
-          referenceColumn:fields.get("referenceColumn")??"",check,compare:fields.get("compare")??""}});
-        done("Column added.");
+          referenceColumn,onDelete,onUpdate,check,compare:fields.get("compare")??""}});
+        done(editing?"Column updated.":"Column added.");
       }catch(err){setError((err as Error).message);setBusy(false)}
     }}>
-      <fieldset disabled={busy} className={styles.fields}>
-        <label>Policy · {group.schema}.{group.name}<select required value={policy} onChange={e=>{setPolicy(e.target.value);setReference("");setError("")}}>
+      <fieldset aria-busy={loading} disabled={busy||loading} className={styles.fields+(loading?" "+styles.skeleton:"")}>
+        <label>Policy · {group.schema}.{group.name}<RoundedSelect required value={activePolicy} onChange={e=>{setPolicy(e.target.value);setError("")}}>
           <option value="" disabled>{!graph?"Loading policies…":policies.length?"Choose policy":"No matching policies"}</option>
           {policies.map(p=><option key={p.id} value={p.id}>{p.name} · {policyDatabaseIDs(p).map(id=>databases.find(d=>d.id===id)?.name??"Disconnected").join(", ")}</option>)}
-        </select></label>
+        </RoundedSelect></label>
         {chosen&&<div className={styles.members}>{members.map(id=>{
           const db=databases.find(d=>d.id===id);
           return <span key={id}><DatabaseProviderIcon adapter={db?.adapter??""} size={15}/>{db?.name??"Disconnected"}{!selected.has(id)&&" · outside selection"}</span>
         })}</div>}
-        <p>All policy members receive this column. Missing tables are created empty with the columns and primary key of {group.sources.find(s=>s.id===source)?.name}.</p>
-        {managed&&<p>For sharded tables, choose the owning policy. The new column will be nullable on every shard.</p>}
-        <label>Name<input required name="column" placeholder="column_name" autoComplete="off"/></label>
-        <label>Description (optional)<input name="description" placeholder="What does this column store?"/></label>
+        <p>{editing?"Column changes apply to all policy members.":"All policy members receive this column. Missing tables are created empty with the source columns and primary key."}</p>
+        {managed&&<p>{editing?"Sharded columns support description and sensitivity updates. Structural changes require a historical-record migration.":"Sharded tables currently accept nullable scalar additions without defaults or extra constraints."}</p>}
+        <label>Name<input required name="column" value={columnName} onChange={e=>{setColumnName(e.target.value);setError("")}} aria-invalid={duplicate} placeholder="column_name" autoComplete="off"/></label>
+        {duplicate&&<span role="alert">A column with this name already exists in this table.</span>}
+        <div className={styles.privacy}><label className={styles.mask}><input type="checkbox" name="sensitive" defaultChecked={initial?.Sensitive??false}/>Mark as sensitive</label><p>Mask this column’s values in Explorer.</p></div>
+        <label>Description (optional)<input name="description" defaultValue={initial?.Description??""} placeholder="What does this column store?"/></label>
         <div className={styles.pair}>
-          <label>Data type<select value={type} onChange={e=>{setType(e.target.value);setMode("none");setCheck("")}}>
+          <label>Data type<RoundedSelect value={type} onChange={e=>{setType(e.target.value);setMode("none");setCheck("")}}>
+            {(initial&&!["text","integer","bigint","smallint","numeric","real","double precision","boolean","date","timestamp","timestamptz","uuid","jsonb"].includes(initial.Type))&&<option>{initial.Type}</option>}
             {["text","integer","bigint","smallint","numeric","real","double precision","boolean","date","timestamp","timestamptz","uuid","jsonb"].map(t=><option key={t}>{t}</option>)}
-          </select></label>
-          <label>Default<select disabled={managed} value={mode} onChange={e=>setMode(e.target.value)}>
-            <option value="none">No default</option><option value="literal">Literal value</option>
+          </RoundedSelect></label>
+          <label>Default<RoundedSelect value={mode} onChange={e=>setMode(e.target.value)}>
+            {initial?.DefaultMode==="expression"&&<option value="expression">Existing expression</option>}<option value="none">No default</option><option value="literal">Literal value</option>
             {!array&&["date","timestamp","timestamptz"].includes(type)&&<option value="now">Current time</option>}
             {!array&&type==="uuid"&&<option value="uuid">Generate UUID</option>}
-          </select></label>
+          </RoundedSelect></label>
         </div>
-        {mode==="literal"&&<label>Default value<input name="value" placeholder={array?"{one,two}":"Enter a value"}/></label>}
+        {(mode==="literal"||mode==="expression")&&<label>Default value<input name="value" defaultValue={initial?.Value??""} readOnly={mode==="expression"} placeholder={array?"{one,two}":"Enter a value"}/></label>}
         <div className={styles.flags}>
-          <label><input type="checkbox" disabled={managed} checked={array} onChange={e=>{setArray(e.target.checked);setMode("none");setCheck("")}}/>Array</label>
-          <label title={hasKey?"This table already has a primary key":undefined}><input type="checkbox" checked={primary} disabled={managed||hasKey} onChange={e=>setPrimary(e.target.checked)}/>Primary key</label>
-          <label><input type="checkbox" name="nullable" disabled={managed||primary} key={String(primary)} defaultChecked={!primary}/>Allow nulls</label>
-          <label><input type="checkbox" name="unique" disabled={managed||primary} key={String(primary)} defaultChecked={primary}/>Unique</label>
+          <label><input type="checkbox" checked={array} onChange={e=>{setArray(e.target.checked);setMode("none");setCheck("")}}/>Array</label>
+          <label><input type="checkbox" checked={primary} onChange={e=>setPrimary(e.target.checked)}/>Primary key</label>
+          <label><input type="checkbox" name="nullable" disabled={primary} key={String(primary)} defaultChecked={initial?.Nullable??!primary}/>Allow nulls</label>
+          <label><input type="checkbox" name="unique" disabled={primary} key={String(primary)} defaultChecked={initial?.Unique??primary}/>Unique</label>
+        </div>
+        {hasKey&&primary&&!initial?.Primary&&<p>This adds the column to the existing primary key, creating a composite key. Referencing constraints may prevent the change.</p>}
+        <div className={styles.foreignSummary}>
+          <strong>Foreign key</strong>
+          {reference&&<div><span>public.{reference} → {referenceColumn}</span><small>On delete: {onDelete.toLowerCase()} · On update: {onUpdate.toLowerCase()}</small></div>}
+          <button type="button" disabled={!chosen} className={base.edit} onClick={()=>setForeignOpen(true)}>{reference?"Edit foreign key":"Add foreign key"}</button>
+          {reference&&<button type="button" className={styles.removeForeign} onClick={()=>{setReference("");setReferenceColumn("");setOnDelete("NO ACTION");setOnUpdate("NO ACTION")}}>Remove foreign key</button>}
         </div>
         <div className={styles.pair}>
-          <label>Foreign key<select value={reference} onChange={e=>setReference(e.target.value)} disabled={managed||!chosen}>
-            <option value="">None</option>{tables.map(t=><option key={t.key}>{t.name}</option>)}
-          </select></label>
-          {table&&<label>Referenced column<select required name="referenceColumn">{table.columns.map(c=><option key={c.name}>{c.name}</option>)}</select></label>}
-        </div>
-        <div className={styles.pair}>
-          <label>Check constraint<select disabled={managed} value={check} onChange={e=>setCheck(e.target.value)}>
-            <option value="">None</option>{["=","<>","<","<=",">",">="].map(op=><option key={op}>{op}</option>)}
+          <label>Check constraint<RoundedSelect value={check} onChange={e=>setCheck(e.target.value)}>
+            {initial?.Check==="expression"&&<option value="expression">Existing check expression</option>}<option value="">None</option>{["=","<>","<","<=",">",">="].map(op=><option key={op}>{op}</option>)}
             {type==="text"&&!array&&["<","<=",">",">="].map(op=><option key={op} value={"length "+op}>Length {op}</option>)}
-          </select></label>
-          {check&&<label>Compare with<input required name="compare"/></label>}
+          </RoundedSelect></label>
+          {check&&<label>Compare with<input required name="compare" defaultValue={initial?.Compare??""} readOnly={check==="expression"}/></label>}
         </div>
-        <label className={styles.mask}><input type="checkbox" name="sensitive"/>Mask values in Explorer</label>
-        <p>Display masking keeps values visible to SQL queries.</p>
-        {error&&<span role="alert">{error}</span>}
+
+
+        {(error||loadError)&&<span role="alert">{error||loadError}</span>}
       </fieldset>
-      <footer><button type="button" disabled={busy} className={base.edit} data-cancel>Cancel</button><button disabled={busy||!chosen} className={base.primary}>{busy?"Adding…":"Add column"}</button></footer>
+      <footer><button type="button" disabled={busy} className={base.edit} data-cancel>Cancel</button><button disabled={loading||busy||!chosen||duplicate||!columnName.trim()} className={base.primary}>{busy?"Saving…":editing?"Save changes":"Add column"}</button></footer>
     </form>
+    {foreignOpen&&<ForeignKeyDialog tables={tables} value={{reference,referenceColumn,onDelete,onUpdate}} close={()=>setForeignOpen(false)}
+      apply={next=>{setReference(next.reference);setReferenceColumn(next.referenceColumn);setOnDelete(next.onDelete);setOnUpdate(next.onUpdate);setForeignOpen(false)}}/>}
   </Popup>
 }
 
@@ -182,4 +199,16 @@ export function CellEditor({record,field,rect,group,cluster,close,done}:Props&{r
       <button className={base.primary} disabled={busy} onClick={()=>save(value)}>{busy?"Saving…":"↵ Save"}</button>
     </footer>
   </dialog>
+}
+
+export function EditColumn(props:Omit<Parameters<typeof AddColumn>[0],"initial"|"editing">&{column:string}){
+ const [options,setOptions]=useState<ColumnOptions|null>(null),[error,setError]=useState("");
+ useEffect(()=>{
+  const ctrl=new AbortController();
+  fetch("/api/clusters/"+props.cluster+"/databases/"+props.group.sources[0].id+"/explore",{
+   method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({schema:props.group.schema,table:props.group.name,describe:props.column}),signal:ctrl.signal
+  }).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error||"Could not load column");setOptions(data)}).catch(e=>{if(!ctrl.signal.aborted)setError(e.message)});
+  return ()=>ctrl.abort();
+ },[props.cluster,props.group,props.column]);
+ return <AddColumn key={options?"ready":"loading"} {...props} loading={!options} loadError={error} editing={props.column} initial={options??undefined}/>;
 }
