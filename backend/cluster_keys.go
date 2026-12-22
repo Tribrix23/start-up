@@ -139,6 +139,22 @@ func (s *server) authClusterKey(w http.ResponseWriter, r *http.Request, raw stri
 			scope = "cluster:orchestrate"
 		}
 	}
+	if len(parts) >= 4 && parts[0] == "api" && parts[1] == "clusters" && parts[2] == cid && parts[3] == "sharding" {
+		if len(parts) == 6 && parts[5] == "query" && r.Method == "POST" {
+			scope = "gateway:read"
+		} else if len(parts) >= 6 && parts[5] == "records" {
+			if r.Method == "GET" {
+				scope = "gateway:read"
+			} else if r.Method == "PUT" || r.Method == "DELETE" {
+				scope = "gateway:write"
+			}
+		} else {
+			scope = "cluster:orchestrate"
+		}
+	}
+	if len(parts) >= 4 && parts[0] == "api" && parts[1] == "clusters" && parts[2] == cid && parts[3] == "sql-sharding" {
+		scope = "cluster:orchestrate"
+	}
 	if scope == "" || !allowed(scope, scopes...) {
 		fail(w, 403, "Key does not grant access to this cluster endpoint.")
 		return "", false

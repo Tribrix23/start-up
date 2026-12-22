@@ -1,0 +1,40 @@
+{
+  "checkedAt": "2026-12-22T00:59:29Z",
+  "clusterId": "dfeb240d-93b2-4f51-ae53-31a13884b048",
+  "connectionIds": [
+    "a6b7d765-9e45-4c12-93e9-e6df7bbb0bce",
+    "3f14322f-b339-498e-bfb9-bccec4c4b08f"
+  ],
+  "independent": true,
+  "members": 2,
+  "names": [
+    "firstdb",
+    "seconddb"
+  ],
+  "physicalRecordCounts": {
+    "firstdb": 79,
+    "seconddb": 41
+  },
+  "sourceFence": "fenced",
+  "sourceMessageAfterCutover": "updated-during-copy",
+  "sourceRowsRetained": 120,
+  "tenantPlacement": {
+    "firstdb": {
+      "tenant-00": 10,
+      "tenant-02": 9,
+      "tenant-04": 10,
+      "tenant-05": 10,
+      "tenant-06": 10,
+      "tenant-07": 10,
+      "tenant-08": 10,
+      "tenant-10": 10
+    },
+    "seconddb": {
+      "tenant-01": 11,
+      "tenant-03": 10,
+      "tenant-09": 10,
+      "tenant-11": 10
+    }
+  },
+  "tenantsKeptTogether": true
+}

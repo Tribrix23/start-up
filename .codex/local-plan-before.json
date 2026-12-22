@@ -1,0 +1,19 @@
+{
+  "user": "5efe0e4d-97ad-4826-95d8-c186282db60b",
+  "subscription": {
+    "plan": "Developer",
+    "status": "active",
+    "monthly_cents": 0,
+    "database_limit": 2,
+    "topology_limit": 1,
+    "seat_limit": 1,
+    "provider_subscription_id": null
+  },
+  "clusters": [
+    {
+      "id": "dfeb240d-93b2-4f51-ae53-31a13884b048",
+      "plan": "Developer",
+      "plan_status": "active"
+    }
+  ]
+}

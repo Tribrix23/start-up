@@ -1,0 +1,63 @@
+export type TopologyPoint = { x: number; y: number };
+export type PolicySettings = { strategy?: string; key?: string; shards?: number; mode?: string; intervalSeconds?: number; failureThreshold?: number; readWeight?: number; rangeBoundaries?: string; timeInterval?: string };
+export function defaultPolicySettings(type: string): PolicySettings {
+  switch(type) {
+    case 'sharding': return {strategy:'hash',key:'id',shards:2};
+    case 'replication': return {mode:'asynchronous'};
+    case 'routing': return {strategy:'read-preferred',readWeight:100};
+    case 'resilience': return {mode:'manual',intervalSeconds:30,failureThreshold:3};
+    default: return {};
+  }
+}
+export type PortSide='left'|'right';
+export type PolicyPorts={source?:PortSide;input?:PortSide;output?:PortSide;targets?:Record<string,PortSide>};
+export type TopologyEdge = { id: string; source: string; target: string; targets?: string[]; type: string; name: string; description: string; draft?:boolean; position?: TopologyPoint; ports?:PolicyPorts; settings?: PolicySettings };
+export type TopologyGraph = { revision: number; positions: Record<string, TopologyPoint>; edges: TopologyEdge[] };
+export function policyDatabaseIDs(edge: Pick<TopologyEdge,'source'|'target'|'targets'>):string[] {
+  return [...new Set([edge.source,edge.target,...edge.targets??[]].filter(Boolean))];
+}
+// Keep the existing persisted graph format while presenting sharding as a member set.
+export function withShardingMembers(edge:TopologyEdge,members:string[]):TopologyEdge {
+  const ids=[...new Set(members.filter(Boolean))];
+  const sides={...edge.ports?.targets,...(edge.source?{[edge.source]:edge.ports?.source??'right'}:{})};
+  return {...edge,source:ids[0]??'',target:ids[1]??'',targets:ids.slice(1),ports:{...edge.ports,input:ids[0]===edge.source?edge.ports?.input:edge.ports?.output??'right',source:sides[ids[0]],targets:sides},settings:{...edge.settings,shards:Math.max(2,ids.length)}};
+}
+export const policyTypes = ['replication', 'sharding', 'routing', 'resilience'] as const;
+export function layoutTopology(ids: string[],edges:TopologyEdge[]=[]): Record<string, TopologyPoint> {
+  const incoming=new Map(ids.map(id=>[id,0])),outgoing=new Map(ids.map(id=>[id,new Set<string>()]));
+  for(const edge of edges){for(const target of new Set([edge.target,...edge.targets??[]])){if(edge.source!==target&&incoming.has(edge.source)&&incoming.has(target)&&!outgoing.get(edge.source)!.has(target)){outgoing.get(edge.source)!.add(target);incoming.set(target,incoming.get(target)!+1);}}}
+  const queue=ids.filter(id=>incoming.get(id)===0).sort((a,b)=>outgoing.get(b)!.size-outgoing.get(a)!.size),order:string[]=[],rank=new Map(ids.map(id=>[id,0]));
+  for(let i=0;i<queue.length;i++){const node=queue[i];order.push(node);for(const target of outgoing.get(node)!){rank.set(target,Math.max(rank.get(target)!,rank.get(node)!+1));incoming.set(target,incoming.get(target)!-1);if(incoming.get(target)===0)queue.push(target);}}
+  // Cycles remain visible in a separate row; layout never changes graph membership.
+  const cyclic=ids.filter(id=>!order.includes(id));
+  const layers=new Map<number,string[]>();
+  for(const node of order){const level=rank.get(node)!;layers.set(level,[...(layers.get(level)??[]),node]);}
+  const result:Record<string,TopologyPoint>={};let tallest=0;
+  for(const [level,members] of layers){members.forEach((node,row)=>{result[node]={x:80+level*880,y:80+row*200};});tallest=Math.max(tallest,members.length);}
+  cyclic.forEach((node,index)=>{result[node]={x:80+index*880,y:80+tallest*200};});
+  return result;
+}
+export function compatibleAdapters(a: string, b: string) { return (a === 'mongo') === (b === 'mongo'); }
+
+/** Separate parallel and reverse links while keeping labels on their curves. */
+export function topologyLinkGeometry(edges: TopologyEdge[], positions: Record<string, TopologyPoint>) {
+  const groups = new Map<string, TopologyEdge[]>();
+  for (const edge of edges) {
+    if (!edge.position&&(!positions[edge.source]||!positions[edge.target]))continue;
+    const key = [edge.source, edge.target].sort().join(':');
+    const group = groups.get(key) ?? [];
+    group.push(edge); groups.set(key, group);
+  }
+  const occupied=Object.values(positions).map(point=>({...point}));
+  return [...groups.values()].flatMap(group => group.map((edge,index)=>{
+    const a=positions[edge.source],b=positions[edge.target];
+    const card=edge.position?{...edge.position}:{x:(a.x+b.x)/2,y:Math.max(a.y,b.y)+180+index*160};
+    while(!edge.position&&occupied.some(point=>card.x<point.x+320&&card.x+320>point.x&&card.y<point.y+150&&card.y+150>point.y))card.y+=160;
+    occupied.push({...card});
+    function segment(from:TopologyPoint,to:TopologyPoint,fromSide:PortSide,toSide:PortSide){const sx=from.x+(fromSide==='right'?280:0),sy=from.y+55,tx=to.x+(toSide==='right'?280:0),ty=to.y+55,bend=Math.max(80,Math.abs(tx-sx)/2);return `M${sx},${sy} C${sx+(fromSide==='right'?bend:-bend)},${sy} ${tx+(toSide==='right'?bend:-bend)},${ty} ${tx},${ty}`;}
+    const targets=[...new Set([edge.target,...edge.targets??[]])].filter(id=>positions[id]);
+    const segments=[...(a?[segment(a,card,edge.ports?.source??'right',edge.ports?.input??'left')]:[]),...targets.map(id=>segment(card,positions[id],edge.ports?.output??'right',edge.ports?.targets?.[id]??'left'))];
+    const segmentNodes=[...(a?[edge.source]:[]),...targets];
+    return {edge,path:segments.join(' '),segments,segmentNodes,label:{x:card.x+140,y:card.y+55}};
+  }));
+}

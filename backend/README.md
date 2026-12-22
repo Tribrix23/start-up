@@ -12,7 +12,7 @@ Run tests in backend with `go test ./...`. Set TEST_DATABASE_URL to run isolated
 
 ## Remote users: standalone CLI
 
-Run `npm run cli:build` to produce Windows amd64, Linux amd64, macOS Apple silicon and macOS Intel binaries plus SHA256SUMS in public/downloads. `npm run build` builds these downloads before the website. Users choose a download on the Connect via CLI page; no repository files, Python runtime, or Go toolchain are needed on their PCs.
+Run `npm run cli:build` to produce Windows amd64, Linux amd64, macOS Apple silicon and macOS Intel binaries plus SHA256SUMS in public/downloads. `npm run build` builds the Next.js website without requiring Go on the hosting platform. Run `npm run build:with-cli` in a build environment with Go installed to include the CLI downloads, or upload the output of `npm run cli:build` as deployment artifacts. CLI binaries are ignored by Git and must be supplied separately for production download links to work. Users choose a download on the Connect via CLI page; no repository files, Python runtime, or Go toolchain are needed on their PCs.
 
 The page uses the current website origin. Example on Windows:
 
@@ -39,3 +39,21 @@ CLI HTTP-flow test (no real account credentials):
     python -B -m unittest discover -s backend -p test_cli.py
 
 Database registration now supports PostgreSQL/RDS, Neon, Supabase and MongoDB/Atlas with verified TLS, guarded outbound connections, encrypted persistence and explicit re-testing. See [database connection operations](../docs/database-connections.md) for encryption-key, CA and private-network configuration. The API supports /api/clusters/{id}/databases, /databases/test, and /databases/{connectionId}/test. No application query proxy or replication service is deployed by this feature.
+
+## Saved topology
+
+`GET /api/clusters/{id}/topology` returns node positions, policy draft links, and a revision. `PUT` replaces the graph using that revision; a stale revision returns 409. Nodes must belong to the authenticated user's cluster. PostgreSQL-family adapters can link to one another; MongoDB drafts require another MongoDB target. Replication drafts cannot contain a directed cycle. Disconnecting a registration removes its links from subsequent reads. Deleting the cluster cascades the saved graph.
+
+The embedded startup schema includes `database/cluster-topology.sql`. The topology canvas loads registered databases, supports drag/keyboard movement, scrolling, zoom, fit view, and saved auto-layout. The Policies page reads the same drafts. These records describe intended configuration; they do not execute replication, routing, sharding, or failover.
+
+Run `go test ./...` with `TEST_DATABASE_URL` for isolated-schema persistence and validation tests. From the repository root, run `node --conditions=react-server --experimental-strip-types scripts/topology-http.mjs` with `TEST_DATABASE_URL` pointing to the running local application's database to test the website proxy using disposable fixture records.
+
+Policy drafts can also be created, edited, and deleted directly in Policies. Type-specific settings (shard key/count, replication mode, routing strategy/read weight, and failover checks) are validated by the backend and stored in the graph JSON. Existing links without settings remain readable. No deployment or data movement is performed.
+
+## Live record sharding
+
+See [the sharding runtime guide](../docs/sharding-runtime.md). Hash policies can now create live PostgreSQL collections for records written through the Pollybase API, with immutable versions, exact-version mirrored reads, persisted online rebalance jobs, and guarded cutover/retirement. Existing application tables are not imported. Other policy types remain drafts. The guide describes the production-readiness limits, required persistent Go service, mirror availability tradeoffs, and recovery requirements.
+
+## Native SQL tables
+
+[Native SQL setup and limitations](../docs/native-sql-sharding.md) documents the Citus coordinator path, read-only table readiness, persisted online-conversion jobs, and the TLS Docker development setup. Start with `npm run sql:up` and run `npm run sql:test` on a Docker host. The coordinator URL is required for native SQL routing; original Supabase URLs do not become distributed endpoints. External-provider schema/data import is not implemented by this integration. Native multi-node conversion and concurrent SQL access during third-worker rebalancing passed on the local Docker Desktop cluster. Existing external-provider data has not been imported.

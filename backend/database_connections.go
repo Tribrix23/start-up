@@ -59,6 +59,33 @@ func (s *server) databaseConnections(w http.ResponseWriter, r *http.Request, use
 		return true
 	}
 	if r.Method == "DELETE" && len(parts) == 5 && uuidPattern.MatchString(parts[4]) {
+		var inUse bool
+		if err := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM pollybase_shard_members WHERE connection_id=$1)", parts[4]).Scan(&inUse); err != nil {
+			fail(w, 503, "Could not check shard membership.")
+			return true
+		}
+		if inUse {
+			fail(w, 409, "This database is part of a live collection. Remove it from the shard membership and wait for redistribution and cleanup before disconnecting.")
+			return true
+		}
+		var activeImport bool
+		if e := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM pollybase_shard_imports WHERE source_id=$1 AND (state IN ('queued','running','needs_review') OR (mode='online' AND state<>'succeeded')))", parts[4]).Scan(&activeImport); e != nil {
+			fail(w, 503, "Could not check source imports.")
+			return true
+		}
+		if activeImport {
+			fail(w, 409, "This database is a source for an unfinished import. Finish or review the import before disconnecting.")
+			return true
+		}
+		var activeSQL bool
+		if e := s.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM pollybase_native_sql_jobs WHERE connection_id=$1 AND state IN ('queued','running','needs_review'))", parts[4]).Scan(&activeSQL); e != nil {
+			fail(w, 503, "Could not check native SQL operations.")
+			return true
+		}
+		if activeSQL {
+			fail(w, 409, "This connection has a queued or running native SQL operation. Finish or review that operation before disconnecting.")
+			return true
+		}
 		if !s.destructive(w, r, user) {
 			return true
 		}

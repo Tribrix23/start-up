@@ -1,0 +1,44 @@
+"use client";
+
+import {useState} from 'react';
+import styles from './migration-progress.module.css';
+
+export type MigrationSnapshot={state:string;schema:string;table:string;phase?:string;imported:number;totalRows?:number|null;etaSeconds?:number|null;message?:string;currentOwner?:string};
+
+function phaseLabel(progress:MigrationSnapshot){
+ const table=`${progress.schema}.${progress.table}`;
+ if(progress.state==='succeeded')return `${table} is ready`;
+ if(['failed','needs_review'].includes(progress.state))return `${table} needs attention`;
+ switch(progress.phase){
+  case 'repairing':return `Restoring ${table} · ${progress.imported.toLocaleString()} / ${progress.totalRows??0} rows`;
+  case 'rebalancing':return `Redistributing ${table} · ${progress.imported.toLocaleString()} / ${progress.totalRows??256} buckets`;
+  case 'freezing':return `Securing ${table} for copying`;
+  case 'copying':return `Copying ${table} · ${progress.imported.toLocaleString()}${typeof progress.totalRows==='number'?` / ${progress.totalRows.toLocaleString()}`:''} rows`;
+  case 'verifying':return `Verifying ${table} rows`;
+  case 'activating':return `Publishing ${table} on each shard`;
+  case 'catching_up':return `Applying recent changes to ${table}`;
+  case 'awaiting_cutover':return `Waiting to switch ${table} traffic`;
+  case 'fenced':return `Finalizing ${table}`;
+  default:return `Preparing ${table} for sharding`;
+ }
+}
+function FlipText({text,active}:{text:string;active:boolean}){
+ const [frame,setFrame]=useState({text,previous:'',sequence:0});
+ if(frame.text!==text)setFrame({text,previous:frame.text,sequence:frame.sequence+1});
+ return <span className={styles.flip}>
+  {frame.previous&&<span key={`old-${frame.sequence}`} className={styles.outgoing} aria-hidden="true">{frame.previous}</span>}
+  <span key={frame.sequence} className={styles.incoming}><span className={active?styles.shimmer:undefined}>{frame.text}</span></span>
+ </span>;
+}
+export function MigrationSpinner({size=15}:{size?:number}){return <span className={styles.spinner} style={{width:size,height:size}} aria-hidden="true"/>}
+export default function MigrationProgress({progress,spinner=true}:{progress:MigrationSnapshot;spinner?:boolean}){
+ const active=!['succeeded','failed','needs_review'].includes(progress.state);
+ const seconds=progress.etaSeconds;
+ const estimate=typeof seconds==='number'&&seconds>0?seconds<60?`~${Math.ceil(seconds)}s`:`~${Math.ceil(seconds/60)} min`:null;
+ const eta=progress.phase==='awaiting_cutover'?'Awaiting confirmation':['verifying','activating','fenced'].includes(progress.phase??'')?'Finalizing…':estimate?`ETA ${estimate}`:'ETA calculating…';
+ return <span className={styles.progress} role="status" aria-live="polite">
+  {spinner&&active&&<MigrationSpinner/>}
+  <FlipText text={phaseLabel(progress)} active={active}/>
+  {active&&<span className={styles.eta} aria-live="off" title="Estimate based on measured copying speed. Verification and publishing may take additional time.">{eta}</span>}
+ </span>;
+}

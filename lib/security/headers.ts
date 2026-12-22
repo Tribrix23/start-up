@@ -27,8 +27,15 @@ export function securityHeaders(nonce: string, development: boolean) {
   };
 }
 
+export function isProgrammaticShardToken(request: Request) {
+  return /^\/api\/clusters\/[a-f0-9-]{36}\/sharding(?:\/|$)/.test(new URL(request.url).pathname)
+    && /^Bearer pb_(dev|prod|pat)_/.test(request.headers.get('authorization')??'')
+    && !request.headers.get('cookie') && !request.headers.get('origin') && !request.headers.get('sec-fetch-site');
+}
+
 export function isCrossOriginWrite(request: Request) {
   if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return false;
+  if (isProgrammaticShardToken(request)) return false;
   if (request.headers.get("sec-fetch-site") === "cross-site") return true;
   const origin = request.headers.get("origin");
   return !origin || origin !== new URL(request.url).origin;

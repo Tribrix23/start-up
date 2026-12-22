@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
 import { ArrowsLeftRight, ChartLine, Clock, Cpu, TreeStructure } from "@phosphor-icons/react";
 import { formatDatabaseBytes, type RegisteredDatabase } from "@/lib/clusters/database-overview";
+import type { TopologyGraph } from '@/lib/clusters/topology';
 import DatabaseOverviewCanvas from "./database-overview-canvas";
+import ClusterApiConnection from "./cluster-api-connection";
 import DatabaseProviderIcon from "./database-provider-icon";
 import DatabaseMetricChart from "./database-metric-chart";
 import { databaseMetrics } from "@/lib/clusters/database-metrics";
@@ -13,8 +14,37 @@ import styles from "./connected-overview.module.css";
 
 const metrics = ["Total Queries", "P95 Connection Latency", "Replication Lag"];
 
-export default function DatabaseConnectedOverview({ name, databases, databasesHref, connectHref, clusterId, onRefresh }: { name: string; databases: RegisteredDatabase[]; databasesHref: string; connectHref: string; clusterId:string; onRefresh:()=>void }) {
+export default function DatabaseConnectedOverview({ name, databases, databasesHref, topologyHref, keysHref, policiesHref, clusterId, onRefresh }: { name: string; databases: RegisteredDatabase[]; databasesHref: string; topologyHref:string; keysHref: string; policiesHref: string; clusterId:string; onRefresh:()=>void }) {
   const [selected, setSelected] = useState(0);
+  const [orchestration,setOrchestration]=useState<{topology:string;migration:string;graph:TopologyGraph}|null>(null);
+  const [orchestrationError,setOrchestrationError]=useState(false);
+  useEffect(()=>{
+    const controller=new AbortController();let running=false;
+    async function update(){
+      if(running||controller.signal.aborted||document.hidden||!navigator.onLine)return;
+      running=true;
+      try{
+        const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
+        async function read(path:string){const response=await fetch(`/api/clusters/${clusterId}/${path}`,{cache:'no-store',signal});if(!response.ok)throw Error('Status unavailable');return response.json();}
+        const [graph,runtimes]=await Promise.all([read('topology'),read('sharding')]);
+        const collections=runtimes.collections as {id:string}[];
+        type Migration={schema:string;table:string;state:string;snapshotAt?:string;updatedAt?:string;createdAt?:string};
+        const imports:(Migration|null)[]=[];
+        for(let index=0;index<collections.length;index+=3){
+          imports.push(...await Promise.all(collections.slice(index,index+3).map(async collection=>(await read(`sharding/${collection.id}/import`)).import as Migration|null)));
+        }
+        const migrations=imports.filter((item):item is Migration=>item!==null).sort((a,b)=>(Date.parse(b.updatedAt??b.snapshotAt??b.createdAt??'')||0)-(Date.parse(a.updatedAt??a.snapshotAt??a.createdAt??'')||0));
+        const types=[...new Set((graph.edges as {type:string}[]).map(edge=>edge.type))];
+        const topology=types.length?types.map(type=>type.charAt(0).toUpperCase()+type.slice(1)).join(' · '):'Not configured';
+        const last=migrations[0];
+        const migration=last?`${last.schema}.${last.table} · ${last.state==='succeeded'?'Complete':last.state.replaceAll('_',' ')}`:'No table migrations';
+        if(!controller.signal.aborted){setOrchestration({topology,migration,graph});setOrchestrationError(false);}
+      }catch{if(!controller.signal.aborted)setOrchestrationError(true);}finally{running=false;}
+    }
+    void update();const timer=setInterval(()=>void update(),10000);
+    const resume=()=>void update();document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);window.addEventListener('focus',resume);
+    return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);window.removeEventListener('focus',resume);};
+  },[clusterId]);
   const [refreshing,setRefreshing]=useState(false);
   const [capacityError,setCapacityError]=useState("");
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -53,12 +83,12 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
   return <>
     <section className={styles.summary}>
       <div className={styles.identity}>
-        <div><div className={styles.title}><h1>{name}</h1><span className={verified === databases.length ? styles.success : styles.warning}><i />{verified === databases.length ? "Connections verified" : "Needs attention"}</span></div><div className={styles.endpoint}><code>Cluster endpoint not provisioned</code><Link href={connectHref}>Connect via CLI</Link></div></div>
+        <div><div className={styles.title}><h1>{name}</h1><span className={verified === databases.length ? styles.success : styles.warning}><i />{verified === databases.length ? "Connections verified" : "Needs attention"}</span></div><ClusterApiConnection key={clusterId} clusterId={clusterId} keysHref={keysHref} policiesHref={policiesHref} /></div>
         <div className={styles.facts}>
-          {[{ label: "COMPUTE", value: `${databases.length} ${databases.length === 1 ? "database" : "databases"} registered`, Icon: Cpu }, { label: "TOPOLOGY", value: "Not configured", Icon: TreeStructure }, { label: "LAST MIGRATION", value: "Not recorded", Icon: ArrowsLeftRight }, { label: "LAST CHECKED", value: latest ? new Date(latest).toLocaleString() : "Not checked", Icon: Clock }].map(({ label, value, Icon }) => <div key={label}><span className={styles.factIcon}><Icon size={18} /></span><div><span>{label}</span><strong>{value}</strong></div></div>)}
+          {[{ label: "COMPUTE", value: `${databases.length} ${databases.length === 1 ? "database" : "databases"} registered`, Icon: Cpu }, { label: "TOPOLOGY", value: orchestration?.topology, Icon: TreeStructure }, { label: "LAST MIGRATION", value: orchestration?.migration, Icon: ArrowsLeftRight }, { label: "LAST CHECKED", value: latest ? new Date(latest).toLocaleString() : "Not checked", Icon: Clock }].map(({ label, value, Icon }) => <div key={label}><span className={styles.factIcon}><Icon size={18} /></span><div><span>{label}</span><strong title={orchestrationError&&(label==="TOPOLOGY"||label==="LAST MIGRATION")?"Status unavailable; retrying automatically. Last successful reading retained.":undefined}>{value??(orchestrationError?"Status unavailable":<span className={styles.factSkeleton} aria-label="Loading status"/>)}</strong></div></div>)}
         </div>
       </div>
-      <DatabaseOverviewCanvas key={clusterId} databases={databases} databasesHref={databasesHref}/>
+      <DatabaseOverviewCanvas key={clusterId} databases={databases} graph={orchestration?.graph??null} topologyHref={topologyHref} unavailable={orchestrationError}/>
     </section>
     <section className={styles.analytics}>
       <div className={styles.tabs} role="tablist" aria-label="Cluster telemetry metrics">

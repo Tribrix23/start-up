@@ -2,26 +2,13 @@
 
 import { type ReactNode, useState } from "react";
 import Link from "next/link";
-import { ArrowsLeftRight, Bell, ChartBar, ClockCounterClockwise, CloudArrowUp, Columns, Gauge, HardDrives, Lightning, Play, Plus, Receipt, Table } from "@phosphor-icons/react";
+import { ArrowsLeftRight, Bell, ChartBar, CloudArrowUp, Columns, Gauge, HardDrives, Play, Plus, Receipt, Table } from "@phosphor-icons/react";
 import WorkspaceTabs from "./workspace-tabs";
 import base from "./workspace-policies.module.css";
 import styles from "./workspace-tools.module.css";
 
 function EmptyState({ icon, title, description, databasesHref }: { icon: ReactNode; title: string; description: string; databasesHref?: string }) {
   return <><span className={base.icon}>{icon}</span><div><h2>{title}</h2><p>{description}</p></div>{databasesHref && <Link className={base.primary} href={databasesHref}>Connect database</Link>}</>;
-}
-
-export function WorkspaceAutomation({ databasesHref }: { databasesHref: string }) {
-  return <div className={base.policies}>
-    <header className={base.header}>
-      <div><h1>Automation</h1><p>Scheduled and event-driven orchestration jobs across connected cluster databases.</p></div>
-      <button className={styles.disabledAction} type="button" disabled title="Connect a database to enable automation"><Plus size={18} />Create automation</button>
-    </header>
-    <WorkspaceTabs label="Automation views" items={[
-      { id: "rules", label: "Rules", content: <EmptyState icon={<Lightning size={20} />} title="No automation rules configured" description="Connect at least one database before creating scheduled backups, health checks, or policy triggers." databasesHref={databasesHref} /> },
-      { id: "runs", label: "Runs", content: <EmptyState icon={<ClockCounterClockwise size={20} />} title="No execution history" description="Automation runs and status outcomes appear here once rules are enabled and executed." /> },
-    ]} />
-  </div>;
 }
 
 export function WorkspaceData({ databasesHref }: { databasesHref: string }) {

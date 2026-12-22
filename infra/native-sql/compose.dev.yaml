@@ -1,0 +1,92 @@
+name: pollybase-native-sql-dev
+x-node: &node
+  image: citusdata/citus:14.2.0@sha256:d0d4e67f4715c52e9909e83d61377b5b085a76ba8d82d529178fef10d1bf5f98
+  entrypoint: ["/bin/sh", "/opt/pollybase/entrypoint.sh"]
+  command:
+    - postgres
+    - -c
+    - shared_preload_libraries=citus
+    - -c
+    - wal_level=logical
+    - -c
+    - max_replication_slots=32
+    - -c
+    - max_wal_senders=32
+    - -c
+    - max_worker_processes=32
+    - -c
+    - ssl=on
+    - -c
+    - ssl_cert_file=/var/lib/postgresql/certs/server.crt
+    - -c
+    - ssl_key_file=/var/lib/postgresql/certs/server.key
+    - -c
+    - ssl_ca_file=/var/lib/postgresql/certs/ca.crt
+    - -c
+    - citus.node_conninfo=sslmode=verify-full sslrootcert=/var/lib/postgresql/certs/ca.crt
+  environment:
+    POSTGRES_USER: postgres
+    POSTGRES_DB: postgres
+    POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+    POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    PGDATA: /var/lib/postgresql/18/docker
+  secrets: [postgres-password]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+    interval: 2s
+    timeout: 5s
+    retries: 45
+  networks: [native-sql]
+services:
+  coordinator:
+    <<: *node
+    ports: ["127.0.0.1:5544:5432"]
+    volumes:
+      - coordinator-data:/var/lib/postgresql
+      - ./entrypoint.sh:/opt/pollybase/entrypoint.sh:ro
+      - ./require-tls.sh:/docker-entrypoint-initdb.d/010-require-tls.sh:ro
+      - type: bind
+        source: ${POLLYBASE_SQL_LOCAL}/tls
+        target: /run/pollybase-tls
+        read_only: true
+  worker-1:
+    <<: *node
+    volumes:
+      - worker-1-data:/var/lib/postgresql
+      - ./entrypoint.sh:/opt/pollybase/entrypoint.sh:ro
+      - ./require-tls.sh:/docker-entrypoint-initdb.d/010-require-tls.sh:ro
+      - type: bind
+        source: ${POLLYBASE_SQL_LOCAL}/tls
+        target: /run/pollybase-tls
+        read_only: true
+  worker-2:
+    <<: *node
+    volumes:
+      - worker-2-data:/var/lib/postgresql
+      - ./entrypoint.sh:/opt/pollybase/entrypoint.sh:ro
+      - ./require-tls.sh:/docker-entrypoint-initdb.d/010-require-tls.sh:ro
+      - type: bind
+        source: ${POLLYBASE_SQL_LOCAL}/tls
+        target: /run/pollybase-tls
+        read_only: true
+  worker-3:
+    <<: *node
+    profiles: [expansion]
+    volumes:
+      - worker-3-data:/var/lib/postgresql
+      - ./entrypoint.sh:/opt/pollybase/entrypoint.sh:ro
+      - ./require-tls.sh:/docker-entrypoint-initdb.d/010-require-tls.sh:ro
+      - type: bind
+        source: ${POLLYBASE_SQL_LOCAL}/tls
+        target: /run/pollybase-tls
+        read_only: true
+secrets:
+  postgres-password:
+    file: ${POLLYBASE_SQL_LOCAL}/password
+networks:
+  native-sql:
+volumes:
+  coordinator-data:
+  worker-1-data:
+  worker-2-data:
+  worker-3-data:

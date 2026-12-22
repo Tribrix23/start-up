@@ -4,10 +4,16 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "node scripts/build-cli.mjs && next build",
+    "build": "next build",
     "cli:build": "node scripts/build-cli.mjs",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:with-cli": "node scripts/build-cli.mjs && next build",
+    "sql:up": "node scripts/native-sql.mjs up",
+    "sql:status": "node scripts/native-sql.mjs status",
+    "sql:test": "node scripts/native-sql.mjs test",
+    "sql:add-worker": "node scripts/native-sql.mjs add-worker",
+    "sql:stop": "node scripts/native-sql.mjs stop"
   },
   "dependencies": {
     "@fontsource-variable/geist-mono": "^5.3.1",
@@ -21,7 +27,8 @@
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "sonner": "^2.0.8"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

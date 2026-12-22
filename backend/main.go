@@ -141,6 +141,32 @@ func (s *server) auth(w http.ResponseWriter, r *http.Request) (string, bool) {
 		}
 		scope := ""
 		switch {
+		case strings.HasPrefix(r.URL.Path, "/api/clusters/") && strings.Contains(r.URL.Path, "/automations"):
+			if r.Method == "GET" {
+				scope = "clusters:read"
+			} else {
+				scope = "clusters:write"
+			}
+		case strings.HasPrefix(r.URL.Path, "/api/clusters/") && strings.Contains(r.URL.Path, "/sql-sharding"):
+			scope = "clusters:write"
+		case strings.HasPrefix(r.URL.Path, "/api/clusters/") && strings.Contains(r.URL.Path, "/sharding"):
+			if strings.HasSuffix(r.URL.Path, "/query") && r.Method == "POST" {
+				scope = "gateway:read"
+			} else if strings.Contains(r.URL.Path, "/records") {
+				if r.Method == "GET" {
+					scope = "gateway:read"
+				} else {
+					scope = "gateway:write"
+				}
+			} else if r.Method == "GET" {
+				scope = "clusters:read"
+			} else {
+				scope = "clusters:write"
+			}
+		case strings.HasPrefix(r.URL.Path, "/api/clusters/") && strings.HasSuffix(r.URL.Path, "/topology") && r.Method == "GET":
+			scope = "clusters:read"
+		case strings.HasPrefix(r.URL.Path, "/api/clusters/") && strings.Contains(r.URL.Path, "/topology") && r.Method != "GET":
+			scope = "clusters:write"
 
 		case strings.HasPrefix(r.URL.Path, "/api/clusters/") && strings.Contains(r.URL.Path, "/databases") && r.Method == "GET":
 			scope = "databases:read"
@@ -222,6 +248,21 @@ func (s *server) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	user, ok := s.auth(w, r)
 	if !ok {
+		return
+	}
+	if s.nativeSQLAPI(w, r, user) {
+		return
+	}
+	if s.shardingAPI(w, r, user) {
+		return
+	}
+	if s.policyDelete(w, r, user) {
+		return
+	}
+	if s.automationAPI(w, r, user) {
+		return
+	}
+	if s.clusterTopology(w, r, user) {
 		return
 	}
 	if s.databaseConnections(w, r, user) {
@@ -420,6 +461,7 @@ func main() {
 		log.Fatal("Could not configure database")
 	}
 	defer db.Close()
+	defer closeActivityPool(db)
 	if db.Ping(ctx) != nil {
 		log.Fatal("Database unavailable")
 	}
@@ -435,10 +477,15 @@ func main() {
 		addr = "127.0.0.1:8081"
 	}
 	s := &server{db, origin, make(chan struct{}, 2)}
+	defer closeShardPools()
 	httpServer := &http.Server{Addr: addr, Handler: http.HandlerFunc(s.handle), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Printf("Go cluster API listening on %s", addr)
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	go s.runTableUniqueResidencyWorker(stop)
+	go s.runShardWorker(stop)
+	go s.runAutomationWorker(stop)
+	go s.runShardImportWorker(stop)
 	go func() {
 		<-stop.Done()
 		shutdown, done := context.WithTimeout(context.Background(), 10*time.Second)

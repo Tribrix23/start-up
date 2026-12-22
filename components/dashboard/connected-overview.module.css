@@ -126,3 +126,7 @@
   .bars { gap: 8px; } .barColumn small { font-size: 7px; }
 }
 @media (prefers-reduced-motion: reduce) { .chartLine, .refreshSpinning { animation: none; } }
+
+.factSkeleton { display: inline-block; width: 112px; height: 14px; border-radius: 4px; background: var(--dashboard-border,#e2e8f0); animation: factPulse 1.5s ease-in-out infinite; }
+@keyframes factPulse { 50% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .factSkeleton { animation: none; } }

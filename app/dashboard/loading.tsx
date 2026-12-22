@@ -1,2 +1,2 @@
-// The persistent dashboard layout owns the full reveal and fade-out animation.
-export default function DashboardLoading(){return null;}
+import ClusterOverviewSkeleton from '@/components/dashboard/cluster-overview-skeleton';
+export default function DashboardLoading(){return <ClusterOverviewSkeleton/>;}

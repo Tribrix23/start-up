@@ -1,0 +1,138 @@
+"use client";
+import { useEffect, useRef, useState } from 'react';
+import type { RegisteredDatabase } from '@/lib/clusters/database-overview';
+import { CheckCircle, Database, X } from '@phosphor-icons/react';
+import { PolicyRuntimeSkeleton } from './policy-skeleton';
+import DatabaseProviderIcon from './database-provider-icon';
+import TableShardingSetup from './table-sharding-setup';
+import MigrationProgress,{type MigrationSnapshot} from './migration-progress';
+import styles from './workspace-policies.module.css';
+import ui from './sharding-runtime-panel.module.css';
+
+type ImportTable={schema:string;name:string;oid:number;key:string;columns:string[];blockers:string[]};
+type ImportStatus=MigrationSnapshot&{state:string;imported:number;message:string;schema:string;table:string;mode?:string;phase?:string;captureReady?:boolean;currentOwner?:string;snapshotComplete?:boolean;cutoverRequested?:boolean};
+type StoredMember={id:string;name:string;adapter:string;routedRecords:number;table:string;targetTable?:string;status:string;storage:null|{database:string;records:number;versions:number;samples:{key:string;version:string;bucket:number;document:Record<string,unknown>}[]}};
+type Placement={checkedAt:string;table:string;members:StoredMember[]};
+type Runtime = {table:null|{schema:string;table:string;key:string};id:string;policyId:string;name:string;copies:number;generation:number;records:number;movingBuckets:number;repairingRecords:number;totalBuckets:number;retiredBuckets:number;failedBuckets:number;nodes:string[]};
+export type ShardingRuntimeState = 'none' | 'importing' | 'needs-review' | 'rebalancing' | 'ready' | 'table-ready';
+function runtimeState(runtime: Runtime | null, imported: ImportStatus | null): ShardingRuntimeState {
+ if(!runtime)return 'none';
+ if(imported && ['failed','needs_review'].includes(imported.state))return 'needs-review';
+ if(imported && imported.state!=='succeeded')return 'importing';
+ if(runtime.failedBuckets)return 'needs-review';
+ return runtime.movingBuckets||runtime.repairingRecords?'rebalancing':runtime.table?'table-ready':'ready';
+}
+function runtimeProgress(runtime:Runtime|null, imported:ImportStatus|null):MigrationSnapshot|null{
+ if(runtime?.movingBuckets||runtime?.failedBuckets)return {state:runtime.failedBuckets?'needs_review':'running',schema:runtime.table?.schema??'',table:runtime.table?.table??runtime.name,phase:'rebalancing',imported:(runtime.totalBuckets??256)-runtime.movingBuckets,totalRows:runtime.totalBuckets??256,message:runtime.failedBuckets?'Some shard transfers need attention. Retrying automatically; current owners continue serving reads.':'Copying and verifying rows on the new shard owners.'};
+ if(runtime?.repairingRecords)return {state:'running',schema:runtime.table?.schema??'',table:runtime.table?.table??runtime.name,phase:'repairing',imported:Math.max(0,runtime.records-runtime.repairingRecords),totalRows:runtime.records,message:'Restoring missing public rows from verified history on your connected databases.'};
+ return imported;
+}
+export default function ShardingRuntimePanel({clusterId,policyId,policyName,policyNodes,strategy,databases,onStatus}:{clusterId:string;policyId:string;policyName:string;policyNodes:string[];strategy:string;databases:RegisteredDatabase[];onStatus:(policy:string,state:ShardingRuntimeState,progress?:MigrationSnapshot|null)=>void}) {
+ const [collections,setCollections]=useState<Runtime[]>([]);
+ const [selectedCollection,setSelectedCollection]=useState('');
+ const [runtime,setRuntime]=useState<Runtime|null>(null);
+ const [refresh,setRefresh]=useState(0);
+ const [loaded,setLoaded]=useState(false);
+ const [error,setError]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [editing,setEditing]=useState(false);
+ const [chosen,setChosen]=useState<string[]>([]);
+ const [copies,setCopies]=useState(2);
+ const [name,setName]=useState('');
+ const [source,setSource]=useState('');
+ const [importMode,setImportMode]=useState('online');
+ const [confirmOnline,setConfirmOnline]=useState(false);
+ const [trafficConfirmed,setTrafficConfirmed]=useState(false);
+ const [sourceTables,setSourceTables]=useState<ImportTable[]>([]);
+ const [sourceTable,setSourceTable]=useState('');
+ const [importStatus,setImportStatus]=useState<ImportStatus|null>(null);
+ const [loadingSource,setLoadingSource]=useState(false);
+ const mutation=useRef(0);
+ const editor=useRef<HTMLDialogElement>(null),inspector=useRef<HTMLDialogElement>(null);
+ const [placement,setPlacement]=useState<Placement|null>(null),[checkingStorage,setCheckingStorage]=useState(false),[storageError,setStorageError]=useState(''),[inspected,setInspected]=useState<StoredMember|null>(null);
+ const selectedSource=sourceTables.find(table=>String(table.oid)===sourceTable);
+ const postgres=databases.filter(node=>node.adapter!=='mongo');
+ const storageOptions=postgres.filter(node=>policyNodes.includes(node.id));
+ const setupIssue=!['hash','range','time'].includes(strategy)?'Choose a supported partition strategy in Topology.':policyNodes.some(id=>!postgres.some(node=>node.id===id))?'Live API sharding requires PostgreSQL databases at both ends of this policy.':'';
+ useEffect(()=>{
+  const controller=new AbortController();
+  let inFlight=false,lastLoaded=0,pollDelay=10000;
+  async function load(){
+   if(inFlight||controller.signal.aborted||mutation.current%2||Date.now()-lastLoaded<pollDelay)return;lastLoaded=Date.now();
+   const revision=mutation.current;
+   inFlight=true;
+   try{
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
+    const response=await fetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store',signal});
+    const data=await response.json();if(!response.ok)throw Error(data.error||'Could not load sharding runtimes.');
+    const options:Runtime[]=data.collections.filter((item:Runtime)=>item.policyId===policyId);
+    const found:Runtime|null=options.find(item=>item.id===selectedCollection)??options[0]??null;
+    let imported:ImportStatus|null=null;
+    if(found){const state=await fetch(`/api/clusters/${clusterId}/sharding/${found.id}/import`,{cache:'no-store',signal});if(!state.ok)throw Error('Could not load collection import status.');imported=(await state.json()).import;}
+    if(!controller.signal.aborted&&revision===mutation.current){setCollections(options);setImportStatus(imported);setRuntime(found);onStatus(policyId,runtimeState(found,imported),runtimeProgress(found,imported));pollDelay=found?.movingBuckets||found?.repairingRecords||imported&&!['succeeded','failed','needs_review'].includes(imported.state)?2000:10000;setLoaded(true);setError('');}
+   }catch(reason){if(!controller.signal.aborted&&revision===mutation.current)setError((reason as Error).message);}finally{inFlight=false;}
+  }
+  void load();const interval=setInterval(()=>{if(document.visibilityState==='visible')void load();},2000);const resume=()=>{lastLoaded=0;void load()};window.addEventListener('focus',resume);return()=>{controller.abort();clearInterval(interval);window.removeEventListener('focus',resume);};
+ },[clusterId,policyId,onStatus,refresh,selectedCollection]);
+ async function inspectSource(){setLoadingSource(true);setError('');setSourceTable('');try{const response=await fetch(`/api/clusters/${clusterId}/sharding/sources?sourceId=${encodeURIComponent(source)}`,{cache:'no-store',signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not inspect source tables.');setSourceTables(result.tables);}catch(reason){setError((reason as Error).message);}finally{setLoadingSource(false);}}
+ function configure(){setChosen(runtime?.nodes??storageOptions.map(node=>node.id));setSource('');setSourceTable('');setSourceTables([]);setConfirmOnline(false);setCopies(runtime?.copies??2);setName(runtime?.name??policyName.replace(/[^a-zA-Z0-9 _-]/g,'').replace(/^[^a-zA-Z0-9]+/,'').trim().slice(0,63));setEditing(true);setError('');editor.current?.showModal();}
+ async function save(){
+  if(chosen.some(id=>!policyNodes.includes(id))||!runtime&&!!source&&!policyNodes.includes(source)){setError('Use databases connected to this policy in Topology.');return;}
+  if(busy||mutation.current%2)return;mutation.current++;setBusy(true);setError('');
+  try{
+   const response=await fetch(`/api/clusters/${clusterId}/sharding${runtime?`/${runtime.id}/members`:''}`,{method:runtime?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(runtime?{nodes:chosen,copies,generation:runtime.generation}:{policyId,name,nodes:chosen,copies,...(selectedSource?{source:{sourceId:source,schema:selectedSource.schema,table:selectedSource.name,key:selectedSource.key,mode:importMode,confirmOnline:importMode==='online'&&confirmOnline}}:{})}),signal:AbortSignal.timeout(20000)});
+   const data=await response.json();if(!response.ok)throw Error(data.error||'Could not configure sharding.');if(data.importQueued&&selectedSource)setImportStatus({state:'queued',imported:0,mode:importMode,phase:'queued',captureReady:false,currentOwner:'source',message:importMode==='online'?'Preparing online capture. Wait until capture is active before directing application traffic here.':'Waiting for the snapshot import worker. Partial data is not queryable.',schema:selectedSource.schema,table:selectedSource.name});
+   const status=await fetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store'});if(!status.ok)throw Error('Configuration was submitted. Reload to check runtime status.');const result=await status.json();const found=result.collections.find((item:Runtime)=>item.id===runtime?.id)??result.collections.find((item:Runtime)=>item.policyId===policyId)??null;setRuntime(found);onStatus(policyId,runtimeState(found,importStatus),runtimeProgress(found,importStatus));setRefresh(value=>value+1);setEditing(false);editor.current?.close();setPlacement(null);
+  }catch(reason){setError((reason as Error).message);}finally{mutation.current++;setBusy(false);}
+ }
+ async function requestCutover(){
+  if(!runtime||busy||!trafficConfirmed)return;mutation.current++;setBusy(true);setError('');
+  try{const response=await fetch(`/api/clusters/${clusterId}/sharding/${runtime.id}/import/cutover`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmTraffic:true}),signal:AbortSignal.timeout(20000)});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not request cutover.');setImportStatus(current=>current&&({...current,cutoverRequested:true,message:'Cutover confirmed. The worker will drain remaining changes, fence source writes, and switch routing.'}));}catch(reason){setError((reason as Error).message);}finally{mutation.current++;setBusy(false);}
+ }
+ useEffect(()=>{
+  if(!runtime?.id)return;
+  const collectionId=runtime.id,controller=new AbortController();let running=false;
+  async function update(){
+   if(running||controller.signal.aborted||document.hidden||!navigator.onLine)return;
+   running=true;setCheckingStorage(true);
+   try{
+    const response=await fetch(`/api/clusters/${clusterId}/sharding/${collectionId}/placement`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
+    const data=await response.json();if(!response.ok)throw Error(data.error||'Could not inspect shard storage.');
+    if(!controller.signal.aborted){setPlacement(data);setStorageError('');setInspected(current=>current?(data as Placement).members.find(member=>member.id===current.id)??null:null);}
+   }catch(reason){if(!controller.signal.aborted)setStorageError(`${(reason as Error).message} Retrying automatically.`);}finally{running=false;if(!controller.signal.aborted)setCheckingStorage(false);}
+  }
+  void update();const timer=setInterval(()=>void update(),10000),resume=()=>void update();
+  document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);window.addEventListener('focus',resume);
+  return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);window.removeEventListener('focus',resume);};
+ },[clusterId,runtime?.id,runtime?.generation,importStatus?.state]);
+ const migrating=!!importStatus&&importStatus.state!=='succeeded';
+ const progress=runtimeProgress(runtime,importStatus);
+ const rebalancing=!!runtime?.movingBuckets;
+ const canEnrollTable=!runtime||!runtime.table&&runtime.records===0&&!importStatus;
+ if(!loaded&&!error)return <PolicyRuntimeSkeleton/>;
+ return <div className={styles.runtime}>
+  <div className={ui.runtimeHeader}><div><span className={ui.eyebrow}>{runtime?.table?'TABLE SHARDING':runtime?'LEGACY DOCUMENT COLLECTION':'TABLE SHARDING'}</span><h3>{runtime?.table?`${runtime.table.schema}.${runtime.table.table}`:runtime?.name??'Set up table sharding'}</h3><p>{!loaded?'Loading collection…':runtime?'Requests route through Pollybase to the current shard owners.':'Select a real table to distribute across the connected databases.'}</p></div>{loaded&&(canEnrollTable?<TableShardingSetup clusterId={clusterId} policyId={policyId} policyName={policyName} collectionId={runtime?.id} nodes={postgres.filter(node=>policyNodes.includes(node.id)&&(!runtime||runtime.nodes.includes(node.id)))} onConfigured={id=>{if(id)setSelectedCollection(id);setRefresh(value=>value+1);}}/>:<button type="button" className={styles.edit} disabled={busy||!runtime&&!!setupIssue||migrating} onClick={configure}>{runtime?'Manage shards':'Set up live collection'}</button>)}</div>
+  {loaded&&!runtime&&setupIssue&&<p role="status" className={ui.hint}>{setupIssue}</p>}
+  {error&&<div role="alert" className={styles.error}>{error}</div>}
+  {runtime&&<div className={ui.metrics}><div><span>{migrating?'Rows copied':'Routed records'}</span><strong>{(migrating?importStatus.imported:runtime.records).toLocaleString()}</strong></div><div><span>Active databases</span><strong>{runtime.nodes.length}</strong></div><div><span>Copies per record</span><strong>{runtime.copies}<small>{runtime.copies===1?'No mirror':'Mirrored'}</small></strong></div></div>}
+  {progress&&<div className={ui.migration}>{progress.state==='succeeded'&&<CheckCircle size={19}/>}<div><MigrationProgress progress={progress}/><p>{progress.imported.toLocaleString()}{typeof progress.totalRows==='number'?` / ${progress.totalRows.toLocaleString()}`:''} {rebalancing?'buckets ready':progress.phase==='repairing'?'rows restored':'rows copied'}</p><p>{rebalancing?progress.message:migrating?'Tables become visible while rows copy. Application access starts after verification.':progress.message}</p></div></div>}
+  {runtime&&<section className={ui.storage}><header><div><h4>Shard storage</h4><p>Physical records in your connected databases.</p></div><span className={ui.hint} role="status">{checkingStorage?'Updating…':storageError?'Updates delayed':'Automatic updates'}</span></header>
+   {storageError&&<p className={styles.error} role="alert">{storageError}</p>}
+   {placement?<><div className={ui.tableScroll}><table><thead><tr><th>Database</th><th>Physical table</th><th>Stored keys</th><th>Routed records</th><th/></tr></thead><tbody>{placement.members.map(member=><tr key={member.id}><td><span className={ui.provider}><DatabaseProviderIcon adapter={member.adapter} size={19}/><strong>{member.name}</strong></span></td><td><code>{member.targetTable??member.table}</code><small>{member.status==='connected'?(migrating?'Table visible · migration in progress':'Public table ready'):member.status==='staging'?'Rows in private staging · awaiting publication':member.status==='preparing'?'Preparing destination table':member.status==='missing'?'Table missing · recovery pending':'Connection unavailable'}</small></td><td>{member.storage?.records.toLocaleString()??'—'}</td><td>{member.routedRecords.toLocaleString()}</td><td><button type="button" className={styles.edit} disabled={!member.storage} onClick={()=>{setInspected(member);inspector.current?.showModal();}}>View records</button></td></tr>)}</tbody></table></div><p className={ui.hint}>Checked {new Date(placement.checkedAt).toLocaleTimeString()}. Stored keys can include copies retained during rebalancing.</p></>:<div className={ui.storageEmpty}><Database size={20}/><p>Reading storage from your databases…</p></div>}
+   <p className={ui.storageLocation}>Storage table: <code>{runtime.table?`${runtime.table.schema}.${runtime.table.table}`:'pollybase_shards.records'}</code>. {runtime.table?(migrating?'Tables are visible under this name during copying; partial contents are a migration preview.':'Rows retain their PostgreSQL columns and types. Internal typed history supports verified retries and migration recovery.'):'Legacy JSON document storage. Existing data is preserved; an empty collection can explicitly enroll a real table.'}</p>
+  </section>}
+  {runtime?.table&&importStatus&&['failed','needs_review'].includes(importStatus.state)&&<button type="button" className={styles.edit} disabled={busy} onClick={async()=>{setBusy(true);setError('');try{const response=await fetch(`/api/clusters/${clusterId}/sharding/${runtime.id}/table/retry`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmMaintenance:true})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not resume migration.');setRefresh(value=>value+1);}catch(reason){setError((reason as Error).message);}finally{setBusy(false)}}}>Resume table migration</button>}
+  {runtime&&importStatus?.mode==='online' &&importStatus.state!=='succeeded'&&importStatus.snapshotComplete&&!importStatus.cutoverRequested&&<div className={styles.cutover}><strong>Ready to switch owners</strong><p>Keep serving through Pollybase while the journal catches up. Confirm only after every application has stopped using the original provider API.</p><label className={styles.member}><input type="checkbox" checked={trafficConfirmed} onChange={event=>setTrafficConfirmed(event.target.checked)}/><span>All application traffic now uses Pollybase and retries writes with the same Idempotency-Key.</span></label><button type="button" className={styles.primary} disabled={busy||!trafficConfirmed} onClick={()=>void requestCutover()}>{busy?'Requesting cutover…':'Switch to managed shards'}</button></div>}
+  {runtime&&<><p className={ui.hint} role="status">{runtime.movingBuckets?`Rebalancing ${runtime.movingBuckets} buckets; reads continue.`:runtime.retiredBuckets?'Rebalancing complete. Old copies are retained temporarily.':migrating?importStatus?.message:'Collection ready for API requests.'}{runtime.failedBuckets?` ${runtime.failedBuckets} buckets need attention.`:''}</p>{importStatus?.mode==='online'&&importStatus.state!=='succeeded'&&<p className={ui.hint}>During migration, PUT must include every source table column and its primary key must match the record URL. Primary and shard keys stay immutable.</p>}</>}
+  <dialog ref={editor} className={`${styles.dialog} ${ui.manageDialog}`} aria-label={runtime?'Manage shards':'Set up live collection'} onCancel={event=>{if(busy)event.preventDefault();else setEditing(false);}}><header><div><h2>{runtime?'Manage shards':'Set up live collection'}</h2><p>{runtime?'Update membership and replication. Records rebalance in the background.':'Choose storage and an optional source table.'}</p></div><button type="button" disabled={busy} aria-label="Close shard settings" onClick={()=>{editor.current?.close();setEditing(false);}}><X size={20}/></button></header>{editing&&<form onSubmit={event=>{event.preventDefault();void save();}}><fieldset disabled={busy}>
+   {!runtime&&<label>Collection name<input required minLength={2} maxLength={63} pattern="[a-zA-Z0-9][a-zA-Z0-9 _-]{1,62}" value={name} onChange={event=>setName(event.target.value)}/></label>}
+   {!runtime&&<><label>Import existing table (optional)<select value={source} onChange={event=>{setSource(event.target.value);setConfirmOnline(false);setSourceTable('');setSourceTables([]);}}><option value="">Start with an empty collection</option>{storageOptions.map(node=><option key={node.id} value={node.id}>{node.name}</option>)}</select></label>{source&&<><button type="button" className={styles.edit} disabled={loadingSource} onClick={()=>void inspectSource()}>{loadingSource?'Inspecting…':'Load source tables'}</button><label>Source table<select value={sourceTable} onChange={event=>{setSourceTable(event.target.value);setConfirmOnline(false);}}><option value="">Select a table</option>{sourceTables.map(table=><option key={table.oid} value={String(table.oid)} disabled={table.blockers.length>0}>{table.schema}.{table.name}{table.blockers.length?' · needs review':''}</option>)}</select></label>{selectedSource&&<><label>Migration mode<select value={importMode} onChange={event=>{setImportMode(event.target.value);setConfirmOnline(false);}}><option value="online">Online · keep serving users while copying</option><option value="snapshot">Snapshot · application writes must already be paused</option></select></label><p>Primary key: {selectedSource.key}. {importMode==='online'?'Changes are journaled while Pollybase serves the original table. After verification, routing switches to managed shards.':'Copies a consistent snapshot; later source writes are not synchronized.'}</p>{importMode==='online'&&<label className={styles.member}><input type="checkbox" checked={confirmOnline} onChange={event=>setConfirmOnline(event.target.checked)}/><span>Enable capture triggers and fence original-table writes at cutover. All future traffic must use Pollybase. Keep the source schema and capture triggers unchanged during migration.</span></label>}</>}{sourceTables.filter(table=>table.blockers.length).map(table=><p key={table.oid}>{table.schema}.{table.name}: {table.blockers.join(' ')}</p>)}</>}</>}
+   {runtime?.table&&<><label>Table<select value={runtime.id} onChange={event=>{editor.current?.close();setEditing(false);setLoaded(false);setSelectedCollection(event.target.value);}}>{collections.filter(item=>item.table).map(item=><option key={item.id} value={item.id}>{item.table!.schema}.{item.table!.table}</option>)}</select></label><p>Choose an enrolled table or shard another one. Existing tables and their API endpoints are preserved.</p></>}<legend>{runtime?'Shard membership':'Choose distinct physical databases'}</legend><div className={styles.memberGrid}>{storageOptions.map(node=><label key={node.id} className={styles.member}><input type="checkbox" checked={chosen.includes(node.id)} onChange={event=>setChosen(current=>event.target.checked?[...current,node.id]:current.filter(id=>id!==node.id))}/>{node.name}</label>)}</div>
+   <label>Total copies per record<select value={copies} onChange={event=>setCopies(Number(event.target.value))}><option value={2}>2 · primary + mirror (recommended)</option><option value={3}>3 · primary + two mirrors</option><option value={1}>1 · no database failure recovery</option></select></label>
+   <p>{copies===1?'Single-copy sharding has no recovery copy if its database fails.':`With ${copies} copies, at least ${copies} distinct databases must be available for every write. Storage capacity improves when member count exceeds the copy count.`}</p>
+   <p className={ui.formNote}>{runtime?(runtime.retiredBuckets?'Previous shard copies are retained until safe cleanup finishes. Another membership change is available after cleanup.':'Reads continue through the current owners while records are redistributed.'):'This creates a managed schema for records written through Pollybase. Snapshot mode leaves the source unchanged. Online mode installs change-capture triggers and makes the original table read-only at cutover; it keeps the original rows. Relational constraints and custom triggers are not transferred to the document API. Every write to this collection must use the Pollybase API.'}</p>
+   <div className={styles.actions}><button type="button" className={styles.edit} onClick={()=>{editor.current?.close();setEditing(false);}}>Cancel</button><button className={styles.primary} disabled={busy||!!runtime?.repairingRecords||!!runtime?.movingBuckets||!!runtime?.retiredBuckets||chosen.some(id=>!policyNodes.includes(id))||chosen.length<2||chosen.length<copies||!!source&&(!selectedSource||importMode==='online'&&!confirmOnline)}>{busy?'Applying…':runtime?'Apply membership and rebalance':'Create live collection'}</button></div>
+  </fieldset></form>}{editing&&runtime?.table&&<TableShardingSetup label="Shard another table" clusterId={clusterId} policyId={policyId} policyName={policyName} nodes={storageOptions} onConfigured={id=>{editor.current?.close();setEditing(false);if(id)setSelectedCollection(id);setRefresh(value=>value+1);}}/>}</dialog>
+  <dialog ref={inspector} className={`${styles.dialog} ${ui.recordsDialog}`} aria-label="Physical shard records"><header><div><span className={ui.eyebrow}>PHYSICAL STORAGE</span><h2>{inspected?.name}</h2></div><button type="button" aria-label="Close storage inspector" onClick={()=>inspector.current?.close()}><X size={20}/></button></header><p>Read directly from <code>{inspected?.table}</code> in this database. Showing up to five latest local records.</p><div className={ui.samples}>{inspected?.storage?.samples.length?inspected.storage.samples.map(sample=><article key={sample.key}><header><strong>{sample.key}</strong><a href={`/api/clusters/${clusterId}/sharding/${runtime?.id}/records/${encodeURIComponent(sample.key)}`} target="_blank" rel="noreferrer">Read through API ↗</a></header><pre>{JSON.stringify(sample.document,null,2)}</pre><small>Bucket {sample.bucket} · stored version {sample.version}</small></article>):<p>No local live records in this collection.</p>}</div></dialog>
+ </div>;
+}

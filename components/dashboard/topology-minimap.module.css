@@ -1,0 +1,8 @@
+.minimap { position:absolute;right:22px;bottom:22px;z-index:5;width:min(320px,32%); }
+.minimap svg {display:block;width:100%;aspect-ratio:1.6;cursor:grab;touch-action:none;user-select:none;}
+.minimap svg:active {cursor:grabbing;}
+.minimap svg:focus-visible {outline:2px solid #7367ed;outline-offset:-3px;}
+.database {fill:#34d399;stroke:#059669;stroke-width:2;}
+.policy {fill:#a99bf8;stroke:#7367ed;stroke-width:2;}
+.visible {fill:#7367ed12;stroke:#7367ed;pointer-events:none;}
+@media(max-width:600px) {.minimap{width:180px;max-width:45%;right:12px;bottom:16px;}}

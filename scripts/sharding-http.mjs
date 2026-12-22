@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {randomUUID,createHash} from 'node:crypto';
+if(!process.env.TEST_DATABASE_URL)throw Error('Set TEST_DATABASE_URL');
+process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;
+const {database}=await import('../lib/db.ts');
+const {createSession}=await import('../lib/auth/sessions.ts');
+const user=randomUUID(),cluster=randomUUID(),collection=randomUUID(),base='http://localhost:3000';
+try {
+ await database().query("INSERT INTO pollybase_users(id,email,password_hash) VALUES($1,$2,'unused')",[user,user+'@example.invalid']);
+ await database().query("INSERT INTO pollybase_clusters(id,user_id,name,plan,password_hash,topology,audience) VALUES($1,$2,'shard-http','Developer','unused','Custom','Personal')",[cluster,user]);
+ const cookie='pollybase_session='+(await createSession(database(),user)).token;
+ const url=`${base}/api/clusters/${cluster}/sharding`;
+ const status=await fetch(url,{headers:{Cookie:cookie}});assert.equal(status.status,200,await status.clone().text());assert.deepEqual((await status.json()).collections,[]);
+ const nativeJobs=await fetch(`${base}/api/clusters/${cluster}/sql-sharding/jobs`,{headers:{Cookie:cookie}});assert.equal(nativeJobs.status,200,await nativeJobs.clone().text());assert.deepEqual((await nativeJobs.json()).jobs,[]);
+ const token='pb_dev_'+'f'.repeat(64),digest=createHash('sha256').update(token).digest('hex');
+ await database().query("INSERT INTO pollybase_cluster_api_keys(cluster_id,user_id,name,environment,prefix,token_hash,scopes) VALUES($1,$2,'http fixture','development','pb_dev_fixture',$3,ARRAY['gateway:read','gateway:write'])",[cluster,user,digest]);
+ const nativeKeyDenied=await fetch(`${base}/api/clusters/${cluster}/sql-sharding/jobs`,{headers:{Authorization:'Bearer '+token}});assert.equal(nativeKeyDenied.status,403);
+ const unauth=await fetch(url);assert.equal(unauth.status,401);
+ const read=await fetch(`${url}/${collection}/records/key`,{headers:{Authorization:'Bearer '+token}});assert.equal(read.status,404,await read.clone().text());
+ const write=await fetch(`${url}/${collection}/records/key`,{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Idempotency-Key':'fixture-request-001','If-Match':'0'},body:'{"document":{"value":1}}'});assert.equal(write.status,404,await write.clone().text());
+ const query=await fetch(url+'/'+collection+'/query',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{"limit":5}'});assert.equal(query.status,404,await query.clone().text());
+ const cutover=await fetch(url+'/'+collection+'/import/cutover',{method:'POST',headers:{Cookie:cookie,Origin:base,'Content-Type':'application/json'},body:'{"confirmTraffic":true}'});assert.equal(cutover.status,404,await cutover.clone().text());
+ const cutoverDenied=await fetch(url+'/'+collection+'/import/cutover',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{"confirmTraffic":true}'});assert.equal(cutoverDenied.status,403);
+ const csrf=await fetch(url,{method:'POST',headers:{Cookie:cookie,Origin:'https://foreign.invalid','Content-Type':'application/json'},body:'{}'});assert.equal(csrf.status,403);
+ const browserToken=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token,Cookie:cookie,'Content-Type':'application/json'},body:'{}'});assert.equal(browserToken.status,403);
+ const foreignToken=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://foreign.invalid','Content-Type':'application/json'},body:'{}'});assert.equal(foreignToken.status,403);
+ const unrelated=await fetch(base+'/api/clusters',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});assert.equal(unrelated.status,403);
+ const isolation=await fetch(`${base}/api/clusters/${randomUUID()}/sharding/${collection}/records/key`,{headers:{Authorization:'Bearer '+token}});assert.equal(isolation.status,403);
+ console.log('PASS: native SQL job listing and permissions, live sharding website routes, authenticated status, bearer clients without Origin, cookie CSRF, and cluster isolation.');
+}finally{await database().query('DELETE FROM pollybase_users WHERE id=$1',[user]);await database().end();}

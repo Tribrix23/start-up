@@ -198,3 +198,142 @@ ALTER TABLE pollybase_database_connections ADD COLUMN IF NOT EXISTS telemetry js
 
 ALTER TABLE pollybase_database_connections ADD COLUMN IF NOT EXISTS observed_attempt_at timestamptz;
 
+CREATE TABLE IF NOT EXISTS pollybase_cluster_topologies(
+ cluster_id uuid PRIMARY KEY REFERENCES pollybase_clusters(id) ON DELETE CASCADE,
+ revision bigint NOT NULL DEFAULT 0,
+ graph jsonb NOT NULL DEFAULT '{"positions":{},"edges":[]}',
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE SEQUENCE IF NOT EXISTS pollybase_shard_revision;
+CREATE TABLE IF NOT EXISTS pollybase_policy_stops(cluster_id uuid NOT NULL REFERENCES pollybase_clusters(id) ON DELETE CASCADE,policy_id uuid NOT NULL,stopped_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(cluster_id,policy_id));
+CREATE TABLE IF NOT EXISTS pollybase_automation_rules(id uuid PRIMARY KEY,cluster_id uuid NOT NULL REFERENCES pollybase_clusters(id) ON DELETE CASCADE,policy_id uuid NOT NULL,name text NOT NULL CHECK(length(name) BETWEEN 2 AND 100),interval_seconds integer NOT NULL CHECK(interval_seconds IN (60,300,900,3600)),enabled boolean NOT NULL DEFAULT true,next_run timestamptz NOT NULL DEFAULT now(),lease_token uuid,lease_until timestamptz,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS pollybase_automation_runs(id uuid PRIMARY KEY,rule_id uuid NOT NULL REFERENCES pollybase_automation_rules(id) ON DELETE CASCADE,cluster_id uuid NOT NULL,rule_name text NOT NULL,status text NOT NULL CHECK(status IN ('running','succeeded','failed','stopped')),summary text NOT NULL,started_at timestamptz NOT NULL DEFAULT now(),finished_at timestamptz);
+CREATE INDEX IF NOT EXISTS automation_runs_cluster ON pollybase_automation_runs(cluster_id,started_at DESC);
+CREATE TABLE IF NOT EXISTS pollybase_shard_collections (
+ id uuid PRIMARY KEY, cluster_id uuid NOT NULL REFERENCES pollybase_clusters(id) ON DELETE RESTRICT,
+ policy_id uuid NOT NULL, name text NOT NULL, seed text NOT NULL, bucket_count integer NOT NULL DEFAULT 256,
+ shard_key text NOT NULL DEFAULT 'id', copies integer NOT NULL CHECK(copies BETWEEN 1 AND 3), generation bigint NOT NULL DEFAULT 1,
+ created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(cluster_id,policy_id), UNIQUE(cluster_id,name)
+);
+CREATE TABLE IF NOT EXISTS pollybase_shard_members (
+ collection_id uuid NOT NULL REFERENCES pollybase_shard_collections(id) ON DELETE CASCADE,
+ connection_id uuid NOT NULL REFERENCES pollybase_database_connections(id) ON DELETE RESTRICT,
+ storage_id text NOT NULL, failure_domain text NOT NULL,
+ PRIMARY KEY(collection_id,connection_id), UNIQUE(collection_id,storage_id)
+);
+CREATE TABLE IF NOT EXISTS pollybase_shard_buckets (
+ collection_id uuid NOT NULL REFERENCES pollybase_shard_collections(id) ON DELETE CASCADE,
+ bucket integer NOT NULL, owners text[] NOT NULL, targets text[], cursor text NOT NULL DEFAULT '',
+ lease_token uuid, lease_until timestamptz, next_attempt timestamptz NOT NULL DEFAULT now(),
+ retired text[] NOT NULL DEFAULT '{}', retire_after timestamptz, last_error text NOT NULL DEFAULT '',
+ PRIMARY KEY(collection_id,bucket)
+);
+CREATE TABLE IF NOT EXISTS pollybase_shard_heads (
+ collection_id uuid NOT NULL REFERENCES pollybase_shard_collections(id) ON DELETE CASCADE,
+ record_key text NOT NULL, partition_key text NOT NULL, bucket integer NOT NULL,
+ revision bigint NOT NULL DEFAULT 0, deleted boolean NOT NULL DEFAULT false, digest text NOT NULL DEFAULT '',
+ PRIMARY KEY(collection_id,record_key), FOREIGN KEY(collection_id,bucket) REFERENCES pollybase_shard_buckets(collection_id,bucket)
+);
+CREATE INDEX IF NOT EXISTS pollybase_shard_heads_bucket ON pollybase_shard_heads(collection_id,bucket,record_key);
+CREATE INDEX IF NOT EXISTS pollybase_shard_heads_partition ON pollybase_shard_heads(collection_id,partition_key,record_key);
+CREATE TABLE IF NOT EXISTS pollybase_shard_requests (
+ collection_id uuid NOT NULL REFERENCES pollybase_shard_collections(id) ON DELETE CASCADE,
+ request_id text NOT NULL, fingerprint text NOT NULL, revision bigint NOT NULL, bucket integer NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(collection_id,request_id)
+);
+
+ALTER TABLE pollybase_shard_heads ADD COLUMN IF NOT EXISTS compacted_at timestamptz;
+CREATE INDEX IF NOT EXISTS pollybase_shard_compaction_queue ON pollybase_shard_heads(compacted_at) WHERE revision>0;
+CREATE INDEX IF NOT EXISTS pollybase_shard_member_connection ON pollybase_shard_members(connection_id);
+CREATE INDEX IF NOT EXISTS pollybase_shard_copy_queue ON pollybase_shard_buckets(next_attempt) WHERE targets IS NOT NULL;
+CREATE INDEX IF NOT EXISTS pollybase_shard_retire_queue ON pollybase_shard_buckets(retire_after) WHERE cardinality(retired)>0;
+ALTER TABLE pollybase_shard_collections ADD COLUMN IF NOT EXISTS shard_key text NOT NULL DEFAULT 'id';
+ALTER TABLE pollybase_shard_collections ADD COLUMN IF NOT EXISTS partition_config jsonb NOT NULL DEFAULT '{"strategy":"hash"}'::jsonb;
+CREATE TABLE IF NOT EXISTS pollybase_native_sql_jobs (
+ id uuid PRIMARY KEY, cluster_id uuid NOT NULL REFERENCES pollybase_clusters(id) ON DELETE CASCADE,
+ connection_id uuid REFERENCES pollybase_database_connections(id) ON DELETE SET NULL,
+ schema_name text NOT NULL, table_name text NOT NULL, distribution_column text NOT NULL,
+ shard_count integer NOT NULL, plan_fingerprint text NOT NULL,
+ state text NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','running','succeeded','failed','needs_review')),
+ lease_token uuid, lease_until timestamptz, message text NOT NULL DEFAULT '',
+ created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pollybase_native_sql_job_active ON pollybase_native_sql_jobs(connection_id) WHERE state IN ('queued','running','needs_review');
+
+CREATE OR REPLACE FUNCTION pollybase_guard_native_sql_disconnect() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pollybase_native_sql_jobs WHERE connection_id=OLD.id AND state IN ('queued','running','needs_review')) THEN
+  RAISE EXCEPTION 'Connection has an active native SQL operation' USING ERRCODE='23503';
+ END IF;
+ RETURN OLD;
+END;$$;
+DROP TRIGGER IF EXISTS native_sql_disconnect_guard ON pollybase_database_connections;
+CREATE TRIGGER native_sql_disconnect_guard BEFORE DELETE ON pollybase_database_connections FOR EACH ROW EXECUTE FUNCTION pollybase_guard_native_sql_disconnect();
+CREATE TABLE IF NOT EXISTS pollybase_shard_imports (
+ id uuid PRIMARY KEY, collection_id uuid NOT NULL UNIQUE REFERENCES pollybase_shard_collections(id) ON DELETE CASCADE,
+ source_id uuid REFERENCES pollybase_database_connections(id) ON DELETE SET NULL,
+ schema_name text NOT NULL, table_name text NOT NULL, key_column text NOT NULL, source_oid bigint NOT NULL,
+ state text NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','running','succeeded','failed','needs_review')),
+ imported bigint NOT NULL DEFAULT 0, snapshot_at timestamptz, message text NOT NULL DEFAULT '',
+ lease_token uuid, lease_until timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+
+CREATE OR REPLACE FUNCTION pollybase_guard_import_source_disconnect() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pollybase_shard_imports WHERE source_id=OLD.id AND (state IN ('queued','running','needs_review') OR (mode='online' AND state<>'succeeded'))) THEN
+  RAISE EXCEPTION 'Connection is an unfinished snapshot import source' USING ERRCODE='23503';
+ END IF;
+ RETURN OLD;
+END;$$;
+DROP TRIGGER IF EXISTS shard_import_source_guard ON pollybase_database_connections;
+CREATE TRIGGER shard_import_source_guard BEFORE DELETE ON pollybase_database_connections FOR EACH ROW EXECUTE FUNCTION pollybase_guard_import_source_disconnect();
+
+ALTER TABLE pollybase_shard_imports ADD COLUMN IF NOT EXISTS mode text NOT NULL DEFAULT 'snapshot' CHECK(mode IN ('snapshot','online'));
+ALTER TABLE pollybase_shard_imports ADD COLUMN IF NOT EXISTS phase text NOT NULL DEFAULT 'queued';
+ALTER TABLE pollybase_shard_imports ADD COLUMN IF NOT EXISTS capture_ready boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS pollybase_online_heads (
+ collection_id uuid NOT NULL REFERENCES pollybase_shard_collections(id) ON DELETE CASCADE,
+ record_key text NOT NULL, source_revision bigint NOT NULL, revision bigint NOT NULL,
+ PRIMARY KEY(collection_id,record_key)
+);
+CREATE TABLE IF NOT EXISTS pollybase_online_receipts (
+ collection_id uuid NOT NULL REFERENCES pollybase_shard_collections(id) ON DELETE CASCADE,
+ request_id text NOT NULL, fingerprint text NOT NULL, response jsonb NOT NULL,
+ PRIMARY KEY(collection_id,request_id)
+);
+
+ALTER TABLE pollybase_shard_imports ADD COLUMN IF NOT EXISTS snapshot_complete boolean NOT NULL DEFAULT false;
+ALTER TABLE pollybase_shard_imports ADD COLUMN IF NOT EXISTS cutover_requested boolean NOT NULL DEFAULT false;
+
+ALTER TABLE pollybase_shard_collections ADD COLUMN IF NOT EXISTS table_spec jsonb;
+ALTER TABLE pollybase_shard_heads ADD COLUMN IF NOT EXISTS table_dirty boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS pollybase_table_dirty ON pollybase_shard_heads(collection_id) WHERE table_dirty;
+
+ALTER TABLE pollybase_shard_imports ADD COLUMN IF NOT EXISTS total_rows bigint;
+ALTER TABLE pollybase_shard_imports ADD COLUMN IF NOT EXISTS copy_started_at timestamptz;
+ALTER TABLE pollybase_shard_imports ADD COLUMN IF NOT EXISTS copy_start_rows bigint NOT NULL DEFAULT 0;
+
+ALTER TABLE pollybase_shard_imports ADD COLUMN IF NOT EXISTS table_cursor text NOT NULL DEFAULT '';
+
+-- A sharding policy can manage independent table collections. Switching the
+-- selected table must never overwrite an existing table's routing or history.
+ALTER TABLE pollybase_shard_collections DROP CONSTRAINT IF EXISTS pollybase_shard_collections_cluster_id_policy_id_key;
+
+UPDATE pollybase_online_receipts SET response=response-'document' WHERE response ? 'document';
+
+-- The customer-side unique registry remains authoritative even when its source
+-- database is no longer selected as a storage owner.
+CREATE OR REPLACE FUNCTION pollybase_guard_table_unique_source_disconnect() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pollybase_shard_collections c WHERE c.table_spec->>'sourceId'=OLD.id::text
+ AND CASE WHEN jsonb_typeof(c.table_spec->'uniques')='array' THEN jsonb_array_length(c.table_spec->'uniques') ELSE 0 END>0
+ AND NOT EXISTS(SELECT 1 FROM pollybase_policy_stops p WHERE p.cluster_id=c.cluster_id AND p.policy_id=c.policy_id)
+ AND EXISTS(SELECT 1 FROM pollybase_cluster_topologies t CROSS JOIN LATERAL jsonb_array_elements(coalesce(t.graph->'edges','[]'::jsonb)) edge WHERE t.cluster_id=c.cluster_id AND edge->>'id'=c.policy_id::text)) THEN
+  RAISE EXCEPTION 'Connection hosts active table uniqueness constraints' USING ERRCODE='23503';
+ END IF;
+ RETURN OLD;
+END;$$;
+DROP TRIGGER IF EXISTS shard_table_unique_source_guard ON pollybase_database_connections;
+CREATE TRIGGER shard_table_unique_source_guard BEFORE DELETE ON pollybase_database_connections FOR EACH ROW EXECUTE FUNCTION pollybase_guard_table_unique_source_disconnect();
