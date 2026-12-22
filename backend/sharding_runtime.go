@@ -340,12 +340,12 @@ func (rt *shardRuntime) rebalance(ctx context.Context, collection string, ids []
 		}
 	}
 	encoded, _ := json.Marshal(target.Owners)
-	_, err = tx.Exec(ctx, "UPDATE pollybase_shard_buckets b SET targets=p.owners,cursor='',next_attempt=now(),last_error='' FROM (SELECT ordinality-1 AS bucket,ARRAY(SELECT jsonb_array_elements_text(value)) AS owners FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY) p WHERE b.collection_id=$1 AND b.bucket=p.bucket AND b.owners<>p.owners", collection, string(encoded))
-	if err != nil {
-		return err
+	planned, planErr := tx.Exec(ctx, "UPDATE pollybase_shard_buckets b SET targets=p.owners,cursor='',next_attempt=now(),last_error='' FROM (SELECT ordinality-1 AS bucket,ARRAY(SELECT jsonb_array_elements_text(value)) AS owners FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY) p WHERE b.collection_id=$1 AND b.bucket=p.bucket AND b.owners<>p.owners", collection, string(encoded))
+	if planErr != nil {
+		return planErr
 	}
 
-	if _, err = tx.Exec(ctx, "UPDATE pollybase_shard_collections SET generation=generation+1,copies=$2 WHERE id=$1", collection, copies); err != nil {
+	if _, err = tx.Exec(ctx, "UPDATE pollybase_shard_collections SET generation=generation+1,copies=$2,rebalance_started_at=now(),rebalance_total=$3 WHERE id=$1", collection, copies, planned.RowsAffected()); err != nil {
 		return err
 	}
 	if err = releaseUnusedShardMembers(ctx, tx, collection); err != nil {

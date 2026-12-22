@@ -40,3 +40,8 @@ CREATE INDEX IF NOT EXISTS pollybase_shard_retire_queue ON pollybase_shard_bucke
 ALTER TABLE pollybase_shard_collections ADD COLUMN IF NOT EXISTS shard_key text NOT NULL DEFAULT 'id';
 
 ALTER TABLE pollybase_shard_collections DROP CONSTRAINT IF EXISTS pollybase_shard_collections_cluster_id_policy_id_key;
+
+ALTER TABLE pollybase_shard_buckets ADD COLUMN IF NOT EXISTS projection_clean boolean NOT NULL DEFAULT false;
+ALTER TABLE pollybase_shard_buckets ADD COLUMN IF NOT EXISTS public_cleaned_at timestamptz;
+ALTER TABLE pollybase_shard_collections ADD COLUMN IF NOT EXISTS rebalance_started_at timestamptz;
+ALTER TABLE pollybase_shard_collections ADD COLUMN IF NOT EXISTS rebalance_total integer NOT NULL DEFAULT 0;

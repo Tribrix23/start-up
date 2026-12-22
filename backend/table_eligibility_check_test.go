@@ -72,18 +72,18 @@ func TestRegisteredTablePublication(t *testing.T) {
 	defer closeShardPools()
 	var collection, owner, state string
 	var raw []byte
-	if e = db.QueryRow(ctx, "SELECT c.id,k.user_id,i.state,c.table_spec FROM pollybase_shard_collections c JOIN pollybase_clusters k ON k.id=c.cluster_id JOIN pollybase_shard_imports i ON i.collection_id=c.id WHERE c.cluster_id=$1 AND c.table_spec->>'schema'=$2 AND c.table_spec->>'table'=$3", cid, os.Getenv("POLLYBASE_CHECK_TABLE_SCHEMA"), os.Getenv("POLLYBASE_CHECK_TABLE_NAME")).Scan(&collection, &owner, &state, &raw); e != nil {
+	if e = db.QueryRow(ctx, "SELECT c.id,k.user_id,i.state,c.table_spec FROM pollybase_shard_collections c JOIN pollybase_clusters k ON k.id=c.cluster_id JOIN pollybase_shard_imports i ON i.collection_id=c.id WHERE c.cluster_id=$1 AND c.table_spec->>'schema'=$2 AND c.table_spec->>'table'=$3 AND "+activeShardPolicySQL+" ORDER BY c.created_at DESC LIMIT 1", cid, os.Getenv("POLLYBASE_CHECK_TABLE_SCHEMA"), os.Getenv("POLLYBASE_CHECK_TABLE_NAME")).Scan(&collection, &owner, &state, &raw); e != nil {
 		t.Fatal("requested table runtime unavailable")
 	}
-	var moving, failed, retired, dirty int
+	var moving, failed, retired, dirty, publicPending int
 	var legacy bool
-	if e = db.QueryRow(ctx, "SELECT count(*) FILTER(WHERE targets IS NOT NULL),count(*) FILTER(WHERE last_error<>''),count(*) FILTER(WHERE cardinality(retired)>0),(SELECT count(*) FROM pollybase_shard_heads WHERE collection_id=$1 AND table_dirty) FROM pollybase_shard_buckets WHERE collection_id=$1", collection).Scan(&moving, &failed, &retired, &dirty); e != nil {
+	if e = db.QueryRow(ctx, "SELECT count(*) FILTER(WHERE targets IS NOT NULL),count(*) FILTER(WHERE last_error<>''),count(*) FILTER(WHERE cardinality(retired)>0),(SELECT count(*) FROM pollybase_shard_heads WHERE collection_id=$1 AND table_dirty),count(*) FILTER(WHERE cardinality(retired)>0 AND NOT projection_clean) FROM pollybase_shard_buckets WHERE collection_id=$1", collection).Scan(&moving, &failed, &retired, &dirty, &publicPending); e != nil {
 		t.Fatal("rebalance metadata unavailable")
 	}
 	if e = db.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", tableUniqueRelation(collection)).Scan(&legacy); e != nil {
 		t.Fatal("residency metadata unavailable")
 	}
-	t.Logf("movingBuckets=%d failedBuckets=%d retiredBuckets=%d repairingRecords=%d controlValueRegistryExists=%t", moving, failed, retired, dirty, legacy)
+	t.Logf("movingBuckets=%d failedBuckets=%d retiredBuckets=%d repairingRecords=%d publicCleanupPending=%d controlValueRegistryExists=%t", moving, failed, retired, dirty, publicPending, legacy)
 	var spec shardTableSpec
 	if json.Unmarshal(raw, &spec) != nil {
 		t.Fatal("invalid table metadata")
@@ -103,6 +103,13 @@ func TestRegisteredTablePublication(t *testing.T) {
 	}
 	rows.Close()
 	runtime := (&server{db: db}).shardRuntime(cid, owner)
+	var logical int64
+	var copies int
+	if e = db.QueryRow(ctx, "SELECT copies,(SELECT count(*) FROM pollybase_shard_heads WHERE collection_id=c.id AND revision>0 AND NOT deleted) FROM pollybase_shard_collections c WHERE id=$1", collection).Scan(&copies, &logical); e != nil {
+		t.Fatal("logical counts unavailable")
+	}
+	publicTotal := int64(0)
+	publicKeys := map[string]int{}
 	for _, member := range members {
 		conn, e := runtime.open(ctx, member.id)
 		if e != nil {
@@ -126,12 +133,44 @@ func TestRegisteredTablePublication(t *testing.T) {
 		if e == nil {
 			e = tx.QueryRow(ctx, "SELECT count(*) FROM "+tableQualified(collection, "h_")).Scan(&history)
 		}
+		if e == nil && logical <= 10000 && exists {
+			keys, err := tx.Query(ctx, "SELECT "+pgx.Identifier{spec.Key}.Sanitize()+"::text FROM "+spec.public()+" LIMIT 10001")
+			if err != nil {
+				e = err
+			} else {
+				for keys.Next() {
+					var key string
+					if e = keys.Scan(&key); e != nil {
+						break
+					}
+					publicKeys[key]++
+				}
+				if e == nil {
+					e = keys.Err()
+				}
+				keys.Close()
+			}
+		}
 		_ = tx.Rollback(ctx)
 		closeShard(conn)
 		if e != nil {
 			t.Fatal("publication metadata unavailable")
 		}
+		publicTotal += count
 		report, _ := json.Marshal(map[string]any{"database": member.name, "migrationState": state, "storageState": storageState, "publicTableExists": exists, "rowCount": count, "historyVersions": history})
 		t.Log(string(report))
+	}
+	t.Logf("logicalRows=%d copies=%d publicRows=%d", logical, copies, publicTotal)
+	if logical <= 10000 {
+		duplicates := 0
+		for _, n := range publicKeys {
+			if n > copies {
+				duplicates++
+			}
+		}
+		t.Logf("uniquePublicKeys=%d keysExceedingCopyCount=%d", len(publicKeys), duplicates)
+		if moving == 0 && publicPending == 0 && dirty == 0 && (publicTotal != logical*int64(copies) || duplicates != 0 || int64(len(publicKeys)) != logical) {
+			t.Fatal("settled public shards do not match logical row/copy counts")
+		}
 	}
 }

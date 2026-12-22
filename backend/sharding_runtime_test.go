@@ -335,11 +335,47 @@ func TestShardingLiveRuntime(t *testing.T) {
 	if e := db.QueryRow(ctx, "SELECT count(*) FROM pollybase_shard_members WHERE collection_id=$1", collection).Scan(&unchanged); e != nil || unchanged != 2 {
 		t.Fatal("rejected membership changed runtime", unchanged, e)
 	}
+	assertPlannedMembers := func(want []string) {
+		t.Helper()
+		response := call("GET", "", nil, "")
+		var body struct {
+			Collections []struct {
+				ID           string
+				PlannedNodes []string
+			}
+		}
+		if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &body) != nil {
+			t.Fatal("planned membership status", response.Body.String())
+		}
+		for _, item := range body.Collections {
+			if item.ID == collection {
+				if len(item.PlannedNodes) != len(want) {
+					t.Fatal("wrong planned members", item.PlannedNodes, want)
+				}
+				found := map[string]bool{}
+				for _, node := range item.PlannedNodes {
+					found[node] = true
+				}
+				for _, node := range want {
+					if !found[node] {
+						t.Fatal("missing planned member", node)
+					}
+				}
+				return
+			}
+		}
+		t.Fatal("planned runtime missing")
+	}
+	assertPlannedMembers(nodeIDs[:2])
 	graph = wireShardTestDatabase(t, ctx, svc, cid, policy, nodeIDs[2])
+	// Connecting a database alone must not initialize it or change the table plan.
+	assertPlannedMembers(nodeIDs[:2])
 	moved := call("PUT", "/"+collection+"/members", map[string]any{"nodes": nodeIDs, "copies": 2, "generation": 1}, "")
 	if moved.Code != 202 {
 		t.Fatal("rebalance", moved.Code, moved.Body.String())
 	}
+	// The accepted plan includes the new database before any bucket has cut over.
+	assertPlannedMembers(nodeIDs)
 	// Changes after migration starts are copied to both the active and desired sets.
 	for i := 0; i < 12; i++ {
 		key := fmt.Sprintf("record-%03d", i)

@@ -7,7 +7,7 @@ import Image from 'next/image';
 import { Toaster, toast } from 'sonner';
 import { ArrowsOut, Cursor, Hand, Scissors, Trash, MagicWand, Plus, TreeStructure, X } from '@phosphor-icons/react';
 import { databaseProviderLabels, type RegisteredDatabase } from '@/lib/clusters/database-overview';
-import { compatibleAdapters, defaultPolicySettings, layoutTopology, policyTypes, topologyLinkGeometry, policyDatabaseIDs, withShardingMembers, type TopologyGraph, type TopologyEdge, type PortSide } from '@/lib/clusters/topology';
+import { compatibleAdapters, defaultPolicySettings, policyConfigurationSignature, layoutTopology, policyTypes, topologyLinkGeometry, policyDatabaseIDs, withShardingMembers, type TopologyGraph, type TopologyEdge, type PortSide } from '@/lib/clusters/topology';
 import DatabaseProviderIcon from './database-provider-icon';
 import TopologyIcon from './topology-icon';
 import TopologyMinimap from './topology-minimap';
@@ -273,6 +273,8 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);};
   },[clusterId,savedPolicyId,savedPolicyType]);
   const wiredPolicy=visibleEdges.find(edge=>edge.id===editing?.id);
+  const editedDefinition=editing?.type==='sharding'?withShardingMembers(editing,policyDatabaseIDs(wiredPolicy??editing)):editing;
+  const policyChanged=!!editedDefinition&&(!savedPolicy||policyConfigurationSignature(editedDefinition)!==policyConfigurationSignature(savedPolicy));
   const attachedIDs=[...new Set([...editorDatabaseIDs,wiredPolicy?.source,wiredPolicy?.target,...wiredPolicy?.targets??[],savedPolicy?.source,savedPolicy?.target,...savedPolicy?.targets??[],editing?.source,editing?.target,...editing?.targets??[]].filter((id):id is string=>!!id))];
   const attachedDatabases=nodes.filter(node=>attachedIDs.includes(node.id));
   function chooseSource(source:string){setEditing(current=>{if(!current)return current;const targets=attachedIDs.filter(id=>id!==source);return {...current,source,target:targets[0]??'',targets,ports:{...current.ports,source:current.ports?.targets?.[source]??'right'}};});}
@@ -348,7 +350,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
       <div className={styles.dialogBody}>
       <p>{checkingRuntime?'Checking whether this policy has a live collection…':livePolicy?'This policy serves a live API collection. Its type, strategy, and shard key are locked. Manage storage and migration on the Policies page.':'Connect databases using the card circles, save the policy settings, then set up its live collection on the Policies page. Replication, routing, and resilience remain configuration only.'}</p>
       <form onChange={()=>setSaveNotice('')} onSubmit={async event=>{
-        event.preventDefault();if(!editing||!graph||checkingRuntime)return;
+        event.preventDefault();if(!editing||!graph||checkingRuntime||saving||!policyChanged)return;
         const definition=editing.type==='sharding'?withShardingMembers(editing,policyDatabaseIDs(wiredPolicy??editing)):editing;
         const source=nodes.find(node=>node.id===definition.source),target=nodes.find(node=>node.id===definition.target);if((definition.source&&!source)||(definition.target&&!target)||(source&&target&&(source.id===target.id||!compatibleAdapters(source.adapter,target.adapter)))){setError('Connect different databases with compatible engines.');return;}const complete=!!source&&!!target;
         if(complete&&graph.edges.some(edge=>!edge.draft&&edge.id!==definition.id&&edge.source===definition.source&&edge.target===definition.target&&edge.type===definition.type)){setError('This policy type already links these databases.');return;}
@@ -379,7 +381,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
           {editing?.type==='resilience'&&<><label>Failover mode<select value={editing.settings?.mode??'manual'} onChange={event=>patchSettings({mode:event.target.value})}><option value="manual">Manual approval</option><option value="automatic">Automatic</option></select></label><label>Check interval (seconds)<input required type="number" min={5} max={3600} value={editing.settings?.intervalSeconds??30} onChange={event=>patchSettings({intervalSeconds:Number(event.target.value)})}/></label><label>Failure threshold<input required type="number" min={2} max={20} value={editing.settings?.failureThreshold??3} onChange={event=>patchSettings({failureThreshold:Number(event.target.value)})}/></label></>}
           <label>Description<textarea maxLength={1000} value={editing?.description??''} onChange={event=>setEditing(value=>value&&({...value,description:event.target.value}))}/></label>
         </fieldset>
-        <footer><button type="button" disabled={saving||checkingRuntime} onClick={()=>{if(editing)void requestPolicyDeletion(editing);}}>Delete policy</button><button className={styles.primary} type="submit" disabled={saving||checkingRuntime||!editing}>{saving?'Saving…':livePolicy?'Save details':'Save policy'}</button></footer>
+        <footer><button type="button" disabled={saving||checkingRuntime} onClick={()=>{if(editing)void requestPolicyDeletion(editing);}}>Delete policy</button><button className={styles.primary} type="submit" disabled={saving||checkingRuntime||!editing||!policyChanged}>{saving?'Saving…':livePolicy?'Save details':'Save policy'}</button></footer>
         {saveNotice&&<p role="status">{saveNotice}</p>}
       </form>
       {editing?.type==='sharding'&&<p>Collection setup, migration, and shard storage are managed on the <Link className={styles.inlineLink} href={policiesHref}>Policies</Link> page.</p>}

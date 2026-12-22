@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import {Toaster,toast} from "sonner";
+import runtimeStyles from "./sharding-runtime-panel.module.css";
 import { ArrowsClockwise, Columns, Path, ShieldCheck } from "@phosphor-icons/react";
 import { type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import { compatibleAdapters, type TopologyGraph } from "@/lib/clusters/topology";
@@ -9,7 +11,7 @@ import PolicySkeleton from './policy-skeleton';
 import ShardingRuntimePanel, { type ShardingRuntimeState } from "./sharding-runtime-panel";
 import DatabaseProviderIcon from "./database-provider-icon";
 import TopologyIcon from "./topology-icon";
-import MigrationProgress,{MigrationSpinner,type MigrationSnapshot} from "./migration-progress";
+import {MigrationSpinner,type MigrationSnapshot} from "./migration-progress";
 import styles from "./workspace-policies.module.css";
 
 const categories = [
@@ -20,6 +22,8 @@ const categories = [
 ] as const;
 
 export default function WorkspacePolicies({ clusterId, databases, topologyHref, databasesHref }: { clusterId: string; databases: RegisteredDatabase[] | null; topologyHref: string; databasesHref: string }) {
+  const noticeToaster=`policy-connections-${clusterId}`;
+  useEffect(()=>()=>{for(const notice of toast.getToasts()){if(String(notice.id).startsWith(`${noticeToaster}-`))toast.dismiss(notice.id);}},[noticeToaster]);
   const [live,setLive]=useState<Record<string,{state:ShardingRuntimeState;progress?:MigrationSnapshot|null}>>({});
   const onRuntime=useCallback((policy:string,state:ShardingRuntimeState,progress?:MigrationSnapshot|null)=>setLive(current=>JSON.stringify(current[policy])===JSON.stringify({state,progress})?current:{...current,[policy]:{state,progress}}),[]);
   const [graph, setGraph] = useState<TopologyGraph | null>(null);
@@ -47,6 +51,7 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
   }, [load]);
 
   return <div className={styles.policies}>
+    <Toaster id={noticeToaster} position="top-right" className={runtimeStyles.initializationToaster} duration={4500} visibleToasts={1} closeButton swipeDirections={[]} toastOptions={{unstyled:true,classNames:{toast:runtimeStyles.initializationToast,title:runtimeStyles.initializationToastTitle,description:runtimeStyles.initializationToastDescription,closeButton:runtimeStyles.initializationToastClose}}}/>
     <header className={styles.header}>
       <div><h1>Policies</h1><p>View policies created in Topology and manage table sharding. Other policy types remain configuration only.</p></div>
       <div className={styles.actions}><Link className={styles.edit} href={topologyHref}><TopologyIcon />Edit in Topology</Link></div>
@@ -68,7 +73,7 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
       const policies = graph.edges.filter(edge => edge.type === categoryId);
       return <section key={categoryId} role="tabpanel" id={`${id}-panel-${categoryId}`} aria-labelledby={`${id}-tab-${categoryId}`} tabIndex={0} hidden={selected !== index} className={policies.length ? styles.list : styles.panel}>
         {policies.length ? policies.map(edge => <article key={edge.id} className={styles.draft}>
-          <div className={styles.draftHeader}><span className={styles.icon} data-busy={['importing','rebalancing'].includes(live[edge.id]?.state??'')}><span className={styles.iconGlyph}><Icon size={20}/></span><span className={styles.iconSpinner}><MigrationSpinner size={20}/></span></span><div><h2>{edge.name}</h2>{['importing','rebalancing','needs-review'].includes(live[edge.id]?.state??'')&&live[edge.id]?.progress?<MigrationProgress progress={live[edge.id].progress!} spinner={false}/>:<span className={styles.badge}>{edge.draft||edge.type!=="sharding"?"Draft · Not deployed":live[edge.id]===undefined?"Checking runtime…":({none:"Draft · Not deployed",importing:"Preparing table…","needs-review":"Needs attention",rebalancing:"Live · Rebalancing",ready:"Legacy document collection","table-ready":"Active · Table sharding"})[live[edge.id].state]}</span>}</div></div>
+          <div className={styles.draftHeader}><span className={styles.icon} data-busy={['importing','rebalancing'].includes(live[edge.id]?.state??'')}><span className={styles.iconGlyph}><Icon size={20}/></span><span className={styles.iconSpinner}><MigrationSpinner size={20}/></span></span><div><h2>{edge.name}</h2>{<span className={styles.badge}>{edge.draft||edge.type!=="sharding"?"Draft · Not deployed":live[edge.id]===undefined?"Checking runtime…":({none:"Draft · Not deployed",importing:"Preparing table…","needs-review":"Needs attention",rebalancing:"Live · Rebalancing",ready:"Legacy document collection","table-ready":"Active · Table sharding"})[live[edge.id].state]}</span>}</div></div>
           <div className={styles.endpoints}>{[...new Set([edge.source, edge.target,...edge.targets??[]])].map((nodeId, i) => { const node = nodes.find(item => item.id === nodeId); return <div key={nodeId}>{edge.type!=="sharding"&&i === 1 && <span aria-hidden="true">→</span>}<DatabaseProviderIcon adapter={node?.adapter ?? ""} size={18} /><strong>{node?.name ?? "Disconnected database"}</strong><small>{edge.type==="sharding"?"Member":i === 0 ? "Source" : "Target"}</small></div>; })}</div>
           {edge.description && <p>{edge.description}</p>}
           <dl className={styles.settings}>{Object.entries(edge.settings ?? {}).map(([key, value]) => <div key={key}><dt>{{ strategy: "Strategy", key: "Shard key", shards: "Planned databases", mode: "Mode", intervalSeconds: "Check interval (seconds)", failureThreshold: "Failure threshold", readWeight: "Read weight (%)" }[key] ?? key}</dt><dd>{String(value)}</dd></div>)}</dl>

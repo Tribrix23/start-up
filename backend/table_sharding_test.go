@@ -463,7 +463,62 @@ func exerciseTableSharding(t *testing.T, ctx context.Context, s *server, cid, us
 	if _, _, e = rt.get(ctx, collection, "97"); e != pgx.ErrNoRows {
 		t.Fatal("deleted row returned", e)
 	}
-	// Retired copies are removed only after their grace period and owner checks.
+	// A completed one-copy move must remove public duplicates immediately, while
+	// old immutable versions remain available for an in-flight pre-cutover read.
+	var oldKey, oldDigest, oldOwner string
+	var oldRevision int64
+	if e = s.db.QueryRow(ctx, "SELECT h.record_key,h.revision,h.digest,b.retired[1] FROM pollybase_shard_heads h JOIN pollybase_shard_buckets b USING(collection_id,bucket) WHERE h.collection_id=$1 AND h.revision>0 AND NOT h.deleted AND cardinality(b.retired)>0 LIMIT 1", collection).Scan(&oldKey, &oldRevision, &oldDigest, &oldOwner); e != nil {
+		t.Fatal("old read fixture", e)
+	}
+	for step := 0; step < 512; step++ {
+		cleaned, err := s.cleanRetiredPublicProjection(ctx)
+		if err != nil {
+			t.Fatal("prompt retired public cleanup", err)
+		}
+		if !cleaned {
+			break
+		}
+		if step == 511 {
+			t.Fatal("public cleanup failed to converge")
+		}
+	}
+	seen := map[int]bool{}
+	publicTotal := 0
+	for _, node := range nodes {
+		conn, err := rt.open(ctx, node)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := conn.Query(ctx, `SELECT id FROM public."Hello"`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var key int
+			if err = rows.Scan(&key); err != nil {
+				t.Fatal(err)
+			}
+			if seen[key] {
+				t.Fatal("one-copy public row remains on multiple shards")
+			}
+			seen[key] = true
+			publicTotal++
+		}
+		err = rows.Err()
+		rows.Close()
+		closeShard(conn)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if publicTotal != 96 {
+		t.Fatal("prompt cleanup lost rows", publicTotal)
+	}
+	if _, e = rt.readCopies(ctx, collection, oldKey, oldRevision, oldDigest, []string{oldOwner}); e != nil {
+		t.Fatal("public move broke pre-cutover immutable read", e)
+	}
+	// Only private history waits for the grace period and owner checks.
+
 	for bucket := 0; bucket < 256; bucket++ {
 		var retired, owners []string
 		token := id()

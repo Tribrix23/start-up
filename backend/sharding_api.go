@@ -54,7 +54,7 @@ func (s *server) shardingAPI(w http.ResponseWriter, r *http.Request, user string
 		return true
 	}
 	if len(parts) == 4 && r.Method == "GET" {
-		rows, err := s.db.Query(r.Context(), `SELECT c.id,c.policy_id,c.name,c.copies,c.generation,(SELECT count(*) FROM pollybase_shard_heads h WHERE h.collection_id=c.id AND h.revision>0 AND NOT h.deleted),(SELECT count(*) FROM pollybase_shard_buckets b WHERE b.collection_id=c.id AND b.targets IS NOT NULL),(SELECT count(*) FROM pollybase_shard_buckets b WHERE b.collection_id=c.id AND cardinality(b.retired)>0),(SELECT count(*) FROM pollybase_shard_buckets b WHERE b.collection_id=c.id AND b.last_error<>''),coalesce((SELECT array_agg(DISTINCT owner) FROM pollybase_shard_buckets b CROSS JOIN LATERAL unnest(b.owners) owner WHERE b.collection_id=c.id),'{}'::text[]),c.table_spec,(SELECT count(*) FROM pollybase_shard_heads h WHERE h.collection_id=c.id AND h.table_dirty) FROM pollybase_shard_collections c WHERE c.cluster_id=$1 AND `+activeShardPolicySQL+` ORDER BY c.created_at`, cid)
+		rows, err := s.db.Query(r.Context(), `SELECT c.id,c.policy_id,c.name,c.copies,c.generation,(SELECT count(*) FROM pollybase_shard_heads h WHERE h.collection_id=c.id AND h.revision>0 AND NOT h.deleted),(SELECT count(*) FROM pollybase_shard_buckets b WHERE b.collection_id=c.id AND b.targets IS NOT NULL),(SELECT count(*) FROM pollybase_shard_buckets b WHERE b.collection_id=c.id AND cardinality(b.retired)>0),(SELECT count(*) FROM pollybase_shard_buckets b WHERE b.collection_id=c.id AND b.last_error<>''),coalesce((SELECT array_agg(DISTINCT owner) FROM pollybase_shard_buckets b CROSS JOIN LATERAL unnest(b.owners) owner WHERE b.collection_id=c.id),'{}'::text[]),c.table_spec,(SELECT count(*) FROM pollybase_shard_heads h WHERE h.collection_id=c.id AND h.table_dirty),coalesce((SELECT array_agg(DISTINCT owner) FROM pollybase_shard_buckets b CROSS JOIN LATERAL unnest(coalesce(b.targets,b.owners)) owner WHERE b.collection_id=c.id),'{}'::text[]),coalesce((SELECT state FROM pollybase_shard_imports WHERE collection_id=c.id),''),c.rebalance_total,CASE WHEN c.rebalance_started_at IS NOT NULL AND extract(epoch FROM(now()-c.rebalance_started_at))>=3 AND (SELECT count(*) FROM pollybase_shard_buckets WHERE collection_id=c.id AND targets IS NOT NULL)>0 AND c.rebalance_total-(SELECT count(*) FROM pollybase_shard_buckets WHERE collection_id=c.id AND targets IS NOT NULL)>=3 THEN ceil((SELECT count(*) FROM pollybase_shard_buckets WHERE collection_id=c.id AND targets IS NOT NULL)*extract(epoch FROM(now()-c.rebalance_started_at))/greatest(1,c.rebalance_total-(SELECT count(*) FROM pollybase_shard_buckets WHERE collection_id=c.id AND targets IS NOT NULL)))::bigint ELSE NULL END,CASE WHEN c.table_spec IS NULL THEN 0 ELSE (SELECT count(*) FROM pollybase_shard_buckets WHERE collection_id=c.id AND cardinality(retired)>0 AND NOT projection_clean) END,CASE WHEN (SELECT count(*) FROM pollybase_shard_buckets WHERE collection_id=c.id AND cardinality(retired)>0 AND projection_clean)>=3 AND extract(epoch FROM(now()-(SELECT min(public_cleaned_at) FROM pollybase_shard_buckets WHERE collection_id=c.id AND cardinality(retired)>0)))>=3 THEN ceil((SELECT count(*) FROM pollybase_shard_buckets WHERE collection_id=c.id AND cardinality(retired)>0 AND NOT projection_clean)*extract(epoch FROM(now()-(SELECT min(public_cleaned_at) FROM pollybase_shard_buckets WHERE collection_id=c.id AND cardinality(retired)>0)))/greatest(1,(SELECT count(*)-1 FROM pollybase_shard_buckets WHERE collection_id=c.id AND cardinality(retired)>0 AND projection_clean)))::bigint ELSE NULL END FROM pollybase_shard_collections c WHERE c.cluster_id=$1 AND `+activeShardPolicySQL+` ORDER BY c.created_at`, cid)
 		if err != nil {
 			fail(w, 503, "Could not load sharding runtimes.")
 			return true
@@ -64,14 +64,16 @@ func (s *server) shardingAPI(w http.ResponseWriter, r *http.Request, user string
 		for rows.Next() {
 			var id, policy, name string
 			var copies int
-			var generation, records, moving, retired, failed, repairing int64
-			var nodes []string
+			var generation, records, moving, retired, failed, repairing, rebalanceTotal, publicCleanup int64
+			var rebalanceEta, cleanupEta *int64
+			var nodes, planned []string
+			var importState string
 			var tableRaw []byte
-			if rows.Scan(&id, &policy, &name, &copies, &generation, &records, &moving, &retired, &failed, &nodes, &tableRaw, &repairing) != nil {
+			if rows.Scan(&id, &policy, &name, &copies, &generation, &records, &moving, &retired, &failed, &nodes, &tableRaw, &repairing, &planned, &importState, &rebalanceTotal, &rebalanceEta, &publicCleanup, &cleanupEta) != nil {
 				fail(w, 503, "Could not read runtime status.")
 				return true
 			}
-			result = append(result, map[string]any{"id": id, "policyId": policy, "name": name, "copies": copies, "generation": generation, "records": records, "repairingRecords": repairing, "totalBuckets": 256, "movingBuckets": moving, "retiredBuckets": retired, "failedBuckets": failed, "nodes": nodes, "failureDomainsVerified": false, "table": json.RawMessage(defaultTableJSON(tableRaw))})
+			result = append(result, map[string]any{"id": id, "policyId": policy, "name": name, "copies": copies, "generation": generation, "records": records, "repairingRecords": repairing, "totalBuckets": 256, "rebalanceTotal": rebalanceTotal, "rebalanceEtaSeconds": rebalanceEta, "publicCleanupBuckets": publicCleanup, "cleanupEtaSeconds": cleanupEta, "movingBuckets": moving, "retiredBuckets": retired, "failedBuckets": failed, "nodes": nodes, "plannedNodes": planned, "importState": importState, "failureDomainsVerified": false, "table": json.RawMessage(defaultTableJSON(tableRaw))})
 		}
 		if rows.Err() != nil {
 			fail(w, 503, "Runtime status unavailable.")

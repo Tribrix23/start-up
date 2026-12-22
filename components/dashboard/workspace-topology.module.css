@@ -107,7 +107,7 @@
 .inlineLink { text-decoration:underline; text-underline-offset:3px; color:var(--dashboard-accent,#4f46e5); }
 
 .split { position:relative; }
-.saveToaster {position:absolute!important;top:18px!important;right:22px!important;bottom:auto!important;left:auto!important;width:min(340px,calc(100% - 32px))!important;z-index:12!important;pointer-events:none;}
+.saveToaster {position:fixed!important;top:80px!important;right:22px!important;bottom:auto!important;left:auto!important;width:min(340px,calc(100% - 32px))!important;z-index:10000!important;pointer-events:none;}
 .saveToast {display:flex;align-items:center;gap:10px;width:100%;padding:9px 42px 9px 14px;min-height:44px;border:1px solid #15803d;border-radius:9px;background:#15803d;color:#fff;box-shadow:0 5px 18px #14532d24;pointer-events:auto;opacity:0!important;transform:translateX(24px)!important;transition:transform 240ms cubic-bezier(0.23,1,0.32,1),opacity 180ms ease-out!important;}
 .saveToast[data-mounted=true] {opacity:1!important;transform:translate(0,0)!important;}
 .saveToast[data-removed=true] {opacity:0!important;transform:translateY(-18px)!important;}
@@ -117,7 +117,7 @@
 .saveToast .saveToastClose {position:absolute;right:10px;top:50%;left:auto;transform:translateY(-50%);display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:5px;background:transparent;color:#fff;cursor:pointer;}
 .saveToastClose:focus-visible {outline:2px solid #fff;outline-offset:2px;}
 @media(hover:hover) and (pointer:fine) {.saveToastClose:hover {background:#ffffff20;}}
-@media(max-width:600px) {.saveToaster {right:16px!important;top:12px!important;}}
+@media(max-width:600px) {.saveToaster {right:16px!important;top:72px!important;}}
 @media(prefers-reduced-motion:reduce) {.saveToast,.saveToast[data-mounted=true],.saveToast[data-removed=true] {transform:none!important;transition:opacity 120ms ease-out!important;}}
 .toolDock { position:absolute; z-index:5; right:22px; top:calc((100dvh - 108px)/2); transform:translateY(-50%); display:flex;flex-direction:column;gap:5px;padding:6px;border:1px solid var(--dashboard-border,#e2e8f0);border-radius:14px;background:var(--dashboard-surface,#fff);box-shadow:0 6px 22px #0f172a14; }
 .toolDock button { display:grid;place-items:center;width:40px;height:40px;border-radius:9px;color:var(--dashboard-muted,#64748b);transition:background 150ms ease,color 150ms ease; }
@@ -164,3 +164,5 @@
 .connectionDropdown {position:relative;align-self:start;min-width:0;}
 .connectionDropdown[open] {z-index:12;}
 .connectionOptions {position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;max-height:220px;overflow:auto;padding:10px;border:1px solid var(--dashboard-border,#e2e8f0);border-radius:8px;background:var(--dashboard-surface,#fff);box-shadow:0 10px 28px #0f172a24;}
+
+.editorDialog .primary:disabled{opacity:.5;cursor:not-allowed;}

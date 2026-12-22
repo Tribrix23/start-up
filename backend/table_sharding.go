@@ -778,11 +778,27 @@ func defaultTableJSON(raw []byte) []byte {
 }
 
 func (rt *shardRuntime) cleanTableBucket(ctx context.Context, conn shardConnection, collection string, bucket int, spec shardTableSpec) error {
+	return rt.cleanTableBucketStorage(ctx, conn, collection, bucket, spec, false)
+}
+
+// Public rows can be removed after owner cutover; immutable history remains
+// readable for in-flight requests until the existing retirement grace expires.
+func (rt *shardRuntime) cleanTableBucketStorage(ctx context.Context, conn shardConnection, collection string, bucket int, spec shardTableSpec, retainHistory bool) error {
 	tx, e := conn.BeginTx(ctx, pgx.TxOptions{})
 	if e != nil {
 		return e
 	}
 	defer tx.Rollback(ctx)
+	if _, e = tx.Exec(ctx, "SET LOCAL lock_timeout='4s';SET LOCAL statement_timeout='15s'"); e != nil {
+		return e
+	}
+	var schema, name, state string
+	if e = tx.QueryRow(ctx, "SELECT schema_name,table_name,state FROM pollybase_tables.registry WHERE collection_id=$1 FOR SHARE", collection).Scan(&schema, &name, &state); e != nil {
+		return e
+	}
+	if schema != spec.Schema || name != spec.Table || state != "active" {
+		return errors.New("retired table identity changed; cleanup blocked")
+	}
 	if _, e = tx.Exec(ctx, "SELECT set_config('pollybase.table_writer',$1,true)", collection); e != nil {
 		return e
 	}
@@ -792,8 +808,10 @@ func (rt *shardRuntime) cleanTableBucket(ctx context.Context, conn shardConnecti
 	if _, e = tx.Exec(ctx, "DELETE FROM pollybase_tables.applied WHERE collection_id=$1 AND bucket=$2", collection, bucket); e != nil {
 		return e
 	}
-	if _, e = tx.Exec(ctx, "DELETE FROM "+tableQualified(collection, "h_")+" WHERE _pb_bucket=$1", bucket); e != nil {
-		return e
+	if !retainHistory {
+		if _, e = tx.Exec(ctx, "DELETE FROM "+tableQualified(collection, "h_")+" WHERE _pb_bucket=$1", bucket); e != nil {
+			return e
+		}
 	}
 	return tx.Commit(ctx)
 }

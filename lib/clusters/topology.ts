@@ -22,6 +22,21 @@ export function withShardingMembers(edge:TopologyEdge,members:string[]):Topology
   const sides={...edge.ports?.targets,...(edge.source?{[edge.source]:edge.ports?.source??'right'}:{})};
   return {...edge,source:ids[0]??'',target:ids[1]??'',targets:ids.slice(1),ports:{...edge.ports,input:ids[0]===edge.source?edge.ports?.input:edge.ports?.output??'right',source:sides[ids[0]],targets:sides},settings:{...edge.settings,shards:Math.max(2,ids.length)}};
 }
+// Compare editable policy meaning, ignoring object-key order, duplicate target
+// encoding, layout coordinates and ports. Used by the editor's no-op save guard.
+export function policyConfigurationSignature(edge:TopologyEdge):string {
+  const members=policyDatabaseIDs(edge).sort();
+  const settings={...defaultPolicySettings(edge.type),...edge.settings};
+  if(edge.type==='sharding'){
+    settings.strategy??='hash';settings.key=settings.key?.trim()||'id';settings.shards=Math.max(2,members.length);
+    if(settings.strategy!=='range')delete settings.rangeBoundaries;
+    else settings.rangeBoundaries=settings.rangeBoundaries?.split(',').map(value=>value.trim()).join(',');
+    if(settings.strategy!=='time')delete settings.timeInterval;
+    else settings.timeInterval??='month';
+  }
+  const ordered=Object.fromEntries(Object.entries(settings).filter(([,value])=>value!==undefined&&value!=='').sort(([a],[b])=>a.localeCompare(b)));
+  return JSON.stringify({name:edge.name.trim()||`${edge.type.charAt(0).toUpperCase()+edge.type.slice(1)} policy`,description:(edge.description??'').trim(),type:edge.type,members:edge.type==='sharding'?members:{source:edge.source,targets:[...new Set([edge.target,...edge.targets??[]].filter(Boolean))].sort()},settings:ordered});
+}
 export const policyTypes = ['replication', 'sharding', 'routing', 'resilience'] as const;
 export function layoutTopology(ids: string[],edges:TopologyEdge[]=[]): Record<string, TopologyPoint> {
   const incoming=new Map(ids.map(id=>[id,0])),outgoing=new Map(ids.map(id=>[id,new Set<string>()]));

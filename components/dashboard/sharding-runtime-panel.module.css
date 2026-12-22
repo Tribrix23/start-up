@@ -33,7 +33,7 @@
 .manageDialog { width:min(640px,calc(100% - 32px)); }
 .manageDialog > header { align-items:flex-start; }
 .manageDialog > header p { margin:6px 0 0; font-size:12px; line-height:18px; }
-.manageDialog form > fieldset { border:0; margin:12px 0 0; padding:0; }
+.manageDialog > form > fieldset { border:0; margin:12px 0 0; padding:0; }
 .manageDialog fieldset > legend { padding:0; font-size:12px; font-weight:500; }
 .manageDialog p.formNote { padding:12px; margin:16px 0; border-radius:6px; background:var(--dashboard-subtle,#f8fafc); font-size:11px; line-height:18px; }
 .recordsDialog { width:min(760px,calc(100% - 32px)); }
@@ -57,3 +57,52 @@
 .tableSetup .formNote{padding:12px;}.tableSetup .formNote strong{font-size:12px;font-weight:600;}.tableSetup .formNote p{font-size:11px;line-height:1.55;}.tableSetup .formNote p+p{margin-top:6px;}
 
 .tableSetup select:disabled{opacity:.55;cursor:not-allowed;}
+
+.manageDialog{padding:0;max-height:calc(100dvh - 48px);overflow:hidden;}
+.manageDialog[open]{display:flex;flex-direction:column;}
+.manageDialog>header{padding:24px;flex-shrink:0;border-bottom:1px solid var(--dashboard-border,#e2e8f0);}
+.manageDialog>header>button,.tableSetup>header>button{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border-radius:7px;}
+.manageDialog>header>button:hover,.tableSetup>header>button:hover{background:var(--dashboard-subtle,#f8fafc);}
+.manageDialog>form{min-height:0;overflow:auto;padding:24px;scrollbar-width:thin;}
+.manageDialog>form>fieldset{display:grid;gap:22px;margin:0;}
+.manageDialog>form>fieldset>label,.manageDialog .dialogSection>label{margin:0;}
+.manageDialog .dialogSection>p{margin:8px 0 0;font-size:12px;line-height:1.6;}
+.manageDialog .databaseSection{padding:0;border:0;margin:0;}
+.manageDialog .databaseSection>h3,.sectionLabel{padding:0;font-size:12px;font-weight:600;}
+.manageDialog .databaseSection>p{margin:5px 0 14px;font-size:12px;}
+.databaseChoices{display:grid;grid-template-columns:1fr;gap:8px;}
+.manageDialog .databaseChoice{display:flex;align-items:center;gap:9px;padding:12px;margin:0;border:1px solid var(--dashboard-border,#e2e8f0);border-radius:8px;cursor:pointer;transition:border-color 150ms ease,background 150ms ease;}
+.manageDialog .databaseChoice[data-selected="true"]{border-color:#c7c2ff;background:var(--dashboard-accent-soft,#f5f3ff);}
+.databaseChoice>span{flex:1;overflow-wrap:anywhere;}
+.manageDialog .databaseChoice>input{width:15px;height:15px;padding:0;flex-shrink:0;accent-color:#5747eb;}
+.manageDialog p.formNote{margin:0;}
+.manageDialog>form>fieldset>label+p{margin:-14px 0 0;font-size:12px;line-height:1.6;}
+.manageDialog>.manageFooter{padding:16px 24px;margin:0;border-top:1px solid var(--dashboard-border,#e2e8f0);background:var(--dashboard-subtle,#fafbfc);flex-shrink:0;justify-content:space-between;gap:16px;}
+.footerActions,.setupActions{display:flex;align-items:center;justify-content:flex-end;gap:8px;}
+.setupActions{margin-top:22px;}
+.manageFooter .secondaryAction{padding-left:0;padding-right:0;border-color:transparent;background:transparent;color:var(--dashboard-accent,#4f46e5);}
+.connectionChips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px;}
+.connectionChips>span{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--dashboard-border,#e2e8f0);border-radius:7px;font-size:12px;}
+@media(max-width:560px){.manageDialog>.manageFooter{align-items:stretch;flex-direction:column-reverse;gap:12px;}.footerActions{justify-content:space-between;}.manageFooter .secondaryAction{width:100%;}.databaseChoices{grid-template-columns:1fr;}}
+@media(prefers-reduced-motion:reduce){.manageDialog .databaseChoice{transition:none;}}
+
+.initializationToaster{position:fixed!important;z-index:10000!important;top:80px!important;right:24px!important;left:auto!important;bottom:auto!important;width:min(420px,calc(100% - 32px))!important;pointer-events:none;}
+.initializationToast{position:absolute!important;display:flex;align-items:flex-start;width:100%;padding:14px 44px 14px 16px;border:1px solid #ddd7fe;border-radius:10px;background:var(--dashboard-surface,#fff);color:var(--dashboard-text,#172033);box-shadow:0 8px 30px #1720331a;pointer-events:auto;opacity:0!important;transform:translateY(-16px)!important;transition:transform 240ms cubic-bezier(.23,1,.32,1),opacity 200ms cubic-bezier(.23,1,.32,1)!important;}
+.initializationToast[data-mounted=true]{opacity:1!important;transform:translateY(0)!important;}
+.initializationToast[data-removed=true]{opacity:0!important;transform:translateY(-16px)!important;pointer-events:none;}
+.initializationToast [data-content]{min-width:0;display:grid;gap:5px;}
+.initializationToastTitle{font-size:13px;line-height:19px;font-weight:600;}
+.initializationToastDescription{font-size:12px;line-height:18px;color:var(--dashboard-muted,#64748b);overflow-wrap:anywhere;}
+.initializationToast .initializationToastClose{position:absolute;top:50%;right:10px;left:auto;transform:translateY(-50%);display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:5px;background:transparent;color:var(--dashboard-muted,#64748b);cursor:pointer;}
+.initializationToastClose:focus-visible{outline:2px solid var(--dashboard-accent,#4f46e5);outline-offset:2px;}
+@media(hover:hover) and (pointer:fine){.initializationToastClose:hover{background:var(--dashboard-subtle,#f1f5f9);}}
+@media(max-width:600px){.initializationToaster{right:16px!important;top:72px!important;}}
+@media(prefers-reduced-motion:reduce){.initializationToast,.initializationToast[data-mounted=true],.initializationToast[data-removed=true]{transform:none!important;transition:opacity 160ms cubic-bezier(.23,1,.32,1)!important;}}
+
+.initializationToast[data-front=false]{opacity:0!important;transform:translateY(-16px)!important;pointer-events:none;}
+@media(prefers-reduced-motion:reduce){.initializationToast[data-front=false]{transform:none!important;}}
+
+.manageDialog .databaseSection>h3{margin:0;font-size:12px;font-weight:600;}
+.manageDialog label.databaseChoice{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:46px;}
+.manageDialog label.databaseChoice>input{width:15px;height:15px;padding:0;margin:0;}
+.manageDialog label.databaseChoice>span{flex:1;}

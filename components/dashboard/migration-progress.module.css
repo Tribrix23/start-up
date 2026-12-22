@@ -2,10 +2,10 @@
 .spinner{display:inline-block;flex-shrink:0;box-sizing:border-box;border:2px solid #7367ed33;border-top-color:#7367ed;border-right-color:#7367ed;border-radius:50%;animation:progress-spin .85s linear infinite;}
 .flip{display:inline-grid;perspective:700px;overflow:hidden;vertical-align:middle;min-width:0;max-width:100%;}
 .flip>span{grid-area:1/1;backface-visibility:hidden;transform-origin:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.incoming{animation:progress-in .42s cubic-bezier(.22,1,.36,1) both;}
-.outgoing{animation:progress-out .3s cubic-bezier(.4,0,1,1) both;pointer-events:none;}
+.incoming{animation:progress-in 240ms cubic-bezier(.23,1,.32,1) both;}
+.outgoing{animation:progress-out 200ms cubic-bezier(.23,1,.32,1) both;pointer-events:none;}
 .shimmer{background:linear-gradient(105deg,var(--dashboard-text,#172033) 28%,#a69bff 44%,#f0edff 50%,#a69bff 56%,var(--dashboard-text,#172033) 72%);background-size:240% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;animation:progress-shimmer 2.7s linear infinite;}
-.eta{flex-shrink:0;min-width:15ch;color:var(--dashboard-muted,#64748b);font-size:11px;font-variant-numeric:tabular-nums;}
+.eta{flex-shrink:0;min-width:8ch;color:var(--dashboard-muted,#64748b);font-size:11px;font-variant-numeric:tabular-nums;}
 @keyframes progress-spin{to{transform:rotate(360deg);}}
 @keyframes progress-in{from{opacity:0;transform:translateY(75%) rotateX(-65deg);}to{opacity:1;transform:translateY(0) rotateX(0);}}
 @keyframes progress-out{from{opacity:1;transform:translateY(0) rotateX(0);}to{opacity:0;transform:translateY(-85%) rotateX(65deg);}}

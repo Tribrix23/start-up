@@ -337,3 +337,9 @@ BEGIN
 END;$$;
 DROP TRIGGER IF EXISTS shard_table_unique_source_guard ON pollybase_database_connections;
 CREATE TRIGGER shard_table_unique_source_guard BEFORE DELETE ON pollybase_database_connections FOR EACH ROW EXECUTE FUNCTION pollybase_guard_table_unique_source_disconnect();
+
+ALTER TABLE pollybase_shard_buckets ADD COLUMN IF NOT EXISTS projection_clean boolean NOT NULL DEFAULT false;
+ALTER TABLE pollybase_shard_collections ADD COLUMN IF NOT EXISTS rebalance_started_at timestamptz;
+ALTER TABLE pollybase_shard_collections ADD COLUMN IF NOT EXISTS rebalance_total integer NOT NULL DEFAULT 0;
+
+ALTER TABLE pollybase_shard_buckets ADD COLUMN IF NOT EXISTS public_cleaned_at timestamptz;

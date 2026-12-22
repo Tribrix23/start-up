@@ -102,4 +102,6 @@ npm run build
 
 ## License
 
-No license has been declared for this repository. Add an appropriate `LICENSE` file before distributing or deploying the project publicly.
+Licensed under the [Apache License 2.0](LICENSE).
+
+Copyright 2026 Pollybase contributors.

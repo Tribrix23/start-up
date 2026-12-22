@@ -132,7 +132,7 @@ func (rt *shardRuntime) copyShardBatch(ctx context.Context, job shardJob) error 
 			retired = append(retired, node)
 		}
 	}
-	_, err = tx.Exec(ctx, "UPDATE pollybase_shard_buckets SET owners=targets,targets=NULL,cursor='',retired=$4,retire_after=now()+interval '1 hour',lease_token=NULL,lease_until=NULL,last_error='' WHERE collection_id=$1 AND bucket=$2 AND lease_token=$3", job.collection, job.bucket, job.token, retired)
+	_, err = tx.Exec(ctx, "UPDATE pollybase_shard_buckets SET owners=targets,targets=NULL,cursor='',retired=$4,retire_after=now()+interval '1 hour',projection_clean=false,public_cleaned_at=NULL,lease_token=NULL,lease_until=NULL,last_error='' WHERE collection_id=$1 AND bucket=$2 AND lease_token=$3", job.collection, job.bucket, job.token, retired)
 	if err != nil {
 		return err
 	}
@@ -217,6 +217,7 @@ func (s *server) runShardWorker(ctx context.Context) {
 			lastProjectionCheck = time.Now()
 		}
 		s.repairTablePublication(step)
+		cleaned, _ := s.cleanRetiredPublicProjection(step)
 		job, err := s.claimShardJob(step)
 		if errors.Is(err, pgx.ErrNoRows) {
 			compact, finish := context.WithTimeout(step, 5*time.Second)
@@ -236,7 +237,7 @@ func (s *server) runShardWorker(ctx context.Context) {
 		}
 		stop()
 		delay := time.Second
-		if job.token != "" && err == nil {
+		if (job.token != "" || cleaned) && (err == nil || errors.Is(err, pgx.ErrNoRows)) {
 			delay = 10 * time.Millisecond
 		}
 		timer.Reset(delay)
