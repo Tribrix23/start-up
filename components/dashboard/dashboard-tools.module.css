@@ -52,9 +52,15 @@
 @media (max-width: 600px) { .feedbackTrigger { display: grid; place-items: center; width: 28px; height: 30px; } .feedbackTrigger > svg { display: block; } .feedbackTrigger > span { display: none; } .tools { gap: 6px; } }
 @media (max-width: 760px) {
   .tools { display: contents; }
-  .feedbackTrigger, .searchTrigger { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; width: 76px; height: 50px; padding: 0; border: 0; border-radius: 13px; color: var(--dashboard-muted, #647084); background: transparent; }
+  .feedbackTrigger, .searchTrigger { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; width: 100%; min-width: 0; height: 48px; padding: 0 4px; border: 0; border-radius: 12px; color: var(--dashboard-muted, #647084); background: transparent; }
   .feedbackTrigger > svg { display: block; }
-  .feedbackTrigger > span, .searchTrigger > span { display: block; font-size: 10px; line-height: 12px; }
+  .feedbackTrigger > span, .searchTrigger > span { display: block; font-size: 11px; line-height: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .searchTrigger kbd { display: none; }
-  .feedbackTrigger:hover, .searchTrigger:hover { background: var(--dashboard-surface, #f2efff); color: var(--dashboard-accent, #5c43c6); }
+  .feedbackTrigger:hover, .searchTrigger:hover { background: var(--dashboard-subtle, #f2efff); color: var(--dashboard-accent, #5c43c6); }
+  .searchHeader { padding: 14px 16px; }
+  .searchHeader input, .feedbackDialog select, .feedbackDialog textarea { font-size: 16px; }
+  .searchHeader button, .feedbackHeader button { width: 38px; height: 38px; }
+  .results a { min-height: 46px; }
+  .searchFooter { display: none; }
+  .feedbackFooter button { min-height: 44px; padding: 10px 16px; font-size: 13px; }
 }

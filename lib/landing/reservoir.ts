@@ -1,8 +1,37 @@
 export type Reservoir = { x: number; top: number; bottom: number; radius: number; rim: number };
-export const surfaceSamples = 32;
-export const waterColumns = 30;
-export const waterRows = 18;
+export const surfaceSamples = 20;
+export const waterColumns = 18;
+export const waterRows = 10;
 export type WaterSurface = (x: number, depth: number) => number;
+
+type CachedGradients = {
+  ctx: CanvasRenderingContext2D;
+  left: number;
+  right: number;
+  wall: CanvasGradient;
+  sheen: CanvasGradient;
+};
+let gradientCache: CachedGradients | null = null;
+
+function getHorizontalGradients(ctx: CanvasRenderingContext2D, left: number, right: number) {
+  if (gradientCache && gradientCache.ctx === ctx && gradientCache.left === left && gradientCache.right === right) {
+    return gradientCache;
+  }
+  const wall = ctx.createLinearGradient(left, 0, right, 0);
+  wall.addColorStop(0, "#eee9ff");
+  wall.addColorStop(0.23, "#faf8ff");
+  wall.addColorStop(0.7, "#f5f2ff");
+  wall.addColorStop(1, "#e8e1ff");
+
+  const sheen = ctx.createLinearGradient(left, 0, right, 0);
+  sheen.addColorStop(0, "#fff0");
+  sheen.addColorStop(0.35, "#fff9");
+  sheen.addColorStop(0.7, "#fff5");
+  sheen.addColorStop(1, "#fff0");
+
+  gradientCache = { ctx, left, right, wall, sheen };
+  return gradientCache;
+}
 
 function validReservoir(tank: Reservoir) {
   const { x, top, bottom, radius, rim } = tank;
@@ -10,24 +39,28 @@ function validReservoir(tank: Reservoir) {
     && radius > 0 && rim > 0 && bottom > top;
 }
 
+// Layered soft stroke replaces expensive per-frame Canvas2D shadowBlur Gaussian rasterization.
 export function paintReservoirGlow(ctx: CanvasRenderingContext2D, tank: Reservoir, strength: number, time: number) {
   if (!validReservoir(tank) || !Number.isFinite(strength) || !Number.isFinite(time) || strength < 0.01) return;
   const { x, top, bottom, radius, rim } = tank;
   const pulse = strength * (0.76 + 0.24 * Math.sin(time * 3.2));
   ctx.save();
-  ctx.globalAlpha = pulse;
-  ctx.strokeStyle = "#b28aef";
-  ctx.lineWidth = 1.25;
-  ctx.shadowColor = "#a36bf1";
-  ctx.shadowBlur = 7;
   ctx.beginPath();
   ctx.moveTo(x - radius, top);
   ctx.lineTo(x - radius, bottom);
   ctx.ellipse(x, bottom, radius, rim, 0, Math.PI, 0, true);
   ctx.lineTo(x + radius, top);
-  ctx.stroke();
-  ctx.beginPath();
+  ctx.moveTo(x + radius, top);
   ctx.ellipse(x, top, radius, rim, 0, 0, Math.PI * 2);
+
+  ctx.strokeStyle = "#a36bf1";
+  ctx.globalAlpha = pulse * 0.22;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  ctx.strokeStyle = "#b28aef";
+  ctx.globalAlpha = pulse;
+  ctx.lineWidth = 1.25;
   ctx.stroke();
   ctx.restore();
 }
@@ -43,11 +76,7 @@ export function paintReservoir(ctx: CanvasRenderingContext2D, tank: Reservoir, l
     const depth = edge * Math.sqrt(Math.max(0, 1 - position * position));
     ctx.lineTo(x + radius * position, surfaceY(position, depth));
   };
-  const wall = ctx.createLinearGradient(left, 0, right, 0);
-  wall.addColorStop(0, "#eee9ff");
-  wall.addColorStop(0.23, "#faf8ff");
-  wall.addColorStop(0.7, "#f5f2ff");
-  wall.addColorStop(1, "#e8e1ff");
+  const { wall, sheen } = getHorizontalGradients(ctx, left, right);
 
   ctx.save();
   ctx.beginPath();
@@ -86,11 +115,13 @@ export function paintReservoir(ctx: CanvasRenderingContext2D, tank: Reservoir, l
   ctx.fill();
   ctx.strokeStyle = "#e1d5ff";
   ctx.stroke();
-  // Highlights follow different depths through the water instead of tilting as a single sheet.
+
+  // Highlights follow different depths through the water, reusing one cached sheen gradient.
   ctx.save();
   ctx.clip();
+  ctx.strokeStyle = sheen;
+  ctx.beginPath();
   for (const depth of [-0.57, -0.12, 0.44]) {
-    ctx.beginPath();
     const span = Math.sqrt(1 - depth * depth) * 0.93;
     for (let index = 0; index <= surfaceSamples; index++) {
       const position = (index / surfaceSamples * 2 - 1) * span;
@@ -98,34 +129,30 @@ export function paintReservoir(ctx: CanvasRenderingContext2D, tank: Reservoir, l
       if (index === 0) ctx.moveTo(x + radius * position, y);
       else ctx.lineTo(x + radius * position, y);
     }
-    const sheen = ctx.createLinearGradient(left, 0, right, 0);
-    sheen.addColorStop(0, "#fff0");
-    sheen.addColorStop(0.35, "#fff9");
-    sheen.addColorStop(0.7, "#fff5");
-    sheen.addColorStop(1, "#fff0");
-    ctx.strokeStyle = sheen;
-    ctx.stroke();
   }
+  ctx.stroke();
   ctx.restore();
 
+  ctx.strokeStyle = "#9986cb88";
+  ctx.beginPath();
   for (const band of [0.34, 0.67, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(x, top + (bottom - top) * band, radius, rim, 0, 0, Math.PI);
-    ctx.strokeStyle = "#9986cb88";
-    ctx.stroke();
+    const bandY = top + (bottom - top) * band;
+    ctx.moveTo(right, bandY);
+    ctx.ellipse(x, bandY, radius, rim, 0, 0, Math.PI);
   }
+  ctx.stroke();
+
   ctx.fillStyle = "#ffffff72";
   ctx.fillRect(left + radius * 0.18, top, radius * 0.12, bottom - top);
   ctx.restore();
+
   ctx.strokeStyle = "#a795d1";
   ctx.beginPath();
   ctx.moveTo(left, top);
   ctx.lineTo(left, bottom);
   ctx.ellipse(x, bottom, radius, rim, 0, Math.PI, 0, true);
   ctx.lineTo(right, top);
-  ctx.stroke();
-  ctx.beginPath();
+  ctx.moveTo(right, top);
   ctx.ellipse(x, top, radius, rim, 0, 0, Math.PI * 2);
   ctx.stroke();
 }
-

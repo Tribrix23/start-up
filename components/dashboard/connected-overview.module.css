@@ -117,13 +117,19 @@
 @keyframes chartReveal { from { opacity: .2; } to { opacity: 1; } }
 @media (max-width: 1100px) { .summary { grid-template-columns: minmax(0,1fr); } .barPanels { grid-template-columns: minmax(0,1fr); } .tabs button { padding: 18px; } }
 @media (max-width: 600px) {
-  .facts { gap: 18px 12px; } .facts > div { gap: 8px; } .factIcon { width: 32px; height: 32px; }
+  .summary { gap: 20px; min-height: 0; }
+  .identity { gap: 18px; }
+  .facts { gap: 14px 12px; } .facts > div { gap: 10px; } .factIcon { width: 34px; height: 34px; }
+  .metricTools { flex-wrap: wrap; gap: 8px; }
   .topology { padding: 18px; } .primaryDatabase { padding: 14px; } .primaryDatabase > div { flex-wrap: wrap; }
-  .tabs { grid-template-columns: minmax(0,1fr); } .tabs button { padding: 16px 20px; } .tabs button + button { border-left: 0; border-top: 1px solid var(--dashboard-border,#e2e8f0); }
-  .tabs strong { font-size: 22px; } .chartPanel, .panel { padding: 20px 16px; } .chart { gap: 10px; } .ticks { width: 32px; }
+  .tabs { grid-template-columns: minmax(0,1fr); } .tabs button { padding: 16px; } .tabs button + button { border-left: 0; border-top: 1px solid var(--dashboard-border,#e2e8f0); }
+  .tabs strong { font-size: 22px; } .chartPanel, .panel { padding: 18px 16px; } .chart { gap: 10px; } .ticks { width: 32px; }
   .times { padding-left: 42px; font-size: 8px; } .times span:nth-child(even) { display: none; }
-  .health > .panelHeader { padding-inline: 16px; } .health th, .health td { padding: 12px 16px; }
+  .health > .panelHeader { padding-inline: 16px; flex-wrap: wrap; } .health th, .health td { padding: 12px 14px; }
   .bars { gap: 8px; } .barColumn small { font-size: 7px; }
+}
+@media (max-width: 420px) {
+  .facts { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .chartLine, .refreshSpinning { animation: none; } }
 

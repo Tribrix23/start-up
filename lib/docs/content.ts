@@ -12,10 +12,37 @@ export const frameworks = [
 ] as const;
 
 export const coreGuides = [
-  { id: "topology", title: "Cluster Topology", description: "Configure replication modes and regional failover.", paragraphs: ["Create a cluster configuration from your dashboard, then open its workspace. Databases lists the independently hosted instances associated with that cluster.", "Use Connect database to choose a provider adapter and enter either a connection URI or host credentials. In this UI preview, credentials are not sent or saved and connectivity is not tested.", "Topology shows the orchestration canvas. Sharding, replication, routing, and resilience have dedicated tabs under Policies. Live linking and policy execution require a backend connection service."] },
-  { id: "authentication", title: "Authentication & Tokens", description: "Manage scoped service keys and client sessions.", paragraphs: ["Account and cluster screens are currently interface previews. The user ID in a route is a navigation reference and does not provide authentication or authorization.", "Cluster Settings includes Security and API Keys. Development and production key tables are separate; this preview does not generate usable keys or enforce database transport settings.", "Keep database credentials and privileged service tokens on a trusted server. Never place them in browser bundles, mobile app resources, public repositories, URLs, or shared screenshots."] },
-  { id: "api", title: "REST & Realtime API", description: "Query schemas and subscribe to row-level streams.", paragraphs: ["Data Workspace contains Explorer, SQL, and Schema tabs. SQL execution stays disabled until a real target database and execution service are available.", "The current interface does not expose a live REST or realtime API. Endpoint contracts, authentication scopes, and streaming capabilities need to be documented when those services are implemented.", "Monitoring and Logs & Alerts provide empty states for telemetry and events. Sample observations shown through the connected design preview are fixtures, not live database measurements."] },
+  {
+    id: "topology",
+    title: "Cluster Topology",
+    description: "Connect TLS-verified databases and define orchestration policies.",
+    paragraphs: [
+      "Create a cluster from your dashboard, then open its workspace. Databases registers independently hosted PostgreSQL / AWS RDS, Neon, Supabase, and MongoDB Atlas instances via connection URI or host credentials.",
+      "Connection tests perform live authentication over mandatory TLS 1.2+ with certificate and hostname verification. Saved credentials are encrypted with AES-256-GCM on the server and are never returned to the browser.",
+      "Topology provides the visual orchestration canvas for linking compatible databases into Sharding, Replication, Routing, and Resilience policies. Manage active policies under Policies and schedule read-only health checks under Automation.",
+    ],
+  },
+  {
+    id: "authentication",
+    title: "Authentication & Tokens",
+    description: "Manage sessions, MFA, scoped cluster API keys, and access tokens.",
+    paragraphs: [
+      "Dashboard accounts use server-side session cookies with email verification, optional MFA (authenticator app, passkeys, email codes, and recovery codes), and per-device session revocation in Account Settings.",
+      "Cluster Settings → API Keys generates scoped development and production cluster keys (shown once and stored as SHA-256 hashes), while Account Settings → Access Tokens issues scoped personal access tokens. Keys honor cluster CIDR allowlists, pause state, and destructive-action MFA rules.",
+      "Keep database credentials and privileged API keys strictly on a trusted server. Never embed them in browser bundles, mobile app resources, public repositories, URLs, or shared screenshots.",
+    ],
+  },
+  {
+    id: "api",
+    title: "REST & Sharding API",
+    description: "Route cluster operations, inspect health metrics, and configure sharding.",
+    paragraphs: [
+      "Authenticated cluster endpoints under /api/clusters/{clusterId} manage cluster settings, database verification, topology graphs, automation rules, and table/collection sharding runtimes.",
+      "Overview tracks verified connection-check latency, storage size snapshots, and aggregate PostgreSQL metrics (pg_stat_statements and pg_stat_replication) when exposed by your provider without reading query text.",
+      "Data Workspace includes Explorer, SQL, and Schema views. Direct public query execution and realtime row-level streaming are separate gateway capabilities and remain disabled until a query gateway is configured.",
+    ],
+  },
 ] as const;
 
-export const agentSnippet = "Help me get set up with Pollybase. Do the following:\n1. Open the dashboard and create a cluster configuration draft.\n2. Review the provider and connection options in Databases.\n3. Explore Topology and Policies. Do not transmit credentials until a verified backend connection service is available.";
-export const cliSnippet = "npm install @pollybase/cli --save-dev\nnpx pollybase cluster init prod-us-east --mode=raid1";
+export const agentSnippet = "Help me set up Pollybase for my project:\n1. Sign in to the dashboard and create a cluster.\n2. Register and verify your TLS-enabled databases under Databases.\n3. Configure Topology policies, Automation health checks, and scoped API keys under Cluster Settings.";
+export const cliSnippet = "npm install @pollybase/cli --save-dev\nnpx pollybase cluster init prod-us-east --mode=mirrored";

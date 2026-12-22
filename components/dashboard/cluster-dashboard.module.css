@@ -73,13 +73,34 @@
 .cli > div { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--dashboard-border, #e2e8f0); border-radius: 5px; background: var(--dashboard-surface, #fafbfd); }
 .cli code { font: 10px var(--font-geist-mono), monospace; overflow-wrap: anywhere; }
 .cli > div button { color: var(--dashboard-accent, #7964ca); display: grid; place-items: center; }
-@media (max-width: 760px) { .header { padding: 0 16px; } .pageLabel, .separator, .accountButton b { display: none; } .identity, .actions { gap: 6px; } .main { padding: 40px 20px; } .title { align-items: flex-start; gap: 10px; flex-direction: column; } .hero { grid-template-columns: 1fr; } .heroContent { padding: 28px 24px; } .preview { border-left: 0; border-top: 1px solid var(--dashboard-border, #e2e8f0); min-height: 210px; } .preview svg { max-width: 245px; } .blueprints > div { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
-  .page { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
-  .shortcutDock { position: fixed; z-index: 40; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; justify-content: center; gap: 4px; width: max-content; max-width: calc(100vw - 32px); padding: 7px; border: 1px solid var(--dashboard-border, #e3dff0); border-radius: 20px; background: #ffffffed; backdrop-filter: blur(16px); box-shadow: 0 8px 30px #3423651c, 0 2px 6px #3423650a; }
-  .shortcutDock .iconButton { display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 76px; height: 50px; border: 0; border-radius: 13px; color: var(--dashboard-muted, #647084); }
-  .shortcutDock .iconButton > span { display: block; font-size: 10px; line-height: 12px; }
-  .shortcutDock .iconButton:hover { background: var(--dashboard-surface, #f2efff); color: var(--dashboard-accent, #5c43c6); }
+  .header { padding: 0 14px; gap: 10px; }
+  .pageLabel, .separator, .accountButton b { display: none; }
+  .identity, .actions { gap: 8px; }
+  .accountButton { min-height: 40px; padding: 4px 8px 4px 6px; border-radius: 8px; }
+  .accountMenu { width: min(260px, calc(100vw - 24px)); min-width: 0; max-height: calc(100dvh - 80px); overflow-y: auto; }
+  .accountLinks button, .accountLinks a, .appearance button, .signOut { min-height: 44px; font-size: 13px; }
+  .main { padding: 32px 16px; }
+  .title { align-items: flex-start; gap: 10px; flex-direction: column; }
+  .hero { grid-template-columns: 1fr; }
+  .heroContent { padding: 24px 20px; }
+  .heroActions { width: 100%; }
+  .heroActions > a, .heroActions button { min-height: 44px; flex: 1 1 140px; }
+  .preview { border-left: 0; border-top: 1px solid var(--dashboard-border, #e2e8f0); min-height: 200px; padding: 20px; }
+  .preview svg { max-width: 245px; }
+  .blueprints > div { grid-template-columns: 1fr; }
+  .dialog input, .dialog select, .confirmInput { font-size: 16px; }
+  .signOutCancel, .signOutConfirm, .formActions button { min-height: 44px; padding: 10px 16px; }
+  .signOutHeader button { width: 38px; height: 38px; }
+  .cardActions summary { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; }
+  .cardDropdown a, .cardDropdown button { min-height: 42px; display: flex; align-items: center; }
+}
+@media (max-width: 760px) {
+  .page { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .shortcutDock { position: fixed; z-index: 40; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: min(276px, calc(100vw - 24px)); padding: 6px; border: 1px solid var(--dashboard-border, #e3dff0); border-radius: 18px; background: #fffffff0; backdrop-filter: blur(16px); box-shadow: 0 8px 28px #3423651a, 0 2px 6px #3423650a; }
+  .shortcutDock .iconButton { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; width: 100%; min-width: 0; height: 48px; border: 0; border-radius: 12px; color: var(--dashboard-muted, #647084); }
+  .shortcutDock .iconButton > span { display: block; font-size: 11px; line-height: 13px; font-weight: 500; }
+  .shortcutDock .iconButton:hover { background: var(--dashboard-subtle, #f2efff); color: var(--dashboard-accent, #5c43c6); }
 }
 .page[data-theme="dark"] {
   color-scheme: dark;

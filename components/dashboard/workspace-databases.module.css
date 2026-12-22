@@ -19,7 +19,17 @@
 .providerName { display: inline-flex; align-items: center; gap: 8px; }
 .adapters p { color: var(--dashboard-muted,#64748b); font-size: 13px; line-height: 18px; margin-top: 4px; }
 @media (max-width: 1100px) { .adapters > div { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@media (max-width: 600px) { .adapters > div { grid-template-columns: 1fr; } .empty { padding: 28px 18px; } .header > .primary { min-height: 44px; } }
+@media (max-width: 760px) {
+  .header { gap: 12px; padding-bottom: 18px; }
+  .title h1 { font-size: 22px; line-height: 28px; }
+  .header > .primary { min-height: 44px; width: 100%; }
+  .empty { padding: 24px 16px; }
+  .empty > .primary { min-height: 44px; width: 100%; max-width: 280px; }
+  .table th { padding: 10px 12px; }
+  .table td { padding: 12px; }
+  .table button { min-height: 38px; padding: 8px 12px; }
+}
+@media (max-width: 600px) { .adapters > div { grid-template-columns: 1fr; } }
 
 .primary:focus-visible { outline: 2px solid var(--dashboard-accent,#4f46e5); outline-offset: 2px; }
 

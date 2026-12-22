@@ -33,5 +33,14 @@
 .blueprintPreview { border-top: 1px solid var(--dashboard-border, #e2e8f0); background: radial-gradient(var(--dashboard-border, #dfd9ee) .8px, transparent 1px) 0 0 / 16px 16px, var(--dashboard-surface, #fcfbff); padding: 12px 24px 20px; }
 .blueprintPreview svg { display: block; width: 100%; height: auto; max-height: 240px; }
 .blueprintPreview > div { display: flex; justify-content: center; gap: 8px 16px; flex-wrap: wrap; color: var(--dashboard-muted, #9686b1); font-size: 10px; }
-@media (max-width: 600px) { .main { padding: 28px 16px; align-items: flex-start; } .row, .contextRow { grid-template-columns: 1fr; gap: 10px; } .row > label { padding-top: 0; } .row, .intro, .optional { padding: 20px; } .footer { padding: 16px 20px; } }
+@media (max-width: 600px) {
+  .main { padding: 20px 16px; align-items: flex-start; }
+  .row, .contextRow { grid-template-columns: 1fr; gap: 10px; }
+  .row > label { padding-top: 0; }
+  .row, .intro, .optional { padding: 18px 16px; }
+  .form input, .form select { font-size: 16px; min-height: 44px; }
+  .password button { width: 40px; right: 2px; }
+  .footer { padding: 14px 16px; flex-wrap: wrap; }
+  .cancel, .submit { min-height: 44px; flex: 1 1 120px; }
+}
 @media (prefers-reduced-motion: reduce) { .disclosure svg { transition: none; } }
