@@ -24,7 +24,7 @@ export default function DatabaseOverviewCanvas({databases,graph,topologyHref,una
  const top=points.length?Math.min(...points.map(p=>p.y-90),...links.map(link=>link.label.y-95)):0;
  const right=points.length?Math.max(...points.map(p=>p.x+380),...links.map(link=>link.label.x+180)):1,bottom=points.length?Math.max(...points.map(p=>p.y+160),...links.map(link=>link.label.y+115)):1;
  const fitScale=Math.min(1,Math.max(0,size.width-48)/(right-left),Math.max(0,size.height-64)/(bottom-top));
- const scale=view.zoom??Math.max(.85,fitScale);
+ const scale=view.zoom??Math.max(size.width < 600 ? .15 : .85,fitScale);
  function zoom(next:number){setView(current=>({...current,zoom:Math.min(2,Math.max(.15,next))}));}
  const x=(size.width-(right-left)*scale)/2-left*scale,y=32+(size.height-32-(bottom-top)*scale)/2-top*scale;
  return <div className={styles.preview} ref={viewport} style={{backgroundPosition:`${view.x}px ${view.y}px`}} role="region" tabIndex={0} aria-label="Topology preview. Drag to pan; use arrow keys to explore." data-panning={panning}

@@ -40,9 +40,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Compiled Go backend
-/backend/*.exe
-/backend/pollybase-server
+# Local backend source and build artifacts
+/backend/
 
 /public/downloads/*
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import {Toaster,toast} from "sonner";
 import runtimeStyles from "./sharding-runtime-panel.module.css";
-import { ArrowsClockwise, Columns, Path, ShieldCheck } from "@phosphor-icons/react";
+import { ArrowsClockwise, CaretDown, Columns, Path, ShieldCheck } from "@phosphor-icons/react";
 import { type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import { compatibleAdapters, type TopologyGraph } from "@/lib/clusters/topology";
 import PolicySkeleton from './policy-skeleton';
@@ -72,13 +72,13 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
     {!ready ? !loadError && <PolicySkeleton/> : categories.map(({ id: categoryId, Icon, label, description }, index) => {
       const policies = graph.edges.filter(edge => edge.type === categoryId);
       return <section key={categoryId} role="tabpanel" id={`${id}-panel-${categoryId}`} aria-labelledby={`${id}-tab-${categoryId}`} tabIndex={0} hidden={selected !== index} className={policies.length ? styles.list : styles.panel}>
-        {policies.length ? policies.map(edge => <article key={edge.id} className={styles.draft}>
-          <div className={styles.draftHeader}><span className={styles.icon} data-busy={['importing','rebalancing'].includes(live[edge.id]?.state??'')}><span className={styles.iconGlyph}><Icon size={20}/></span><span className={styles.iconSpinner}><MigrationSpinner size={20}/></span></span><div><h2>{edge.name}</h2>{<span className={styles.badge}>{edge.draft||edge.type!=="sharding"?"Draft · Not deployed":live[edge.id]===undefined?"Checking runtime…":({none:"Draft · Not deployed",importing:"Preparing table…","needs-review":"Needs attention",rebalancing:"Live · Rebalancing",ready:"Legacy document collection","table-ready":"Active · Table sharding"})[live[edge.id].state]}</span>}</div></div>
+        {policies.length ? policies.map(edge => <details key={edge.id} className={styles.draft}>
+          <summary className={styles.draftHeader}><span className={styles.icon} data-busy={['importing','rebalancing'].includes(live[edge.id]?.state??'')}><span className={styles.iconGlyph}><Icon size={20}/></span><span className={styles.iconSpinner}><MigrationSpinner size={20}/></span></span><span className={styles.policyTitle}><span>{edge.name}</span>{<span className={styles.badge}>{edge.draft||edge.type!=="sharding"?"Draft · Not deployed":live[edge.id]===undefined?"Checking runtime…":({none:"Draft · Not deployed",importing:"Preparing table…","needs-review":"Needs attention",rebalancing:"Live · Rebalancing",ready:"Legacy document collection","table-ready":"Active · Table sharding"})[live[edge.id].state]}</span>}</span><CaretDown aria-hidden="true" size={16} className={styles.caret}/></summary>
           <div className={styles.endpoints}>{[...new Set([edge.source, edge.target,...edge.targets??[]])].map((nodeId, i) => { const node = nodes.find(item => item.id === nodeId); return <div key={nodeId}>{edge.type!=="sharding"&&i === 1 && <span aria-hidden="true">→</span>}<DatabaseProviderIcon adapter={node?.adapter ?? ""} size={18} /><strong>{node?.name ?? "Disconnected database"}</strong><small>{edge.type==="sharding"?"Member":i === 0 ? "Source" : "Target"}</small></div>; })}</div>
           {edge.description && <p>{edge.description}</p>}
           <dl className={styles.settings}>{Object.entries(edge.settings ?? {}).map(([key, value]) => <div key={key}><dt>{{ strategy: "Strategy", key: "Shard key", shards: "Planned databases", mode: "Mode", intervalSeconds: "Check interval (seconds)", failureThreshold: "Failure threshold", readWeight: "Read weight (%)" }[key] ?? key}</dt><dd>{String(value)}</dd></div>)}</dl>
           {edge.type==="sharding"&&!edge.draft&&<ShardingRuntimePanel clusterId={clusterId} policyId={edge.id} policyName={edge.name} policyNodes={[...new Set([edge.source,edge.target,...edge.targets??[]])]} strategy={edge.settings?.strategy??"hash"} databases={nodes} onStatus={onRuntime}/>}
-        </article>) : <><span className={styles.icon}><Icon size={20} /></span><div><h2>No {label.toLowerCase()} policies yet</h2><p>{description}</p></div>{compatiblePair ? <Link className={styles.primary} href={topologyHref}>Create in Topology</Link> : <><p>Connect two compatible database instances to create a policy.</p><Link className={styles.primary} href={databasesHref}>Connect database</Link></>}</>}
+        </details>) : <><span className={styles.icon}><Icon size={20} /></span><div><h2>No {label.toLowerCase()} policies yet</h2><p>{description}</p></div>{compatiblePair ? <Link className={styles.primary} href={topologyHref}>Create in Topology</Link> : <><p>Connect two compatible database instances to create a policy.</p><Link className={styles.primary} href={databasesHref}>Connect database</Link></>}</>}
       </section>;
     })}
 

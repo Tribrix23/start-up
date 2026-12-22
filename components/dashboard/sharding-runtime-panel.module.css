@@ -70,7 +70,7 @@
 .manageDialog .databaseSection{padding:0;border:0;margin:0;}
 .manageDialog .databaseSection>h3,.sectionLabel{padding:0;font-size:12px;font-weight:600;}
 .manageDialog .databaseSection>p{margin:5px 0 14px;font-size:12px;}
-.databaseChoices{display:grid;grid-template-columns:1fr;gap:8px;}
+.databaseChoices{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-height:min(208px,25dvh);overflow-y:auto;overscroll-behavior-y:contain;}
 .manageDialog .databaseChoice{display:flex;align-items:center;gap:9px;padding:12px;margin:0;border:1px solid var(--dashboard-border,#e2e8f0);border-radius:8px;cursor:pointer;transition:border-color 150ms ease,background 150ms ease;}
 .manageDialog .databaseChoice[data-selected="true"]{border-color:#c7c2ff;background:var(--dashboard-accent-soft,#f5f3ff);}
 .databaseChoice>span{flex:1;overflow-wrap:anywhere;}
