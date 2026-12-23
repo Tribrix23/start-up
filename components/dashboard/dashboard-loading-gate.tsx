@@ -14,13 +14,13 @@ export function DashboardReady(){
 
 export default function DashboardLoadingGate({children}:{children:ReactNode}){
  const pathname=usePathname();
- // The dashboard layout persists across internal navigation. Only its initial
- // cluster-list entry gets the welcome screen, including a cached route entry.
+ // The dashboard layout persists across internal navigation. Show the brand
+ // animation on its initial entry, including a refresh of a nested workspace.
  const [entryPath]=useState(pathname);
  const [ready,setReady]=useState(false),[complete,setComplete]=useState(false);
  const markReady=useCallback(()=>setReady(true),[]);
  const finish=useCallback(()=>setComplete(true),[]);
- const showing=!complete&&entryPath===pathname&&/^\/dashboard\/[^/]+\/cluster\/?$/.test(entryPath);
+ const showing=!complete&&entryPath===pathname&&/^\/dashboard(?:\/|$)/.test(entryPath);
  useEffect(()=>{
   if(!showing||ready)return;
   // A missing readiness marker (for example a not-found response) must never

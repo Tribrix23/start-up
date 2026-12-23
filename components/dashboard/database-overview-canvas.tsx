@@ -3,9 +3,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowsOut, Minus, Plus, CornersOut } from '@phosphor-icons/react';
+import { ArrowsOut } from '@phosphor-icons/react';
 import { databaseProviderLabels, formatDatabaseBytes, type RegisteredDatabase } from '@/lib/clusters/database-overview';
 import { layoutTopology, topologyLinkGeometry, type TopologyGraph } from '@/lib/clusters/topology';
+import useCanvasWheel,{zoomCanvas} from "./use-canvas-wheel";
 import DatabaseProviderIcon from './database-provider-icon';
 import styles from './topology-preview.module.css';
 
@@ -25,8 +26,13 @@ export default function DatabaseOverviewCanvas({databases,graph,topologyHref,una
  const right=points.length?Math.max(...points.map(p=>p.x+380),...links.map(link=>link.label.x+180)):1,bottom=points.length?Math.max(...points.map(p=>p.y+160),...links.map(link=>link.label.y+115)):1;
  const fitScale=Math.min(1,Math.max(0,size.width-48)/(right-left),Math.max(0,size.height-64)/(bottom-top));
  const scale=view.zoom??Math.max(size.width < 600 ? .15 : .85,fitScale);
- function zoom(next:number){setView(current=>({...current,zoom:Math.min(2,Math.max(.15,next))}));}
  const x=(size.width-(right-left)*scale)/2-left*scale,y=32+(size.height-32-(bottom-top)*scale)/2-top*scale;
+ useCanvasWheel(viewport,(delta,point)=>{if(!graph)return;setView(current=>{
+  const oldScale=current.zoom??scale;
+  const origin=(z:number)=>({x:(size.width-(right-left)*z)/2-left*z,y:32+(size.height-32-(bottom-top)*z)/2-top*z});
+  const base=origin(oldScale),next=zoomCanvas({x:base.x+current.x,y:base.y+current.y,scale:oldScale},point,delta,.15,2),nextBase=origin(next.scale);
+  return {zoom:next.scale,x:next.x-nextBase.x,y:next.y-nextBase.y};
+ });});
  return <div className={styles.preview} ref={viewport} style={{backgroundPosition:`${view.x}px ${view.y}px`}} role="region" tabIndex={0} aria-label="Topology preview. Drag to pan; use arrow keys to explore." data-panning={panning}
   onPointerDown={event=>{if(!graph||event.button!==0||(event.target as Element).closest('a,button'))return;event.preventDefault();event.currentTarget.focus({preventScroll:true});drag.current={pointer:event.pointerId,x:event.clientX,y:event.clientY,left:view.x,top:view.y};event.currentTarget.setPointerCapture(event.pointerId);setPanning(true);}}
   onPointerMove={event=>{const point=drag.current;if(!point||point.pointer!==event.pointerId)return;setView(current=>({...current,x:point.left+event.clientX-point.x,y:point.top+event.clientY-point.y}));}}
@@ -34,7 +40,6 @@ export default function DatabaseOverviewCanvas({databases,graph,topologyHref,una
   onPointerCancel={()=>{drag.current=null;setPanning(false);}}
   onLostPointerCapture={()=>{drag.current=null;setPanning(false);}}
   onKeyDown={event=>{if(event.target!==event.currentTarget)return;const delta:Record<string,[number,number]>={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]};if(delta[event.key]){event.preventDefault();const [dx,dy]=delta[event.key];setView(current=>({...current,x:current.x+dx,y:current.y+dy}));}else if(event.key==='Home'){event.preventDefault();setView({zoom:fitScale,x:0,y:0});}}}>
-  <div className={styles.controls} role="group" aria-label="Preview zoom"><button type="button" disabled={!graph||scale<=.15} title="Zoom out" aria-label="Zoom out preview" onClick={()=>zoom(scale/1.2)}><Minus size={15}/></button><span>{Math.round(scale*100)}%</span><button type="button" disabled={!graph||scale>=2} title="Zoom in" aria-label="Zoom in preview" onClick={()=>zoom(scale*1.2)}><Plus size={15}/></button><button type="button" disabled={!graph} title="Fit topology" aria-label="Fit topology preview" onClick={()=>setView({zoom:fitScale,x:0,y:0})}><CornersOut size={15}/></button></div>
   <Link className={styles.open} href={topologyHref}><ArrowsOut size={13}/>Open topology</Link>
   {!graph?<div className={styles.loading} role="status" aria-busy={!unavailable}>{unavailable?'Topology unavailable. Retrying automatically.':<><span/><span/><span/></>}</div>:<div className={styles.world} style={{transform:`translate(${x+view.x}px,${y+view.y}px) scale(${scale})`,visibility:size.width?'visible':'hidden'}}>
    <svg className={styles.links} width={Math.max(1,right)} height={Math.max(1,bottom)} aria-hidden="true"><defs><marker id={marker} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7367ed"/></marker></defs>{links.flatMap(({edge,segments})=>segments.map((path,index)=><path key={`${edge.id}-${index}`} d={path} stroke="#7367ed" strokeWidth="2" fill="none" markerEnd={edge.type==='sharding'?undefined:`url(#${marker})`}/>))}</svg>

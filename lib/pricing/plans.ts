@@ -4,53 +4,56 @@ export type BusinessTier = "basic" | "pro";
 export const developer = {
   name: "Developer", description: "For solo engineers testing multi-provider clusters.",
   price: { monthly: 0, annual: 0 }, action: "Start free",
-  features: ["2 connected databases", "Sharding & 1 active topology", "Query Studio (read & explain)", "Community support"],
+  features: ["2 clusters · 2 connected databases", "1 sharded table · 1 active topology", "2 active automations", "Migrations & data backups not included", "Query Studio (read & explain)", "Community support"],
 };
 
 export const pro = {
   name: "Pro", description: "Everything in Developer, plus migrations and production scale.",
   price: { monthly: 22, annual: 20 }, action: "Start 7-day trial",
-  features: ["Everything in Developer", "Database migrations & cutover", "15 connected databases · 5 topologies", "Sync replication & lag alerts"],
+  features: ["Everything in Developer, plus", "4 clusters · 15 connected databases", "3 sharded tables · 5 active topologies", "2 tables per migration · 1 retained backup", "4 active automations", "Sync replication & lag alerts"],
 };
 
 export const business = {
   basic: {
     name: "Business Basic", description: "Everything in Pro, with faster sharding and account sharing.",
     price: { monthly: 49, annual: 44 }, action: "Choose Business Basic",
-    features: ["Everything in Pro", "2× as many connected databases as Pro", "Migrations & faster sharding", "Share with 1 account (+ paid seats)"],
+    features: ["Everything in Pro, plus", "8 clusters · 30 connected databases", "6 sharded tables · 10 active topologies", "4 tables per migration · 2 retained backups", "8 active automations · faster sharding", "Share with 1 account (+ paid seats)"],
   },
   pro: {
-    name: "Business Pro", description: "More databases, expanded AI tokens, and 24/7 personal support.",
-    price: { monthly: 99, annual: 89 }, action: "Choose Business Pro",
-    features: ["5× as many connected databases as Business Basic", "AI integration with higher token limits", "24/7 personal customer support", "2 free team seats included"],
+    name: "Business Pro", description: "More capacity for growing teams, with priority support during business hours.",
+    price: { monthly: 200, annual: 180 }, action: "Choose Business Pro",
+    features: ["16 clusters · 60 connected databases", "12 sharded tables · 20 active topologies", "8 tables per migration · 4 retained backups", "16 active automations", "AI integration with higher token limits", "Priority business-hours support · 2 free team seats"],
   },
 } satisfies Record<BusinessTier, typeof pro>;
 
 export const enterprise = {
   name: "Enterprise", description: "For regulated teams needing VPC isolation and SLAs.",
   price: null, action: "Contact sales",
-  features: ["Custom databases & regions", "Private VPC & mTLS enforcement", "99.99% uptime SLA", "Dedicated DBRE channel"],
+  features: ["Custom cluster & database limits", "Custom sharding, migration & backup limits", "Custom automation capacity", "Private VPC & mTLS enforcement", "99.99% uptime SLA", "Dedicated DBRE channel"],
 };
 
 export const comparison = [
   { title: "Infrastructure & Topologies", rows: [
-    ["Connected databases", "2", "15", "2× Pro", "5× Business Basic", "Custom"],
-    ["Active topologies", "1", "5", "Unlimited", "Unlimited", "Custom"],
+    ["Clusters", "2", "4", "8", "16", "Custom"],
+    ["Connected databases", "2", "15", "30", "60", "Custom"],
+    ["Active topologies", "1", "5", "10", "20", "Custom"],
+    ["Sharded tables", "1 table", "3 tables", "6 tables", "12 tables", "Custom"],
     ["Sharding & placement", "Included", "Included", "Faster sharding", "Faster sharding", "Dedicated"],
     ["Multi-provider federation", "—", "Included", "Included", "Included", "Included"],
   ] },
-  { title: "Replication, Migrations & Warehouses", rows: [
-    ["Database migrations & cutover", "—", "Included", "Included", "Included", "Included"],
+  { title: "Replication, Migrations & Recovery", rows: [
+    ["Tables per migration", "Not included", "2 tables", "4 tables", "8 tables", "Custom"],
+    ["Retained data backups", "Not included", "1 backup", "2 backups", "4 backups", "Custom"],
     ["Replication & failover", "Async only", "Sync + alerts", "Guarded failover", "Guarded failover", "Multi-region SLA"],
-    ["Warehouse sync volume", "—", "10M rows/mo", "50M rows/mo", "250M rows/mo", "Custom"],
+    ["Warehouse sync volume", "—", "10M rows/mo", "50M rows/mo", "100M rows/mo", "Custom"],
   ] },
-  { title: "Query Studio & AI", rows: [
-    ["Query Studio", "Read & explain", "Full + history", "Full + team shared", "Full + team shared", "Custom"],
+  { title: "Automation", rows: [
+    ["Active automations", "2", "4", "8", "16", "Custom"],
   ] },
   { title: "Team, Security & Support", rows: [
     ["Team seats & sharing", "1 seat", "1 seat", "Share with 1 account (+ paid)", "2 free seats", "Custom"],
-    ["Customer-hosted VPC agents", "—", "1 agent", "5 agents", "15 agents", "Custom + mTLS"],
+    ["Customer-hosted VPC agents", "—", "1 agent", "5 agents", "10 agents", "Custom + mTLS"],
     ["SAML SSO & audit logs", "—", "—", "Included", "Included", "Custom retention"],
-    ["Support & response SLA", "Community", "Email (24h)", "Priority (4h)", "24/7 personal", "24/7 DBRE"],
+    ["Support & response SLA", "Community", "Email (24h)", "Priority (4h)", "Priority (4h, business hours)", "24/7 DBRE"],
   ] },
 ];

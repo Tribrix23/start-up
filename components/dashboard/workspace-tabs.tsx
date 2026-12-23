@@ -1,10 +1,25 @@
 "use client";
 
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState, useSyncExternalStore } from "react";
 import styles from "./workspace-policies.module.css";
 
-export default function WorkspaceTabs({ label, items }: { label: string; items: { id: string; label: string; content: ReactNode; className?: string }[] }) {
-  const [selected, setSelected] = useState(0);
+const urlEvent = "pollybase:workspace-tab";
+function subscribeURL(notify:()=>void) {
+  window.addEventListener("popstate",notify);
+  window.addEventListener(urlEvent,notify);
+  return ()=>{window.removeEventListener("popstate",notify);window.removeEventListener(urlEvent,notify)};
+}
+export default function WorkspaceTabs({ label, items, urlKey }: { label: string; urlKey?:string; items: { id: string; label: string; content: ReactNode; className?: string }[] }) {
+  const [local, setLocal] = useState(0);
+  const option=useSyncExternalStore(subscribeURL,()=>urlKey?new URLSearchParams(window.location.search).get(urlKey)??"":"",()=>"");
+  const selected=urlKey?Math.max(0,items.findIndex(item=>item.id===option)):local;
+  function setSelected(index:number){
+    if(!urlKey){setLocal(index);return;}
+    const url=new URL(window.location.href);
+    url.searchParams.set(urlKey,items[index].id);
+    window.history.pushState(null,"",url);
+    window.dispatchEvent(new Event(urlEvent));
+  }
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   return <>

@@ -75,3 +75,18 @@
   .trigger:hover [data-part] { stroke-dasharray: none; }
   .trigger:hover [data-part=policy-flow], .trigger:hover [data-part=energy-flow], .trigger:hover [data-part=table-scan], .trigger:hover [data-part=book-page] { opacity: 0; }
 }
+
+@media (hover:hover) and (pointer:fine) {
+ .trigger:hover [data-part=insert-row] {animation:insertRowMotion 1000ms ease-in-out infinite;}
+ .trigger:hover [data-part=insert-column] {animation:insertColumnMotion 1000ms ease-in-out infinite;}
+ .trigger:hover [data-part=import-arrow] {animation:importArrowMotion 1000ms ease-in-out infinite;}
+}
+.trigger:focus-visible [data-part=insert-row] {animation:insertRowMotion 1000ms ease-in-out infinite;}
+.trigger:focus-visible [data-part=insert-column] {animation:insertColumnMotion 1000ms ease-in-out infinite;}
+.trigger:focus-visible [data-part=import-arrow] {animation:importArrowMotion 1000ms ease-in-out infinite;}
+@keyframes insertRowMotion {50% {transform:translateY(2px);opacity:.6}}
+@keyframes insertColumnMotion {50% {transform:translateX(2px);opacity:.6}}
+@keyframes importArrowMotion {0%,100%{transform:translateY(-1px)}50%{transform:translateY(2px);opacity:.55}}
+@media(prefers-reduced-motion:reduce){
+ .trigger:is(:hover,:focus-visible) :is([data-part=insert-row],[data-part=insert-column],[data-part=import-arrow]) {animation:none;transform:none}
+}

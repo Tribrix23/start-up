@@ -27,6 +27,20 @@ export function groupTables(catalogs: {source: Source; tables: Table[]}[]) {
   return [...groups.values()].sort((a,b) => a.schema.localeCompare(b.schema) || a.name.localeCompare(b.name));
 }
 
+// Keep unrelated group objects intact so adding a sidebar entry does not
+// restart the selected table's row request or discard its local state.
+export function mergeTableGroups(existing:Group[],incoming:Group[]):Group[]{
+  const merged=new Map(existing.map(group=>[group.key,group]));
+  for(const group of incoming){
+    const previous=merged.get(group.key);
+    merged.set(group.key,previous?{...previous,sources:[...new Map([...previous.sources,...group.sources].map(source=>[source.id,source])).values()],columns:previous.columns.map(column=>{
+      const next=group.columns.find(item=>item.name===column.name)!;
+      return {...column,primary:column.primary&&next.primary,foreign:column.foreign||next.foreign,foreignSources:[...new Set([...column.foreignSources??[],...next.foreignSources??[]])]};
+    })}:group);
+  }
+  return [...merged.values()].sort((a,b)=>a.schema.localeCompare(b.schema)||a.name.localeCompare(b.name));
+}
+
 export function alignRows(group: Group, page: Page) {
   if (signature(page.table) !== group.key) throw Error("Columns changed. Refresh Explorer.");
   const positions = new Map(page.table.columns.map((c,i) => [c.name,i]));

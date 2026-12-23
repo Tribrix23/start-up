@@ -47,7 +47,7 @@ export default function WorkspaceLaunch({ ready=false,onComplete }: { ready?:boo
 
   return <main className={`${styles.screen} ${exiting ? styles.exiting : ""}`} aria-label="Opening your Pollybase workspace" aria-busy="true">
     <div className={styles.brand} role="status" data-revealing={showName}>
-      <div ref={symbolFrame} className={styles.symbolFrame}><Image src="/pollybase-symbol-transparent.png" alt="" width={52} height={52} className={styles.symbol} preload onLoad={() => setLogoReady(true)} onError={() => setLogoReady(true)} /></div>
+      <div ref={symbolFrame} className={styles.symbolFrame}><Image src="/pollybase-symbol-transparent.png" alt="" width={92} height={92} sizes="(max-width: 450px) 78px, 92px" className={styles.symbol} preload onLoad={() => setLogoReady(true)} onError={() => setLogoReady(true)} /></div>
       <span ref={wordmark} className={styles.wordmark}>{showName ? <SmokeRevealText text="Pollybase" onReveal={revealComplete} /> : <span aria-hidden="true" style={{ opacity: 0 }}>Pollybase</span>}</span>
       <span className={styles.srOnly}>Opening your workspace…</span>
     </div>

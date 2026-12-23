@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 import Link from "next/link";
-import { ArrowsLeftRight, Bell, ChartBar, CloudArrowUp, Gauge, HardDrives, Plus, Receipt } from "@phosphor-icons/react";
+import { Bell, ChartBar, Gauge, HardDrives, Receipt } from "@phosphor-icons/react";
 import WorkspaceTabs from "./workspace-tabs";
 import base from "./workspace-policies.module.css";
 import styles from "./workspace-tools.module.css";
@@ -13,18 +13,7 @@ function EmptyState({ icon, title, description, databasesHref }: { icon: ReactNo
 
 export { default as WorkspaceData } from "./workspace-data";
 
-export function WorkspaceOperations({ databasesHref }: { databasesHref: string }) {
-  return <div className={base.policies}>
-    <header className={base.header}>
-      <div><h1>Data Operations</h1><p>Long-running schema/data migrations and verified backup &amp; recovery workflows.</p></div>
-      <button className={styles.disabledAction} type="button" disabled title="Connect a database first"><Plus size={18} />New operation</button>
-    </header>
-    <WorkspaceTabs label="Data operations" items={[
-      { id: "migrations", label: "Migrations", content: <EmptyState icon={<ArrowsLeftRight size={20} />} title="No migration jobs" description="Connect compatible source and destination databases to plan, validate, and monitor schema or record migrations." databasesHref={databasesHref} /> },
-      { id: "backups", label: "Backups & Recovery", content: <EmptyState icon={<CloudArrowUp size={20} />} title="No backup artifacts" description="Connect a database to configure supported backup schedules or inspect provider-managed recovery points." databasesHref={databasesHref} /> },
-    ]} />
-  </div>;
-}
+export { default as WorkspaceOperations } from "./workspace-operations";
 
 export function WorkspaceMonitoring({ databasesHref }: { databasesHref: string }) {
   return <div className={base.policies}>

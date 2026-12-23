@@ -5,7 +5,7 @@ import RoundedSelect from "./rounded-select";
 import styles from "./explorer-actions.module.css";
 import base from "./workspace-policies.module.css";
 
-export type ForeignKeyValue={reference:string;referenceColumn:string;onDelete:string;onUpdate:string};
+export type ForeignKeyValue={reference:string;referenceColumn:string;onDelete:string;onUpdate:string;cascadeMode?:"atomic"|"background"};
 const actions=[
  ["NO ACTION","No action","Reject a change that would leave an invalid reference. Deferred constraints are checked at the end of the transaction."],
  ["RESTRICT","Restrict","Reject the change immediately when matching references exist."],
@@ -14,7 +14,7 @@ const actions=[
  ["SET DEFAULT","Set default","Set referencing values to their default. The default must satisfy the foreign key."],
 ] as const;
 
-export default function ForeignKeyDialog({tables,value,close,apply}:{tables:Group[];value:ForeignKeyValue;close:()=>void;apply:(next:ForeignKeyValue)=>void}){
+export default function ForeignKeyDialog({tables,value,close,apply,coordinated=false}:{coordinated?:boolean;tables:Group[];value:ForeignKeyValue;close:()=>void;apply:(next:ForeignKeyValue)=>void}){
  const ref=useRef<HTMLDialogElement>(null);
  const [draft,setDraft]=useState(value);
  const [closing,setClosing]=useState(false);
@@ -43,6 +43,7 @@ export default function ForeignKeyDialog({tables,value,close,apply}:{tables:Grou
        </RoundedSelect>
        <small>{actions.find(a=>a[0]===draft[field])?.[2]}</small>
      </label>)}
+     {coordinated&&([draft.onDelete,draft.onUpdate].some(action=>["CASCADE","SET NULL","SET DEFAULT"].includes(action)))&&<label>Cascade execution<RoundedSelect value={draft.cascadeMode??"atomic"} onChange={e=>setDraft({...draft,cascadeMode:e.target.value as "atomic"|"background"})}><option value="atomic">Atomic</option><option value="background">Background</option></RoundedSelect><small>{(draft.cascadeMode??"atomic")==="atomic"?"The parent and affected records commit together. Every database must support coordinated transactions; compatibility is checked when saving.":"The operation is queued. Progress is shown in the workspace and interrupted work retries automatically. Records may be temporarily unavailable while it completes."}</small></label>}
      <p>Applying configures the column form. The constraint is saved when you save the column.</p>
    </div>
    <footer><button type="button" className={base.edit} onClick={dismiss}>Cancel</button>

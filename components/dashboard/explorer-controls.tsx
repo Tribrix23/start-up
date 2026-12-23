@@ -1,10 +1,12 @@
 "use client";
+import ActionNotice from "./action-notice";
 
 import {useRef,useState,useEffect,useId} from "react";
 import {ArrowUp,ArrowDown,CaretDown,Copy,PencilSimple,Lock,Trash,X} from "@phosphor-icons/react";
 import {parseFilter,operators,type RowFilter,type RowSort} from "@/lib/clusters/explorer-filters";
 import type {Column,Group} from "@/lib/clusters/explorer";
-import {policyDatabaseIDs,type TopologyGraph} from "@/lib/clusters/topology";
+import {type TopologyGraph} from "@/lib/clusters/topology";
+import {schemaTargets} from "@/lib/clusters/explorer-targets";
 import RoundedSelect from "./rounded-select";
 import DatabaseProviderIcon from "./database-provider-icon";
 import styles from "./explorer-controls.module.css";
@@ -42,7 +44,7 @@ export function FilterBar({group,filters,apply,loading}:{group:Group;filters:Row
     list.current?.children[next]?.scrollIntoView({block:"nearest"});
   }
   return <div className={styles.bar} aria-busy={loading}>
-    <svg className={styles.search} data-loading={loading} viewBox="0 0 20 20" aria-hidden="true">
+    <svg className={styles.search} viewBox="0 0 20 20" aria-hidden="true">
       <circle cx="9" cy="9" r="6.5"/><path d="M14 14l4 4"/>
     </svg>
     {filters.map((filter,i)=><span className={styles.chip} key={i}>
@@ -141,10 +143,9 @@ export function ColumnDialog({edit,group,cluster,close,refresh,databases,selecti
     }).catch(err=>{if(!ctrl.signal.aborted)setError(err.message)});
     return ()=>ctrl.abort();
   },[cluster]);
-  const selected=new Set((JSON.parse(selection) as Group["sources"]).map(s=>s.id));
-  const policies=graph?.edges.filter(p=>!p.draft&&policyDatabaseIDs(p).some(id=>selected.has(id)))??[];
-  const chosen=policies.find(p=>p.id===policy)??(policies.length===1?policies[0]:undefined);
-  const members=chosen?policyDatabaseIDs(chosen):[];
+  const targets=graph?schemaTargets(graph,JSON.parse(selection),databases):[];
+  const chosen=targets.find(t=>t.id===policy)??(targets.length===1?targets[0]:undefined);
+  const members=chosen?.members??[];
   const duplicate=name!==edit.column&&group.columns.some(c=>c.name.toLowerCase()===name.trim().toLowerCase());
   const drop=edit.action==="drop";
   const [confirmation,confirm]=useState("");
@@ -155,9 +156,9 @@ export function ColumnDialog({edit,group,cluster,close,refresh,databases,selecti
       if(busy||!chosen||duplicate||confirmation!==edit.column)return;
       setBusy(true);
       try{
-        const r=await fetch("/api/clusters/"+cluster+"/databases/"+group.sources[0].id+"/explore",{
+        const r=await fetch("/api/clusters/"+cluster+"/databases/"+(members[0]??group.sources[0].id)+"/explore",{
           method:"PATCH",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({...edit,schema:group.schema,table:group.name,newName:name.trim(),confirmation,policy:chosen.id,members})
+          body:JSON.stringify({...edit,schema:group.schema,table:group.name,newName:name.trim(),confirmation,policy:chosen.policy,members})
         });
         if(!r.ok)throw Error((await r.json()).error||"Could not change column.");
         refresh();
@@ -165,20 +166,20 @@ export function ColumnDialog({edit,group,cluster,close,refresh,databases,selecti
     }}>
       <h2 id="column-heading">{drop?"Delete":"Rename"} column “{edit.column}”?</h2>
       <p>{group.schema}.{group.name}</p>
-      <label>Policy<RoundedSelect value={chosen?.id??""} onChange={e=>{setPolicy(e.target.value);setError("")}}>
-        <option value="" disabled>{graph?"Choose policy":"Loading policies…"}</option>
-        {policies.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+      <label>Apply to<RoundedSelect value={chosen?.id??""} onChange={e=>{setPolicy(e.target.value);setError("")}}>
+        <option value="" disabled>{graph?"Choose policy or database":"Loading targets…"}</option>
+        {targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
       </RoundedSelect></label>
       <div className={styles.policyMembers}>{members.map(id=>{
         const db=databases.find(d=>d.id===id);
         return <span key={id}><DatabaseProviderIcon adapter={db?.adapter??""} size={16}/>{db?.name??"Disconnected"}</span>;
       })}</div>
-      <p>The change applies to all members of this policy. A missing table or column must be resolved first.</p>
+      <p>{chosen?.policy?"The change applies to every member of the chosen policy.":"The change applies only to the chosen database."} A missing table or column must be resolved first.</p>
       <p>{drop?"This permanently removes all values in this column and associated indexes and constraints.":"Queries using the old name may stop working."}</p>
       {!drop&&<label>New name<input required value={name} onChange={e=>setName(e.target.value)}/></label>}
       <label><span>Type <strong>{edit.column}</strong> to confirm</span><input required autoComplete="off" value={confirmation} onChange={e=>confirm(e.target.value)}/></label>
       {duplicate&&<p role="alert">A column with this name already exists.</p>}
-      {error&&<p role="alert">{error}</p>}
+      <ActionNotice message={error} title="Could not apply change"/>
       <div className={styles.dialogActions}><button type="button" disabled={busy} className={base.edit} onClick={close}>Cancel</button>
       <button className={drop?styles.delete:base.primary} disabled={busy||!chosen||duplicate||confirmation!==edit.column||(!drop&&(!name.trim()||name===edit.column))}>{busy?"Saving…":drop?"Delete column":"Rename column"}</button></div>
     </form>
