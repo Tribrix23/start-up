@@ -5,6 +5,9 @@ export default function NavigationIcon({ name, size = 18 }: { name: string; size
   if (name === "topology") return <TopologyIcon size={size} />;
   if (name === "settings") return <GearSix size={size} aria-hidden="true" />;
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-navigation-icon={name}>
+    {name === "insert-row" && <><rect x="3" y="3" width="18" height="5" rx="1"/><g data-part="insert-row"><rect x="3" y="12" width="18" height="5" rx="1"/><path d="M12 19v4m-2-2h4"/></g></>}
+    {name === "insert-column" && <><rect x="3" y="3" width="5" height="18" rx="1"/><g data-part="insert-column"><rect x="12" y="3" width="5" height="18" rx="1"/><path d="M21 10v4m-2-2h4"/></g></>}
+    {name === "import-csv" && <><path d="M4 15v5h16v-5"/><g data-part="import-arrow"><path d="M12 3v12m-4-4 4 4 4-4"/></g></>}
     {name === "home" && <>{[[3,3],[13,3],[3,13],[13,13]].map(([x,y],index) => <g data-part="tile" key={index}><rect x={x} y={y} width="8" height="8" rx="1" /></g>)}</>}
     {name === "databases" && <><path d="M3 6v12c0 2.2 4 4 9 4s9-1.8 9-4V6" /><ellipse cx="12" cy="6" rx="9" ry="4" /><path data-part="database-layer" d="M3 10c0 2.2 4 4 9 4s9-1.8 9-4" /><path data-part="database-layer" d="M3 14c0 2.2 4 4 9 4s9-1.8 9-4" /></>}
     {name === "policies" && <><path d="M8 12h5M13 5v14h3M13 5h3" /><path data-part="policy-flow" d="M8 12h5V5h3M8 12h5v7h3" /><rect x="2" y="9" width="6" height="6" rx="1" /><rect x="16" y="2" width="6" height="6" rx="1" /><rect x="16" y="16" width="6" height="6" rx="1" /></>}

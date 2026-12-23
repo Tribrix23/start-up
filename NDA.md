@@ -3,23 +3,23 @@
 **Pollybase development project**  
 **Philippines; Negros Occidental**
 
-Draft for completion and Philippine legal review. Complete every bracketed field before signing; enter **None** where appropriate. This is a one-way confidentiality agreement protecting the Project Owner's confidential disclosures to the Maintainer. Both Parties must sign.
+Draft for Philippine legal review and execution. The project access schedule is completed below as proposed terms for both Parties to accept. Yellow-highlighted identity and signing fields must be completed before execution. This Agreement protects the Owner's separately confidential disclosures to the Maintainer; both Parties must sign.
 
 ## 1. Parties and effective date
 
-**Project Owner / Disclosing Party:** [Full legal name of individual or registered entity], of [Complete address], with notice email [Owner notice email]. If an entity, its authorized representative is [Representative name and position] (**Owner**). “Pollybase” identifies the project and is not assumed to be a registered legal entity.
+**Project Owner / Disclosing Party:** John David L. Perez, acting as the individual project owner, of [Owner's complete address], with notice email johndavidperez15@gmail.com (**Owner**). Pollybase identifies the development project and is not assumed to be a registered legal entity.
 
 **Maintainer / Receiving Party:** [Full legal name], of [Complete address], with notice email [Maintainer notice email] (**Maintainer**). Together, the Owner and Maintainer are the **Parties**.
 
 This Agreement takes effect on the date of the last signature below (**Effective Date**). It covers disclosures during the relationship and earlier disclosures expressly identified in Schedule A. Duties concerning earlier disclosures begin on the Effective Date; this Agreement does not create a retroactive breach.
 
-## 2. Consent, legal capacity, and lawful purpose
+## 2. Consent, capacity and purpose
 
 Each individual signer represents that they are at least eighteen years old, have legal capacity to contract, understand this Agreement, and consent voluntarily without fraud, intimidation, undue influence, or coercion. A person signing for an entity represents that they have authority to bind it. Each Party has had a reasonable opportunity to ask questions and obtain independent legal advice.
 
 The Owner will permit the approved access described in Schedule A for developing, reviewing, testing, securing, documenting, and maintaining Pollybase (**Purpose**). In exchange, the Maintainer accepts the confidentiality and restricted-use duties below. The Owner may disclose only information it is authorized to disclose. The Parties intend a lawful object and cause consistent with the Civil Code. No term authorizes conduct contrary to law, morals, good customs, public order, or public policy.
 
-## 3. Clear subject matter: Confidential Information
+## 3. Confidential Information
 
 **Confidential Information** means non-public information disclosed by or for the Owner for the Purpose that is marked confidential, identified in Schedule A, or reasonably understood to be confidential from its nature and circumstances. It includes separately protected development plans, architecture, unreleased features, internal decisions, commercial information, private security findings, deployment configurations, passwords, API keys, signing keys, connection strings, and private communications.
 
@@ -103,18 +103,53 @@ This Agreement and completed Schedule A contain the Parties' confidentiality agr
 
 The Parties may sign counterparts. Electronic signatures may be used if applicable Philippine legal requirements, including reliable identification, consent, authenticity, and integrity, are met. Retain the complete signed record and supporting audit trail. By signing, each Party confirms voluntary agreement, the capacity and authority stated in clause 2, and receipt of a copy.
 
-## Schedule A. Approved access and confidential material
+## Schedule A. Project access and confidentiality terms
 
-Complete this schedule before signing. Do not record passwords, tokens, private keys, or personal records here.
+The following terms apply from the Effective Date. They define the proposed contractual scope and do not represent that an account, credential, earlier disclosure or operational approval already exists. Changes require the Owner's written authorization and, where contractual rights change, both Parties' written agreement. No actual secret values or customer records belong in this schedule.
 
-- **Approved repositories and systems:** [Repository URLs, organization, environments, and approved access level]
-- **Separately confidential development material:** [Specific non-public documents, discussions, designs, and disclosure dates, excluding applicable licensed material]
-- **Secret categories:** [Credential/configuration categories or vault entry identifiers; never actual secrets]
-- **Earlier disclosures:** [Description and date, or None]
-- **Approved people and external tools:** [Names, roles, tools, storage, and AI services, or None]
-- **Personal-data access:** Not authorized by this NDA. [Reference any separate written authorization and required processing agreement, or None]
-- **Access/processing locations and retention:** [Approved countries/locations and retention schedule; if no personal-data processing is authorized, state Not applicable]
-- **Privacy/security contact and incident channel:** [Name or role, monitored email, and urgent reporting channel]
+### A1. Approved repositories and systems
+
+Repository: https://github.com/Tribrix23/start-up, under the GitHub account namespace Tribrix23. No separate GitHub organization is designated. Scope: the Pollybase frontend and associated non-sensitive project documentation made available by the Owner, including the Next.js application, user interface components, public brand assets and development instructions.
+
+Approved environment: a local development copy on the Maintainer's individually controlled, reasonably secured device, using synthetic or properly anonymized test data. Approved activities: source review, local testing and proposed changes through feature branches or pull requests where GitHub permissions permit. Repository administration, direct changes to protected/default branches, release publication, deployment, billing and account ownership require separate written authorization. GitHub permission settings must enforce the actual access granted; this schedule does not grant an account role by itself.
+
+The backend folder, private backend distribution, infrastructure administration, credentials, live connected databases, Supabase administration, production systems and customer records are outside this access authorization. Separate written permission is required before any such access. This authorization boundary does not override existing applicable open-source permissions or remove files from earlier Git history.
+
+### A2. Separately confidential development material
+
+Covered material comprises non-public Pollybase product and release plans, internal architecture and infrastructure diagrams not already licensed for disclosure, private task discussions and decision records, unpublished commercial or pricing plans, private security findings, incident details, deployment procedures and operational configuration disclosed by the Owner for the Purpose after the Effective Date.
+
+Only material meeting clause 3 is protected; public or validly licensed source code and documentation remain subject to clause 4. Significant disclosures should be traceable to dated messages, restricted issues or document records. No date of an earlier disclosure is asserted in this schedule.
+
+### A3. Secret categories
+
+Protected secret categories include database connection strings and passwords; API and service-role keys; access and refresh tokens; session, signing and encryption keys; cloud, deployment and CI/CD credentials; payment-provider or webhook secrets; MFA recovery material; and private environment configuration. These categories identify protected information if lawfully disclosed; they do not authorize its delivery or use. No credential access is granted by this schedule. Actual values must be handled through a separately approved secure channel, never recorded here or committed to source control.
+
+### A4. Earlier disclosures
+
+No earlier disclosure is specifically designated for retrospective coverage in this schedule. This is not a representation that no earlier communication occurred. The Parties may identify a particular earlier disclosure and its actual date in a signed addendum; contractual duties for that disclosure begin when agreed, without creating a retroactive breach. Existing legal duties remain unaffected.
+
+### A5. Approved people and external tools
+
+Approved participants are John David L. Perez as Owner and the Maintainer identified and signing this Agreement. No other recipient, subcontractor or collaborator is approved by this schedule. Legal advice and protected disclosures remain permitted under clause 9.
+
+Approved tools are Git for version control, GitHub solely within Owner-authorized repository access, and a local code editor, browser and development/test tools necessary for the approved source work. Local development storage must be access-controlled and encrypted where supported and appropriate to risk. GitHub is a hosted external service and may process repository material internationally under its service terms; no data-residency promise is made. Do not upload confidential material to public issues or unauthorized forks. External AI services, AI assistants that transmit project content, telemetry that captures protected content, personal cloud drives, unrelated collaboration platforms and additional hosted services are not approved for Confidential Information without specific written authorization. Existing licensed-code permissions remain unaffected.
+
+### A6. Personal-data access
+
+Production and customer personal-data access is not authorized. No separate personal-data access authorization or processor agreement is incorporated into this NDA. Use synthetic or properly anonymized test data. If personal data is encountered accidentally, stop unnecessary access, do not copy or redistribute it, and report it under clause 8. Before any intended personal-data processing, the responsible parties must establish a lawful basis, give the required documented authorization and execute any necessary processing agreement. Necessary processing of the Parties' own contact and signing details to administer this Agreement remains subject to applicable privacy law and is not customer-data access.
+
+### A7. Access locations and retention
+
+Authorized human access and local development storage are limited to the Philippines under this proposed schedule. Access from another country requires prior written authorization. This does not assert the Maintainer's present location or restrict GitHub's international service infrastructure as if it were Philippine-only storage. No customer-data processing location is designated because customer-data processing is not authorized.
+
+Keep working copies of Confidential Information only while necessary for the approved Purpose. On request or termination, return or securely delete those copies within seven calendar days, subject to clause 10 and any shorter legal requirement. No additional cloud backup of Confidential Information is approved by this schedule. Lawfully retained legal records remain restricted and subject to a justified retention period; this schedule does not authorize indefinite retention. Applicable licensed material remains governed by its license.
+
+### A8. Privacy/security contact and incident channel
+
+Contact: John David L. Perez, Project Owner and designated contractual incident contact, at johndavidperez15@gmail.com. This designation does not assert registration or appointment as a statutory data protection officer. The Owner shall monitor this mailbox for project notices.
+
+Urgent reporting channel: email the same address with the subject URGENT - POLLYBASE SECURITY INCIDENT. Report immediately and no later than twenty-four hours after discovery; provide available facts and follow up through the same channel if acknowledgment is not received. Do not send passwords, full tokens, database exports or unnecessary personal data in the report. No phone number or secondary channel is designated. Statutory reporting and protected disclosures remain unaffected.
 
 ## Signatures
 

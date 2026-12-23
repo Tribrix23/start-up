@@ -1,0 +1,51 @@
+.bar,.chip,.trigger,.actions button,.options [role=option] { display:flex;align-items:center;gap:8px; }
+.bar { padding:9px 16px; min-height:46px; flex-wrap:wrap; border-bottom:1px solid var(--line); background:var(--paper); }
+.search { width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;flex:none; }
+.search circle { stroke-dasharray:41 0;transition:stroke-dasharray .2s,stroke .2s;transform-origin:9px 9px; }
+.search path { transition:opacity .15s; }
+.entry { flex:1; min-width:min(180px,100%); position:relative; }
+.entry input { width:100%; height:27px; outline:none; font-size:12px; background:transparent; }
+.entry input::placeholder { color:var(--muted); }
+.chip { max-width:100%; border:1px solid var(--line); padding:4px 7px; border-radius:6px; font-size:12px; background:var(--shade); }
+.chip span { overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
+.chip button { display:grid;place-items:center;color:var(--muted); }
+.options,.actions { border:1px solid var(--dashboard-border,#e2e8f0); border-radius:10px; background:var(--dashboard-surface,#fff); color:var(--dashboard-text,#111827); padding:5px; box-shadow:0 9px 28px #17213a1a; font-family:inherit; font-size:12px; line-height:18px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#a5b4cf transparent; transform-origin:top; }
+.options { position:absolute; top:calc(100% + 6px); left:0; width:min(290px,100%); max-height:min(290px,32dvh); z-index:9; opacity:0; visibility:hidden; transform:translateY(-5px) scale(.98);transition:opacity .15s,transform .2s,visibility .2s; }
+.options[data-show=true] { visibility:visible;opacity:1;transform:none; }
+.options [role=option],.actions button { cursor:pointer; width:100%; text-align:left; padding:7px 10px; border-radius:6px; overflow-wrap:anywhere; }
+.options code { margin-left:auto; color:var(--muted); font-size:11px; }
+.options [aria-selected=true],.actions button:hover,.actions button:focus-visible { background:var(--dashboard-subtle,#f1f5f9); }
+.trigger { width:100%; text-align:left; font-family:inherit; cursor:pointer; }
+.trigger strong { color:var(--dashboard-text,#111827); font-weight:600; }
+.trigger span { max-width:110px; overflow:hidden; text-overflow:ellipsis; font-size:11px; }
+.trigger svg { margin-left:auto; flex:none; transition:transform .18s; }
+.trigger[aria-expanded=true] svg { transform:rotate(180deg); }
+.actions { inset:auto; position:fixed; width:210px; margin:0; max-height:min(255px,80dvh); opacity:0; transform:translateY(-5px) scale(.97); transition:opacity .16s,transform .2s,display .2s allow-discrete,overlay .2s allow-discrete; }
+.actions:popover-open { opacity:1;transform:none; }
+@starting-style { .actions:popover-open { opacity:0; transform:translateY(-5px) scale(.97); } }
+.actions svg { font-size:15px; }
+.actions hr { border:0;border-top:1px solid var(--dashboard-border,#e2e8f0); margin:4px 0; }
+.actions button:disabled,.dialog button:disabled { opacity:.45; cursor:not-allowed; }
+.actions .danger,.bar small,.dialog [role=alert] { color:#dc2626; }
+.dialog { margin:auto; width:min(440px,94vw); border:1px solid var(--line); border-radius:12px; padding:22px; background:var(--paper); color:inherit; overflow-wrap:anywhere; }
+.dialog::backdrop { background:#0f172a66; }
+.dialog form,.dialog label { display:grid; gap:10px; }
+.dialog input { padding:9px; border:1px solid var(--line);border-radius:6px; min-width:0; }
+.dialogActions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap; }
+.delete { background:#b91c1c;color:white;border-radius:7px;padding:9px 14px; }
+@media(prefers-reduced-motion:reduce) {
+  .search circle,.search path,.options,.actions,.trigger svg { transition:none; animation:none!important; }
+}
+
+.policyMembers {display:flex;flex-wrap:wrap;gap:7px}
+.policyMembers span {display:flex;align-items:center;gap:6px;background:var(--shade);padding:5px 8px;border-radius:6px;font-size:12px}
+.dialog {max-height:90dvh;overflow:auto;scrollbar-width:thin}
+.dialog [role=alert] {color:#b4232b}
+
+.dialog form {min-width:0;gap:14px;}
+.dialog label {min-width:0;gap:6px;font-size:13px;}
+.dialog h2 {font-size:16px;line-height:24px;font-weight:600;}
+.dialog p {font-size:13px;line-height:19px;color:var(--muted);margin:0;}
+.dialog input {width:100%;box-sizing:border-box;}
+.dialog .policyMembers {display:flex;justify-content:flex-start;margin:0;gap:7px;}
+.dialog label > span:first-child {line-height:20px;}

@@ -80,12 +80,13 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
     return()=>{active=false;clearTimeout(timer);controller.abort();document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);};
   },[clusterId,databaseIds,onRefresh]);
 
+  const loadingFacts = !orchestration && !orchestrationError;
   return <>
     <section className={styles.summary}>
       <div className={styles.identity}>
         <div><div className={styles.title}><h1>{name}</h1><span className={verified === databases.length ? styles.success : styles.warning}><i />{verified === databases.length ? "Connections verified" : "Needs attention"}</span></div><ClusterApiConnection key={clusterId} clusterId={clusterId} keysHref={keysHref} policiesHref={policiesHref} /></div>
         <div className={styles.facts}>
-          {[{ label: "COMPUTE", value: `${databases.length} ${databases.length === 1 ? "database" : "databases"} registered`, Icon: Cpu }, { label: "TOPOLOGY", value: orchestration?.topology, Icon: TreeStructure }, { label: "LAST MIGRATION", value: orchestration?.migration, Icon: ArrowsLeftRight }, { label: "LAST CHECKED", value: latest ? new Date(latest).toLocaleString() : "Not checked", Icon: Clock }].map(({ label, value, Icon }) => <div key={label}><span className={styles.factIcon}><Icon size={18} /></span><div><span>{label}</span><strong title={orchestrationError&&(label==="TOPOLOGY"||label==="LAST MIGRATION")?"Status unavailable; retrying automatically. Last successful reading retained.":undefined}>{value??(orchestrationError?"Status unavailable":<span className={styles.factSkeleton} aria-label="Loading status"/>)}</strong></div></div>)}
+          {[{ label: "COMPUTE", value: `${databases.length} ${databases.length === 1 ? "database" : "databases"} registered`, Icon: Cpu }, { label: "TOPOLOGY", value: orchestration?.topology, Icon: TreeStructure }, { label: "LAST MIGRATION", value: orchestration?.migration, Icon: ArrowsLeftRight }, { label: "LAST CHECKED", value: latest ? new Date(latest).toLocaleString() : "Not checked", Icon: Clock }].map(({ label, value, Icon }) => <div key={label}><span className={styles.factIcon}><Icon size={18} /></span><div><span>{label}</span><strong title={orchestrationError&&(label==="TOPOLOGY"||label==="LAST MIGRATION")?"Status unavailable; retrying automatically. Last successful reading retained.":undefined}>{loadingFacts ? <span className={styles.factSkeleton} aria-label="Loading status"/> : value ?? "Status unavailable"}</strong></div></div>)}
         </div>
       </div>
       <DatabaseOverviewCanvas key={clusterId} databases={databases} graph={orchestration?.graph??null} topologyHref={topologyHref} unavailable={orchestrationError}/>

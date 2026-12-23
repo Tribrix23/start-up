@@ -3,7 +3,7 @@
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { CaretDown, User, X } from "@phosphor-icons/react";
+import { CaretDown, Sparkle, User, X } from "@phosphor-icons/react";
 import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
 import Brand from "@/components/brand/polybase-brand";
 import { useSiteActions } from "@/components/site/site-shell";
@@ -37,6 +37,10 @@ export default function DashboardShell({ userId, profile, children, initialClust
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [drafts, setDrafts] = useState<ClusterDraft[]>(initialClusters);
+  const currentWorkspace=drafts.find(draft=>draft.id===clusterId||draft.name===clusterId);
+  const paidPlans=["Pro","Business Basic","Business Pro","Enterprise"];
+  const plan=currentWorkspace?.plan??drafts.find(draft=>paidPlans.includes(draft.plan))?.plan;
+  const paid=!!plan&&paidPlans.includes(plan);
   const theme = useSyncExternalStore(subscribeTheme, readThemeSnapshot, getServerThemeSnapshot);
   const [preference, resolvedTheme] = theme.split(":");
   useEffect(() => {
@@ -103,7 +107,7 @@ export default function DashboardShell({ userId, profile, children, initialClust
           <DashboardTools />
           <button className={`${styles.iconButton} ${motion.trigger}`} type="button" aria-label="Documentation" onClick={() => open("docs")}><NavigationIcon name="docs" size={17} /><span>Docs</span></button>
         </nav>
-        <Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>
+        {paid?<span className={styles.planBadge} aria-label={plan+" workspace plan"} title={plan+" workspace plan"}><Sparkle size={13} weight="fill" aria-hidden="true"/><span>{plan}</span><span className={styles.planParticles} aria-hidden="true">{Array.from({length:30},(_,i)=><i key={i}/>)}</span></span>:<Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>}
         <div ref={account} className={styles.account}>
           <button ref={accountButton} className={styles.accountButton} type="button" aria-label={`Account: ${profile.email}`} aria-expanded={accountOpen} aria-controls={accountOpen ? "dashboard-account-dropdown" : undefined} onClick={() => setAccountOpen(!accountOpen)}><span><User size={15} aria-hidden="true" /></span><b>{profile.firstName}</b><CaretDown size={12} /></button>
           {accountOpen && <div id="dashboard-account-dropdown" className={styles.accountMenu}>

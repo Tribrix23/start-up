@@ -1,5 +1,6 @@
 "use client";
 
+import useCanvasWheel,{zoomCanvas} from "./use-canvas-wheel";
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import WorkspaceLaunch from '../auth/workspace-launch';
 import Link from 'next/link';
@@ -28,6 +29,8 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   const [scale,setScale]=useState(1);
   const [camera,setCamera]=useState({x:0,y:0});
   const cameraRef=useRef(camera);
+  const zoomScale=useRef(scale);
+  useEffect(()=>{zoomScale.current=scale},[scale]);
   const moveCamera=useCallback((next:{x:number;y:number})=>{cameraRef.current=next;setCamera(next);},[]);
   const scissorsCursor=useRef<HTMLDivElement>(null);
   const [snip,setSnip]=useState(0);
@@ -52,6 +55,8 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   const linkCleanup = useRef<(() => void) | null>(null);
   const markerId = useId().replace(/:/g, '');
   const viewport = useRef<HTMLDivElement>(null);
+  useCanvasWheel(viewport,(delta,point)=>{const next=zoomCanvas({...cameraRef.current,scale:zoomScale.current},point,delta,.1,1.5);zoomScale.current=next.scale;setScale(next.scale);moveCamera({x:next.x,y:next.y});});
+
   const fittedCluster = useRef<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const latest = useRef<TopologyGraph | null>(null);
@@ -284,7 +289,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     {!launchComplete&&<WorkspaceLaunch ready={ready||!!error} onComplete={finishLaunch}/>}
     <header className={styles.toolbar}>
       <div className={styles.title}><h1>Topology</h1><span>{ready ? `${nodes.length+visibleEdges.length} nodes · ${routedEdges.reduce((total,item)=>total+(item.path.match(/M/g)?.length??0),0)} edges` : 'Loading topology…'}</span><small aria-live="polite">{saving ? 'Saving…' : error ? 'Needs attention' : pending.length ? `${pending.length} unsaved ${pending.length === 1 ? 'link' : 'links'}` : connection ? 'Drawing link…' : ready ? 'Saved' : ''}</small></div>
-      <div className={styles.actions}><button type="button" className={styles.primary} disabled={!ready||saving} onClick={()=>{const view=viewport.current;const center={x:((view?.clientWidth??800)/2-cameraRef.current.x)/scale-140,y:((view?.clientHeight??600)/2-cameraRef.current.y)/scale-55};const edge:TopologyEdge={id:crypto.randomUUID(),source:'',target:'',type:'sharding',draft:true,name:'Policy',description:'',position:center,settings:defaultPolicySettings('sharding')};setPending(current=>[...current,edge]);setTool('cursor');setError('');}}><Plus size={16}/>Add policies</button><button disabled={!ready || !nodes.length} onClick={()=>fit()}><ArrowsOut size={16} />Fit view</button><button disabled={!ready || !nodes.length || saving} onClick={async () => {if(graph){const edges=graph.edges.map(({position,...edge})=>{if(edge.draft)return {...edge,position:position??{x:80,y:80}};return edge;});if(await save({ ...graph,edges,positions: defaults }))fit(defaults,edges);}}}><MagicWand size={16} />Auto-layout</button><button aria-label="Zoom out" onClick={()=>setScale(value=>Math.max(.1,value-.1))}>−</button><button aria-label="Zoom in" onClick={()=>setScale(value=>Math.min(1.5,value+.1))}>+</button><Link href={policiesHref}><TreeStructure size={16} />Policies</Link></div>
+      <div className={styles.actions}><button type="button" className={styles.primary} disabled={!ready||saving} onClick={()=>{const view=viewport.current;const center={x:((view?.clientWidth??800)/2-cameraRef.current.x)/scale-140,y:((view?.clientHeight??600)/2-cameraRef.current.y)/scale-55};const edge:TopologyEdge={id:crypto.randomUUID(),source:'',target:'',type:'sharding',draft:true,name:'Policy',description:'',position:center,settings:defaultPolicySettings('sharding')};setPending(current=>[...current,edge]);setTool('cursor');setError('');}}><Plus size={16}/>Add policies</button><button disabled={!ready || !nodes.length} onClick={()=>fit()}><ArrowsOut size={16} />Fit view</button><button disabled={!ready || !nodes.length || saving} onClick={async () => {if(graph){const edges=graph.edges.map(({position,...edge})=>{if(edge.draft)return {...edge,position:position??{x:80,y:80}};return edge;});if(await save({ ...graph,edges,positions: defaults }))fit(defaults,edges);}}}><MagicWand size={16} />Auto-layout</button><Link href={policiesHref}><TreeStructure size={16} />Policies</Link></div>
     </header>
     {error && <div role="alert" className={styles.error}>{error} <button onClick={() => window.location.reload()}>Reload topology</button></div>}
     <div className={styles.split}>
