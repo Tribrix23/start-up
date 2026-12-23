@@ -75,6 +75,9 @@
 .dialog .confirmDelete { background:#b91c1c; border-color:#b91c1c; color:white; }
 .dialog .confirmDelete:hover { background:#991b1b; }
 .dialog strong { overflow-wrap:anywhere; }
+.deleted{display:inline-block;margin-left:9px;padding:2px 6px;font-size:10px;line-height:16px;font-weight:400;border-radius:4px;background:var(--dashboard-subtle,#f1f5f9);color:var(--dashboard-muted,#64748b)}.event{display:block;margin-top:4px;font-size:11px;line-height:17px;color:var(--dashboard-muted,#64748b)}
+.run [data-status="queued"]{color:#4338ca;background:#eef2ff}
+.dialog select{appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2371839c' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}.dialog input:focus-visible,.dialog select:focus-visible{outline:2px solid var(--dashboard-accent,#5845ff);outline-offset:2px}
 @media (min-width:761px) {
   .viewport .run > * { grid-area:auto; }
 }

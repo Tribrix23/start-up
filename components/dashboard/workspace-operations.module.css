@@ -23,6 +23,7 @@
 @media(forced-colors:active){.body select,.managed select{appearance:auto;background-image:none}}
 .sourceList label>img,.sourceList label>svg{flex-shrink:0}.sourceList label>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tableCard{border:1px solid var(--dashboard-border,#dce4f0);border-radius:9px;overflow:hidden}.tableCard:has(input:checked){border-color:var(--ops-accent);background:#5845ff06}
+.tableCard>.textButton{margin:0 14px 8px;padding:6px 0;max-width:calc(100% - 28px)}
 .body .tableCard .tableChoice{border:0;border-radius:0;background:transparent;margin:0}.tableCard .tableChoice>span{flex:1}.tableHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.tableHeading strong{overflow-wrap:anywhere}
 .tableBadge{font-size:10px;font-weight:400;padding:3px 7px;border-radius:5px;background:var(--dashboard-subtle,#f4f6fb);color:var(--dashboard-muted,#71839c);white-space:nowrap}
 .tableDetails{margin:0 14px 14px 38px;font-size:11px;color:var(--dashboard-muted,#71839c)}.tableDetails summary{cursor:pointer;padding-block:3px}.tableDetails ul{padding-left:16px;margin-top:8px;line-height:1.7;overflow-wrap:anywhere}.tableDetails li+li{margin-top:6px}

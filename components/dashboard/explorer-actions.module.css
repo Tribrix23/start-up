@@ -68,6 +68,7 @@
 .selectMenu button:hover,.selectMenu button:focus-visible,.selectMenu button[aria-selected=true] {background:var(--shade);outline:none;}
 .selectMenu button:disabled {opacity:.5;cursor:not-allowed;}
 .selectButton:disabled {opacity:.55;cursor:not-allowed;}
+.selectGroup{display:block;padding:8px 10px 5px;font-size:10px;font-weight:600;color:var(--muted,#71839c);letter-spacing:.03em;}
 @media(prefers-reduced-motion:reduce){.selectMenu,.selectButton svg{transition:none}}
 
 .popup .fields { flex:1 1 auto; align-content:start; grid-auto-rows:max-content; padding-bottom:28px; scroll-padding-block:16px; }

@@ -87,6 +87,7 @@
 @keyframes insertRowMotion {50% {transform:translateY(2px);opacity:.6}}
 @keyframes insertColumnMotion {50% {transform:translateX(2px);opacity:.6}}
 @keyframes importArrowMotion {0%,100%{transform:translateY(-1px)}50%{transform:translateY(2px);opacity:.55}}
+@media(prefers-reduced-motion:no-preference){.trigger:focus-visible [data-navigation-icon=cron] [data-part=clock-hand]{animation:clockTick 1600ms linear infinite}}
 @media(prefers-reduced-motion:reduce){
  .trigger:is(:hover,:focus-visible) :is([data-part=insert-row],[data-part=insert-column],[data-part=import-arrow]) {animation:none;transform:none}
 }

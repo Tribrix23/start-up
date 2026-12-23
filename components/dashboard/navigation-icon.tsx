@@ -12,6 +12,7 @@ export default function NavigationIcon({ name, size = 18 }: { name: string; size
     {name === "databases" && <><path d="M3 6v12c0 2.2 4 4 9 4s9-1.8 9-4V6" /><ellipse cx="12" cy="6" rx="9" ry="4" /><path data-part="database-layer" d="M3 10c0 2.2 4 4 9 4s9-1.8 9-4" /><path data-part="database-layer" d="M3 14c0 2.2 4 4 9 4s9-1.8 9-4" /></>}
     {name === "policies" && <><path d="M8 12h5M13 5v14h3M13 5h3" /><path data-part="policy-flow" d="M8 12h5V5h3M8 12h5v7h3" /><rect x="2" y="9" width="6" height="6" rx="1" /><rect x="16" y="2" width="6" height="6" rx="1" /><rect x="16" y="16" width="6" height="6" rx="1" /></>}
     {name === "automation" && <><path d="m14 2-11 12h8l-1 8 11-12h-8z" /><path data-part="energy-flow" d="m14 2-11 12h8l-1 8 11-12h-8z" /></>}
+    {name === "cron" && <><circle cx="12" cy="12" r="9"/><path data-part="clock-hand" d="M12 6v6l4 2"/></>}
     {name === "data" && <><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 9h18M3 14h18M8 9v11" /><path data-part="table-scan" d="M4 10h16" /></>}
     {name === "operations" && <><g data-part="arrow-out"><path d="M3 7h17m-4-4 4 4-4 4" /></g><g data-part="arrow-in"><path d="M21 17H4m4-4-4 4 4 4" /></g></>}
     {name === "monitoring" && <><path d="M3 3v18h18" /><path data-part="chart-line" d="m6 15 4-5 4 3 6-7" /></>}

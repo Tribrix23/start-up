@@ -1,4 +1,4 @@
-import { ArrowsLeftRight, ChartLine, Database, GearSix, GridFour, Receipt, Table, TreeStructure, Lightning } from "@phosphor-icons/react";
+import { ArrowsLeftRight, ChartLine, Clock, Database, GearSix, GridFour, Receipt, Table, TreeStructure, Lightning } from "@phosphor-icons/react";
 import TopologyIcon from "./topology-icon";
 
 export const workspaceNavigation = [
@@ -7,6 +7,7 @@ export const workspaceNavigation = [
   { id: "topology", label: "Topology", group: "Infrastructure", icon: TopologyIcon, description: "Organize database instances and define their roles in your topology." },
   { id: "policies", label: "Policies", group: "Orchestration", icon: TreeStructure, description: "Configure routing, replication, and sharding policies for your databases." },
   { id: "automation", label: "Automation", group: "Orchestration", icon: Lightning, description: "Manage automated workflows for your cluster." },
+  { id: "cron", label: "Cron", group: "Orchestration", icon: Clock, description: "Schedule recurring SQL jobs for policies and databases." },
   { id: "data", label: "Data Workspace", group: "Data management", icon: Table, description: "Explore data across your connected database instances." },
   { id: "operations", label: "Data Operations", group: "Data management", icon: ArrowsLeftRight, description: "Review migrations and data movement between connected instances." },
   { id: "monitoring", label: "Monitoring", group: "Observability", icon: ChartLine, description: "Review connectivity, query metrics, capacity, and latency." },

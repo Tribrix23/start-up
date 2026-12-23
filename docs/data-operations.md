@@ -1,7 +1,58 @@
 # Data Operations
 
-The Migrations page supports verified PostgreSQL table copies and links managed
-shard redistribution to the existing sharding runtime.
+The Migrations page supports ordinary PostgreSQL copies and logical policy migrations.
+Each job requires an active subscription with migration capacity. Pro allows two
+destination tables, Business Basic four, Business Pro eight and Enterprise up to
+the worker ceiling of 32. Related tables count toward the limit.
+
+## Managed tables
+
+1. Choose the owning sharding policy with all members selected. From a single
+   database, use the policy shortcut under the protected table.
+2. Choose the tables whose **rows** you want. For a database destination, the
+   planner follows supported foreign keys and includes referenced structures.
+   Select a referenced table too to include its data. Ordinary table copies run
+   as a separate job.
+3. Choose an independent PostgreSQL database or a different active sharding
+   policy. Policy destinations require disjoint members, matching enrolled
+   tables and any required reference rows already in place.
+4. Review the changes and pause writes on both sides. The worker rechecks
+   ownership, plan, membership, connection identity, schemas, existing grants
+   and placement generation. A changed plan requires a fresh review.
+5. Verify the result before switching applications. No job deletes the source,
+   changes application routing or automatically grants new roles access.
+
+The worker locks the selected collections while scanning committed, non-deleted
+heads. It reads the exact typed revision from an owner and checks the primary
+key and stored digest. It never uses physical row estimates for this copy.
+For unversioned policy reference tables, identical rows collapse and conflicting
+values under the same key abort the transaction. Pause writes because reference
+snapshots are per connection. A maintenance window is required.
+
+**One database.** PostgreSQL transaction status functions and temporary tables
+are required. New tables have default grants revoked. Reuse is opt-in and keeps
+the destination's permissions. Check those permissions before authorizing a
+copy. No existing row is overwritten. Missing columns can be added without
+backfilling existing rows. Required columns on populated tables, mismatched
+keys, extra columns, RLS, unsupported defaults, custom triggers, unsupported
+indexes or constraints stop publication. The worker verifies typed values and
+records destination transaction identity, counts and content digests for retry.
+All tables in the managed copy commit together.
+
+If only a referenced structure was requested, the new foreign key uses
+`NOT VALID`. It protects new writes while earlier references may be unresolved.
+Before cutover, plan a second migration of the parent rows to the same database,
+enable compatible reuse, and review the pending relationship validation. Missing
+parents roll that job back. The automatic path supports single-column public
+foreign keys and supported unique keys.
+
+**Another policy.** The worker uses destination shard keys, checks references,
+stages immutable versions and verifies each required owner. Destination heads
+commit in one control transaction. Projection publication follows the commit.
+Retry resumes publication if it was interrupted. A post-commit failure can
+therefore leave live logical rows awaiting publication. Uncommitted history
+versions never become logical records. The job cannot be cancelled after the
+commit decision. No background change tracking or automated cutover is implied.
 
 ## Table copies
 
@@ -53,18 +104,17 @@ generated/identity columns, sequence defaults and unsupported types require an
 explicit schema migration first. Secondary indexes and grants are not copied;
 the wizard states this before confirmation.
 
-Managed table projections are deliberately excluded from physical table copies:
-they can contain replicas and retired rows. Use **Redistribute managed shards instead** to open Policies and redistribute
-logical records within an existing policy, with the runtime's progress and
-recovery. Consolidating managed collections into an independent database and
-moving collections between policies are not supported by this copy engine.
+Physical copies exclude managed projections because they can contain replicas
+and retired rows. Use a managed migration above for a new destination. Use
+Policies for redistribution within the same policy.
 
 ## Completion and recovery
 
 Success preserves sources and leaves application routing unchanged. Review the
 destination and switch applications explicitly. No source cleanup is performed.
-Migration copies do not implement scheduled backups, provider recovery points,
-or point-in-time recovery.
+The [Backups & Recovery](backups.md) tab creates encrypted on-demand table
+snapshots. Migration copies do not replace those snapshots, scheduled provider
+backups, provider recovery points, or point-in-time recovery.
 
 ## Validation
 

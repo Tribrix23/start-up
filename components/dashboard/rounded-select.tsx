@@ -1,16 +1,16 @@
 "use client";
 
-import {Children,isValidElement,useRef,useState,type ReactElement,type ReactNode,type SelectHTMLAttributes,type ChangeEvent} from "react";
+import {Children,Fragment,isValidElement,useRef,useState,type ReactElement,type ReactNode,type SelectHTMLAttributes,type ChangeEvent} from "react";
 import {CaretDown,Check} from "@phosphor-icons/react";
 import styles from "./explorer-actions.module.css";
 
-type Option={value:string;label:ReactNode;disabled:boolean};
-function flatten(children:ReactNode):Option[]{
+type Option={value:string;label:ReactNode;disabled:boolean;group?:string};
+function flatten(children:ReactNode,group?:string):Option[]{
   return Children.toArray(children).flatMap(child=>{
     if(!isValidElement(child))return [];
-    const el=child as ReactElement<{children?:ReactNode;value?:string;disabled?:boolean}>;
-    if(el.type==="option")return [{value:String(el.props.value??el.props.children??""),label:el.props.children,disabled:!!el.props.disabled}];
-    return flatten(el.props.children);
+    const el=child as ReactElement<{children?:ReactNode;value?:string;disabled?:boolean;label?:string}>;
+    if(el.type==="option")return [{value:String(el.props.value??el.props.children??""),label:el.props.children,disabled:!!el.props.disabled,group}];
+    return flatten(el.props.children,el.type==='optgroup'?el.props.label:group);
   });
 }
 export default function RoundedSelect({children,value,defaultValue,name,onChange,disabled}:SelectHTMLAttributes<HTMLSelectElement>){
@@ -31,9 +31,11 @@ export default function RoundedSelect({children,value,defaultValue,name,onChange
         if(p.matches(":popover-open")){p.hidePopover();return}
         p.style.width=rect.width+"px";p.style.left=rect.left+"px";
         const below=innerHeight-rect.bottom-12,above=rect.top-12;
-        const height=Math.min(260,Math.max(below,above));
+        const natural=options.length*36+options.filter((o,i)=>o.group&&o.group!==options[i-1]?.group).length*28+12;
+        const down=below>=Math.min(260,natural)||below>=above;
+        const height=Math.min(260,Math.max(0,down?below:above));
         p.style.maxHeight=height+"px";
-        p.style.top=(below>=Math.min(260,options.length*36+12)?rect.bottom+5:Math.max(8,rect.top-Math.min(height,options.length*36+12)-5))+"px";
+        p.style.top=(down?rect.bottom+5:Math.max(8,rect.top-Math.min(height,natural)-5))+"px";
         p.showPopover();p.querySelector<HTMLElement>('[aria-selected="true"]:not(:disabled),button:not(:disabled)')?.focus();
       }}>
       <span>{options.find(o=>o.value===current)?.label??"Choose an option"}</span><CaretDown size={14}/>
@@ -46,7 +48,7 @@ export default function RoundedSelect({children,value,defaultValue,name,onChange
         if(e.key==="Home"){e.preventDefault();items[0]?.focus()}
         if(e.key==="End"){e.preventDefault();items.at(-1)?.focus()}
       }}>
-      {options.map((o,i)=><button type="button" role="option" aria-selected={o.value===current} disabled={o.disabled} key={o.value+":"+i} onClick={()=>choose(o.value)}>{o.label}{o.value===current&&<Check size={14}/>}</button>)}
+      {options.map((o,i)=><Fragment key={o.value+":"+i}>{o.group&&o.group!==options[i-1]?.group&&<span role="presentation" className={styles.selectGroup}>{o.group}</span>}<button type="button" role="option" aria-selected={o.value===current} disabled={o.disabled} onClick={()=>choose(o.value)}>{o.label}{o.value===current&&<Check size={14}/>}</button></Fragment>)}
     </div>
   </span>;
 }

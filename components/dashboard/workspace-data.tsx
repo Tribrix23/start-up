@@ -6,6 +6,7 @@ import { ArrowsClockwise, CaretDown, Database, MagnifyingGlass, Trash, Plus } fr
 import DatabaseProviderIcon from "./database-provider-icon";
 import {databaseProviderLabels, type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import useExplorerSelection from "./use-explorer-selection";
+import {resolveExplorerTable} from "@/lib/clusters/explorer-table-selection";
 import NavigationIcon from "./navigation-icon";
 import motion from "./navigation-motion.module.css";
 import CascadeProgress from "./cascade-progress";
@@ -127,8 +128,8 @@ function Explorer({notify,refresh,revision,selection,cluster,empty,databases,dat
   const [loaded,setCatalog]=useState<{revision:number;selection:string;groups:Group[]; errors:string[]}|null>(null);
   const catalog=loaded?.revision===revision&&loaded.selection===selection?loaded:null;
   const [filter,setFilter]=useState("");
-  const [schema,setSchema]=useState("");
-  const [key,choose]=useState("");
+  const [remembered,remember,tableSelectionReady]=useExplorerSelection('pollybase:explorer:table:'+cluster,[],false);
+  function choose(key:string){const group=catalog?.groups.find(g=>g.key===key);if(group)remember([group.schema,group.name,group.key])}
   const [creating,setCreating]=useState(false);
   type PendingTable={id:string;name:string;schema:string;sources:Source[];selection:string;revision:number;error?:string};
   const [pendingTables,setPendingTables]=useState<PendingTable[]>([]);
@@ -170,17 +171,22 @@ function Explorer({notify,refresh,revision,selection,cluster,empty,databases,dat
   const groups=catalog?.groups??[];
   const pending=pendingTables.filter(item=>item.selection===selection&&item.revision===revision);
   const schemas=[...new Set([...groups.map(t=>t.schema),...pending.map(t=>t.schema)])];
-  const current=schemas.includes(schema)?schema: (schemas.includes("public")?"public":schemas[0]);
+  const table=tableSelectionReady?resolveExplorerTable(groups,remembered,!!catalog&&!catalog.errors.length):undefined;
+  const current=table?.schema??(schemas.includes(remembered[0])?remembered[0]:schemas.includes("public")?"public":schemas[0]);
+  const rememberedValue=JSON.stringify(remembered);
+  useEffect(()=>{if(!tableSelectionReady||!catalog||catalog.errors.length||selection==='[]')return;
+    const next=table?[table.schema,table.name,table.key]:[];
+    if(JSON.stringify(next)!==rememberedValue)remember(next);
+  },[tableSelectionReady,catalog,table,remember,rememberedValue,selection]);
   const visible=groups.filter(t=>t.schema===current && (t.schema+"."+t.name+" "+t.sources.map(s=>s.name).join(" ")).toLowerCase().includes(filter.trim().toLowerCase()));
-  const table=visible.find(t=>t.key===key||t.schema+"."+t.name===key)??visible[0];
   const entries=[...visible.map(table=>({name:table.name,table,pending:undefined as PendingTable|undefined})),...pending.filter(item=>item.schema===current&&item.name.toLowerCase().includes(filter.trim().toLowerCase())).map(item=>({name:item.name,table:undefined as Group|undefined,pending:item}))].sort((a,b)=>a.name.localeCompare(b.name));
 
-  const placeholder=selection==="[]"?empty:!groups.length?(catalog?.errors.length?"Could not load tables from the selected databases.":"No readable tables found."):"No matching tables.";
+  const placeholder=remembered[1]&&catalog?.errors.length&&!table?"Could not verify the selected table. Retry loading tables.":selection==="[]"?empty:!groups.length?(catalog?.errors.length?"Could not load tables from the selected databases.":"No readable tables found."):"No matching tables.";
   const panel=(view:string)=> <div className={styles.body}>
     {!!catalog?.errors.length&&<div role="alert" className={styles.warning}>{catalog.errors.join(" · ")}</div>}
     {groups.length>0||pending.length>0?<div className={styles.layout}>
       <aside>
-        <div className={styles.schemaTools}><SchemaPicker schemas={schemas} current={current} groups={groups} onChange={name=>{setSchema(name);setFilter("");choose("")}}/><button type="button" className={styles.newTableButton+" "+motion.trigger} aria-label="New table" title="New table" onClick={()=>setCreating(true)}><span className={styles.newTableGlyph}><NavigationIcon name="data" size={18}/><Plus size={10}/></span></button></div>
+        <div className={styles.schemaTools}><SchemaPicker schemas={schemas} current={current} groups={groups} onChange={name=>{remember([name,"",""]);setFilter("")}}/><button type="button" className={styles.newTableButton+" "+motion.trigger} aria-label="New table" title="New table" onClick={()=>setCreating(true)}><span className={styles.newTableGlyph}><NavigationIcon name="data" size={18}/><Plus size={10}/></span></button></div>
         <label><MagnifyingGlass size={15}/><input type="search" aria-label="Filter tables" placeholder="Filter tables…" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
         <div className={styles.entries}>
           {entries.map(entry=>entry.table?<button className={motion.trigger} key={entry.table.key} aria-pressed={entry.table===table} onClick={()=>choose(entry.table!.key)}>

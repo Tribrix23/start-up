@@ -4,25 +4,25 @@ export type BusinessTier = "basic" | "pro";
 export const developer = {
   name: "Developer", description: "For solo engineers testing multi-provider clusters.",
   price: { monthly: 0, annual: 0 }, action: "Start free",
-  features: ["2 clusters · 2 connected databases", "1 sharded table · 1 active topology", "2 active automations", "Migrations & data backups not included", "Query Studio (read & explain)", "Community support"],
+  features: ["2 clusters · 2 connected databases", "1 sharded table · 1 active topology", "2 active automations", "500 MB private backup storage · 1 retained backup", "Migrations not included", "Community support"],
 };
 
 export const pro = {
   name: "Pro", description: "Everything in Developer, plus migrations and production scale.",
   price: { monthly: 22, annual: 20 }, action: "Start 7-day trial",
-  features: ["Everything in Developer, plus", "4 clusters · 15 connected databases", "3 sharded tables · 5 active topologies", "2 tables per migration · 1 retained backup", "4 active automations", "Sync replication & lag alerts"],
+  features: ["Everything in Developer, plus", "4 clusters · 15 connected databases", "3 sharded tables · 5 active topologies", "2 tables per migration · 1 retained backup · 1 GB storage", "4 active automations", "Sync replication & lag alerts"],
 };
 
 export const business = {
   basic: {
     name: "Business Basic", description: "Everything in Pro, with faster sharding and account sharing.",
     price: { monthly: 49, annual: 44 }, action: "Choose Business Basic",
-    features: ["Everything in Pro, plus", "8 clusters · 30 connected databases", "6 sharded tables · 10 active topologies", "4 tables per migration · 2 retained backups", "8 active automations · faster sharding", "Share with 1 account (+ paid seats)"],
+    features: ["Everything in Pro, plus", "8 clusters · 30 connected databases", "6 sharded tables · 10 active topologies", "4 tables per migration · 2 retained backups · 2 GB storage", "8 active automations · faster sharding", "Share with 1 account (+ paid seats)"],
   },
   pro: {
     name: "Business Pro", description: "More capacity for growing teams, with priority support during business hours.",
     price: { monthly: 200, annual: 180 }, action: "Choose Business Pro",
-    features: ["16 clusters · 60 connected databases", "12 sharded tables · 20 active topologies", "8 tables per migration · 4 retained backups", "16 active automations", "AI integration with higher token limits", "Priority business-hours support · 2 free team seats"],
+    features: ["16 clusters · 60 connected databases", "12 sharded tables · 20 active topologies", "8 tables per migration · 4 retained backups · 4 GB storage", "16 active automations", "AI integration with higher token limits", "Priority business-hours support · 2 free team seats"],
   },
 } satisfies Record<BusinessTier, typeof pro>;
 
@@ -43,7 +43,8 @@ export const comparison = [
   ] },
   { title: "Replication, Migrations & Recovery", rows: [
     ["Tables per migration", "Not included", "2 tables", "4 tables", "8 tables", "Custom"],
-    ["Retained data backups", "Not included", "1 backup", "2 backups", "4 backups", "Custom"],
+    ["Managed backup storage", "500 MB", "1 GB", "2 GB", "4 GB", "Custom"],
+    ["Retained data backups", "1 backup", "1 backup", "2 backups", "4 backups", "Custom"],
     ["Replication & failover", "Async only", "Sync + alerts", "Guarded failover", "Guarded failover", "Multi-region SLA"],
     ["Warehouse sync volume", "—", "10M rows/mo", "50M rows/mo", "100M rows/mo", "Custom"],
   ] },
