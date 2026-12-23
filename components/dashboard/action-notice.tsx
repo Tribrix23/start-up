@@ -1,0 +1,29 @@
+"use client";
+import {useEffect,useId,useRef} from "react";
+import {Toaster,toast} from "sonner";
+import styles from "./action-notice.module.css";
+
+/** A nonmodal top-layer host keeps notifications above native form dialogs. */
+export default function ActionNotice({message,sequence=0,title="Could not save column",tone="error"}:{message:string;sequence?:number;title?:string;tone?:"error"|"success"}){
+ const host=useRef<HTMLDivElement>(null),id=useId();
+ useEffect(()=>{
+  const element=host.current;if(!element)return;
+  // Sonner retains the toast during its exit transition. Keep the top-layer
+  // host visible until that toast is actually removed, including on timeout.
+  const observer=new MutationObserver(()=>{
+   if(!element.querySelector('[data-sonner-toast]'))element.hidePopover();
+  });
+  observer.observe(element,{childList:true,subtree:true});
+  return ()=>observer.disconnect();
+ },[]);
+ useEffect(()=>{
+  if(!message)return;
+  host.current?.showPopover();
+  toast[tone](title,{id,toasterId:id,description:message,duration:tone==="success"?5000:8000});
+  return ()=>{toast.dismiss(id)};
+ },[message,title,id,sequence,tone]);
+ return <div ref={host} popover="manual" className={styles.host} onClickCapture={event=>{
+  // Sonner's close button has no type; inside a form its default is submit.
+  if((event.target as Element).closest('[data-close-button]'))event.preventDefault();
+ }}><Toaster id={id} position="top-right" closeButton visibleToasts={1} swipeDirections={[]} toastOptions={{unstyled:true,classNames:{toast:styles.notice,title:styles.title,description:styles.description,closeButton:styles.close}}}/></div>;
+}

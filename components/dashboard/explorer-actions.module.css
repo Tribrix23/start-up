@@ -94,6 +94,8 @@
 .popup > div {display:flex;flex-direction:column;min-height:0;max-height:calc(90dvh - 66px);}
 .popup form {flex:1 1 auto;min-height:0;overflow:hidden;}
 .popup .fields {flex:1 1 auto;min-height:0;overflow-y:auto;}
+.popup .formScroll {flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#a5b4cf transparent;scroll-padding-block:16px;}
+.popup .formScroll > .fields {display:grid;flex:none;overflow:visible;min-inline-size:0;margin:0;}
 .popup .skeleton > * {position:relative;pointer-events:none;color:transparent!important;}
 .skeleton > * > * {visibility:hidden}
 .skeleton > *::after {content:"";position:absolute;inset:0;background:var(--line);border-radius:7px;animation:loadingPulse 1.1s ease-in-out infinite alternate;}
@@ -109,3 +111,28 @@
 .insertDialog .insertField {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
 .insertField small {font-weight:400;color:var(--muted)}
 .insertDialog .mask {margin-bottom:10px}
+
+.insertMenu button {justify-content:flex-start;text-align:left;}
+.insertMenu button > svg {margin-left:0;margin-right:0;flex:0 0 16px;}
+.insertMenu button > span {flex:1;text-align:left;}
+
+.sqlPreview {white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 ui-monospace,monospace;background:var(--shade);padding:12px;border:1px solid var(--line);border-radius:8px;max-height:180px;overflow:auto}
+
+.submitError{flex:none;margin:0;padding:12px 22px;border-top:1px solid #b4232b26;background:var(--paper);color:#b4232b;font-size:12px;line-height:18px;overflow-wrap:anywhere;max-height:120px;overflow-y:auto;}
+
+.insertButton{display:grid;transition:background-color 180ms ease,color 180ms ease;}
+.insertFace,.deleteFace{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:none;white-space:nowrap;transition:opacity 180ms ease,transform 180ms cubic-bezier(.23,1,.32,1);}
+.deleteFace{opacity:0;transform:translateY(5px);}
+.insertButton[data-delete=true]{background:#b4232b;}
+.insertButton[data-delete=true]:hover{background:#921b22;}
+.insertButton[data-delete=true] .insertFace{opacity:0;transform:translateY(-5px);}
+.insertButton[data-delete=true] .deleteFace{opacity:1;transform:translateY(0);}
+@media(prefers-reduced-motion:reduce){.insertButton,.insertFace,.deleteFace{transition:none;}.insertFace,.deleteFace,.insertButton[data-delete=true] .insertFace,.insertButton[data-delete=true] .deleteFace{transform:none;}}
+
+.newTableColumn{display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px}.newTableFlags{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.fields .newTableFlags label{display:flex;align-items:center;gap:6px}.newTableFlags button{margin-left:auto;color:#b4232b}
+.newTableDialog[open]{display:flex;flex-direction:column;}
+.newTableDialog>header{flex:none;}
+.newTableDialog[data-sized=true]{transition:height 240ms cubic-bezier(.77,0,.175,1);}
+.newTableColumn{transition:opacity 180ms ease-out,transform 220ms cubic-bezier(.23,1,.32,1);}
+@starting-style{.newTableColumn{opacity:0;transform:translateY(6px);}}
+@media(prefers-reduced-motion:reduce){.newTableDialog[data-sized=true],.newTableColumn{transition:none;}.newTableColumn{transform:none;}}

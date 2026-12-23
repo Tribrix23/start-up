@@ -1,13 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ArrowsClockwise, CaretDown, Database, MagnifyingGlass, Table as TableIcon } from "@phosphor-icons/react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowsClockwise, CaretDown, Database, MagnifyingGlass, Trash, Plus } from "@phosphor-icons/react";
 import DatabaseProviderIcon from "./database-provider-icon";
 import {databaseProviderLabels, type RegisteredDatabase } from "@/lib/clusters/database-overview";
+import useExplorerSelection from "./use-explorer-selection";
+import NavigationIcon from "./navigation-icon";
+import motion from "./navigation-motion.module.css";
+import CascadeProgress from "./cascade-progress";
+import ActionNotice from "./action-notice";
+import CreateTableDialog from "./create-table-dialog";
+import SchemaDiagram from "./schema-diagram";
+import SQLWriteDialog from "./sql-write-dialog";
+import {sqlStatements,sqlQueryName,nextQueryName} from "@/lib/clusters/sql-statements";
+import actionStyles from "./explorer-actions.module.css";
 import InsertMenu from "./explorer-insert";
-import {EditColumn,CellEditor,AddColumn,DeleteRows,deleteLabel} from "./explorer-actions";
-import { mergePage, type Positions, alignRows, groupTables, type Group, type Page, type Source, type Table } from "@/lib/clusters/explorer";
+import {EditColumn,CellEditor,AddColumn,DeleteRows} from "./explorer-actions";
+import { mergePage, mergeTableGroups, type Positions, alignRows, groupTables, type Group, type Page, type Source, type Table } from "@/lib/clusters/explorer";
 import {ColumnDialog,ColumnMenu,FilterBar,type Edit} from "./explorer-controls";
 import {matchesDatabase,type RowFilter,type RowSort} from "@/lib/clusters/explorer-filters";
 import WorkspaceTabs from "./workspace-tabs";
@@ -15,6 +25,26 @@ import base from "./workspace-policies.module.css";
 import styles from "./workspace-data.module.css";
 
 type Props = { clusterId: string; databases: RegisteredDatabase[] | null; databasesHref: string };
+
+function StatementPicker({statements,choose,close}:{statements:string[];choose:(sql:string)=>void;close:()=>void}){
+  const ref=useRef<HTMLDialogElement>(null);
+  const title=useId();
+  useEffect(()=>{ref.current?.showModal()},[]);
+  return <dialog ref={ref} className={actionStyles.popup} aria-labelledby={title} onCancel={e=>{e.preventDefault();close()}}>
+    <header><h2 id={title}>Choose a statement</h2><button type="button" aria-label="Close" onClick={close}>×</button></header>
+    <div className={styles.statementList}>
+      <p>Your editor contains {statements.length} statements. Choose one to run. Changes open policy confirmation before execution.</p>
+      {statements.map((sql,i)=><button type="button" key={i} onClick={()=>choose(sql)}><strong>Statement {i+1} · {sql.match(/^\w+/)?.[0].toUpperCase()??"SQL"}</strong><code>{sql}</code></button>)}
+    </div>
+    <footer><button className={base.edit} onClick={close}>Cancel</button></footer>
+  </dialog>;
+}
+
+function DeleteQueryDialog({busy,close,remove}:{busy:boolean;close:()=>void;remove:()=>void}){
+  const ref=useRef<HTMLDialogElement>(null),title=useId();
+  useEffect(()=>{ref.current?.showModal()},[]);
+  return <dialog ref={ref} className={actionStyles.popup} aria-labelledby={title} onCancel={e=>{e.preventDefault();if(!busy)close()}}><header><h2 id={title}>Delete query?</h2><button disabled={busy} aria-label="Close" onClick={close}>×</button></header><div className={actionStyles.fields}><p>This removes the saved query and its draft. Your database records are unchanged.</p></div><footer><button disabled={busy} className={base.edit} onClick={close}>Cancel</button><button disabled={busy} className={actionStyles.danger} onClick={remove}>{busy?'Deleting…':'Delete query'}</button></footer></dialog>;
+}
 
 async function read<T>(cluster: string, id: string, body: object, signal: AbortSignal): Promise<T> {
   const response = await fetch("/api/clusters/"+cluster+"/databases/"+id+"/explore", {
@@ -41,7 +71,7 @@ async function collect<T>(sources: Source[], load: (source: Source) => Promise<T
   return {items, errors};
 }
 
-function Picker({databases, databasesHref, selected, setSelected, sql=false}:Omit<Props,"clusterId">&{selected:string[];setSelected:(ids:string[])=>void;sql?:boolean}) {
+function Picker({databases, databasesHref, selected, setSelected, pending=false, sql=false}:Omit<Props,"clusterId">&{selected:string[];setSelected:(ids:string[])=>void;pending?:boolean;sql?:boolean}) {
   const menu = useRef<HTMLDetailsElement>(null);
   const active = (databases ?? []).filter(db => selected.includes(db.id) && db.adapter !== "mongo");
 
@@ -56,7 +86,7 @@ function Picker({databases, databasesHref, selected, setSelected, sql=false}:Omi
   return <details ref={menu} className={styles.picker} onKeyDown={e=>{
           if(e.key==="Escape"){e.currentTarget.open=false;e.currentTarget.querySelector("summary")?.focus();}
         }}>
-          <summary aria-label={sql?"SQL targets":"Explorer databases"}>{active.length>0&&active.every(db=>db.adapter===active[0].adapter)?<DatabaseProviderIcon adapter={active[0].adapter} size={16}/>:<Database size={16}/>}<span>{active.length===1?active[0].name:active.length?active.length+" databases":"Select databases"}</span><CaretDown size={14}/></summary>
+          <summary aria-busy={pending||databases===null} aria-label={sql?"SQL targets":"Explorer databases"}>{pending||databases===null?<span className={styles.pickerLoading} role="status" aria-label="Loading selected databases"><i/><i/></span>:<>{active.length>0&&active.every(db=>db.adapter===active[0].adapter)?<DatabaseProviderIcon adapter={active[0].adapter} size={16}/>:<Database size={16}/>}<span>{active.length===1?active[0].name:active.length?active.length+" databases":"Select databases"}</span></>}<CaretDown size={14}/></summary>
           <div className={styles.menu}>
             <header>{sql?"Run query on":"Databases"}<button onClick={()=>setSelected([])}>Clear</button></header>
             {databases?.map(db=><label key={db.id}>
@@ -70,31 +100,64 @@ function Picker({databases, databasesHref, selected, setSelected, sql=false}:Omi
 }
 
 export default function WorkspaceData({clusterId, databases, databasesHref}: Props) {
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected, selectionReady] = useExplorerSelection("pollybase:explorer:"+clusterId);
   const [revision, refresh] = useState(0);
+  const [notice,setNotice]=useState({message:"",sequence:0});
+  const notify=(message:string)=>setNotice(previous=>({message,sequence:previous.sequence+1}));
   const active = (databases ?? []).filter(db => selected.includes(db.id) && db.adapter !== "mongo");
   const selection = JSON.stringify(active.map(({id,name,adapter}) => ({id,name,adapter})));
 
   return <div className={base.policies+" "+styles.workspace}>
+    <ActionNotice tone="success" title="Success" message={notice.message} sequence={notice.sequence}/>
+    <CascadeProgress cluster={clusterId} onComplete={()=>refresh(n=>n+1)}/>
     <header className={base.header}>
       <div><h1>Data Workspace</h1><p>Browse rows across databases and compare table structures.</p></div>
       <div className={styles.tools}>
-        <Picker databases={databases} databasesHref={databasesHref} selected={selected} setSelected={setSelected}/>
+        <Picker pending={!selectionReady} databases={databases} databasesHref={databasesHref} selected={selected} setSelected={setSelected}/>
         <button className={base.edit} disabled={!active.length} aria-label="Refresh Explorer" title="Refresh Explorer" onClick={()=>refresh(n=>n+1)}><ArrowsClockwise size={16}/></button>
       </div>
     </header>
-    <Explorer refresh={()=>refresh(n=>n+1)} databases={databases} databasesHref={databasesHref} revision={revision} selection={selection} cluster={clusterId} empty={
+    <Explorer notify={notify} refresh={()=>refresh(n=>n+1)} databases={databases} databasesHref={databasesHref} revision={revision} selection={selection} cluster={clusterId} empty={
       !databases?<Skeleton/>:!databases.length?<Link className={base.primary} href={databasesHref}>Connect database</Link>:"Select one or more databases to browse their tables."
     }/>
   </div>;
 }
 
-function Explorer({refresh,revision,selection,cluster,empty,databases,databasesHref}:Omit<Props,"clusterId">&{refresh:()=>void;revision:number;selection:string;cluster:string;empty:React.ReactNode}) {
+function Explorer({notify,refresh,revision,selection,cluster,empty,databases,databasesHref}:Omit<Props,"clusterId">&{notify:(message:string)=>void;refresh:()=>void;revision:number;selection:string;cluster:string;empty:React.ReactNode}) {
   const [loaded,setCatalog]=useState<{revision:number;selection:string;groups:Group[]; errors:string[]}|null>(null);
   const catalog=loaded?.revision===revision&&loaded.selection===selection?loaded:null;
   const [filter,setFilter]=useState("");
   const [schema,setSchema]=useState("");
   const [key,choose]=useState("");
+  const [creating,setCreating]=useState(false);
+  type PendingTable={id:string;name:string;schema:string;sources:Source[];selection:string;revision:number;error?:string};
+  const [pendingTables,setPendingTables]=useState<PendingTable[]>([]);
+  const tableRequests=useRef(new Map<string,AbortController>());
+  useEffect(()=>{
+    const requests=tableRequests.current;
+    return()=>{for(const controller of requests.values())controller.abort();requests.clear()};
+  },[selection,revision]);
+  async function loadNewTable(pending:PendingTable){
+    const controller=new AbortController();tableRequests.current.set(pending.id,controller);
+    setPendingTables(list=>list.map(item=>item.id===pending.id?{...item,error:undefined}:item));
+    try{
+      const {items,errors}=await collect(pending.sources,source=>read<Page>(cluster,source.id,{schema:pending.schema,table:pending.name},controller.signal),controller.signal);
+      if(controller.signal.aborted)return;
+      if(errors.length)throw Error(errors.join(' · '));
+      const added=groupTables(items.map(({source,value})=>({source,tables:[value.table]})));
+      setCatalog(previous=>previous?.selection===pending.selection&&previous.revision===pending.revision?{...previous,groups:mergeTableGroups(previous.groups,added)}:previous);
+      setPendingTables(list=>list.filter(item=>item.id!==pending.id));
+    }catch(error){if(!controller.signal.aborted)setPendingTables(list=>list.map(item=>item.id===pending.id?{...item,error:(error as Error).message}:item))}
+    finally{if(tableRequests.current.get(pending.id)===controller)tableRequests.current.delete(pending.id)}
+  }
+  function createdTable(message:string,name:string,members:string[]){
+    setCreating(false);notify(message);
+    if(table)choose(table.key);
+    const pending:PendingTable={id:crypto.randomUUID(),name,schema:'public',sources:(JSON.parse(selection) as Source[]).filter(source=>members.includes(source.id)),selection,revision};
+    if(!pending.sources.length)return;
+    setPendingTables(list=>[...list.filter(item=>item.selection===selection&&item.revision===revision),pending]);
+    void loadNewTable(pending);
+  }
   useEffect(()=>{
     const controller=new AbortController();
     const sources: Source[]=JSON.parse(selection);
@@ -105,39 +168,41 @@ function Explorer({refresh,revision,selection,cluster,empty,databases,databasesH
   },[cluster,selection,revision]);
 
   const groups=catalog?.groups??[];
-  const schemas=[...new Set(groups.map(t=>t.schema))];
+  const pending=pendingTables.filter(item=>item.selection===selection&&item.revision===revision);
+  const schemas=[...new Set([...groups.map(t=>t.schema),...pending.map(t=>t.schema)])];
   const current=schemas.includes(schema)?schema: (schemas.includes("public")?"public":schemas[0]);
   const visible=groups.filter(t=>t.schema===current && (t.schema+"."+t.name+" "+t.sources.map(s=>s.name).join(" ")).toLowerCase().includes(filter.trim().toLowerCase()));
-  const table=visible.find(t=>t.key===key)??visible[0];
+  const table=visible.find(t=>t.key===key||t.schema+"."+t.name===key)??visible[0];
+  const entries=[...visible.map(table=>({name:table.name,table,pending:undefined as PendingTable|undefined})),...pending.filter(item=>item.schema===current&&item.name.toLowerCase().includes(filter.trim().toLowerCase())).map(item=>({name:item.name,table:undefined as Group|undefined,pending:item}))].sort((a,b)=>a.name.localeCompare(b.name));
 
-  const placeholder=selection==="[]"?empty:!groups.length?"No readable tables found.":"No matching tables.";
+  const placeholder=selection==="[]"?empty:!groups.length?(catalog?.errors.length?"Could not load tables from the selected databases.":"No readable tables found."):"No matching tables.";
   const panel=(view:string)=> <div className={styles.body}>
     {!!catalog?.errors.length&&<div role="alert" className={styles.warning}>{catalog.errors.join(" · ")}</div>}
-    {groups.length>0?<div className={styles.layout}>
+    {groups.length>0||pending.length>0?<div className={styles.layout}>
       <aside>
-        <SchemaPicker schemas={schemas} current={current} groups={groups} onChange={name=>{setSchema(name);setFilter("");choose("")}}/>
+        <div className={styles.schemaTools}><SchemaPicker schemas={schemas} current={current} groups={groups} onChange={name=>{setSchema(name);setFilter("");choose("")}}/><button type="button" className={styles.newTableButton+" "+motion.trigger} aria-label="New table" title="New table" onClick={()=>setCreating(true)}><span className={styles.newTableGlyph}><NavigationIcon name="data" size={18}/><Plus size={10}/></span></button></div>
         <label><MagnifyingGlass size={15}/><input type="search" aria-label="Filter tables" placeholder="Filter tables…" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
         <div className={styles.entries}>
-          {visible.map(t=><button key={t.key} aria-pressed={t===table} onClick={()=>choose(t.key)}>
-            <TableIcon size={16}/><span>{t.name}<small>{t.sources.map(s=>s.name).join(", ")}</small></span>
-          </button>)}
+          {entries.map(entry=>entry.table?<button className={motion.trigger} key={entry.table.key} aria-pressed={entry.table===table} onClick={()=>choose(entry.table!.key)}>
+            <NavigationIcon name="data" size={16}/><span>{entry.table.name}<small>{entry.table.sources.map(s=>s.name).join(", ")}</small></span>
+          </button>:entry.pending?.error?<div key={entry.pending.id} className={styles.tableLoadError} role="alert"><span>{entry.name}<small>{entry.pending.error}</small></span><button type="button" onClick={()=>void loadNewTable(entry.pending!)}>Retry</button></div>:<div key={entry.pending!.id} className={styles.tablePending} role="status" aria-label={'Loading table '+entry.name}><i/><span><i/><i/></span></div>)}
         </div>
       </aside>
       {table?<div className={styles.content}>
         {view==="schema"&&<header><strong>{table.schema}.{table.name}</strong><span>{table.columns.length} columns · {table.sources.map(s=>s.name).join(", ")}</span></header>}
-        {view==="explorer"?<Rows databases={databases??[]} selection={selection} catalog={groups} refresh={refresh} key={table.key} group={table} cluster={cluster}/>:
+        {view==="explorer"?<Rows notify={notify} databases={databases??[]} selection={selection} catalog={groups} refresh={refresh} key={table.key} group={table} cluster={cluster}/>:
           <div className={styles.scroll}><table><thead><tr><th>Column</th><th>Type</th><th>Primary key in all sources</th></tr></thead><tbody>
             {table.columns.map(c=><tr key={c.name}><td>{c.name}</td><td>{c.type}</td><td>{c.primary?"Yes":"—"}</td></tr>)}
           </tbody></table></div>}
       </div>:selection!=="[]"&&!catalog?<Skeleton/>:<div className={styles.message}>{placeholder}</div>}
-    </div>:<div className={styles.message}>{placeholder}</div>}
+    </div>:selection!=="[]"&&!catalog?<Skeleton/>:<div className={styles.message}><span>{placeholder}</span>{selection!=="[]"&&<button type="button" className={base.edit} onClick={()=>setCreating(true)}><NavigationIcon name="data" size={16}/>New table</button>}{!!catalog?.errors.length&&<button type="button" className={base.edit} onClick={refresh}>Retry loading tables</button>}</div>}
   </div>;
-  return <WorkspaceTabs label="Data workspace tools" items={["Explorer","SQL","Schema"].map(label=>({
-    id:label.toLowerCase(),label,className:styles.panel,content:label==="SQL"?<Runner cluster={cluster} databases={databases} databasesHref={databasesHref} table={table} initial={JSON.parse(selection)}/>:panel(label.toLowerCase())
-  }))}/>;
+  return <>{creating&&<CreateTableDialog cluster={cluster} selected={JSON.parse(selection)} databases={databases??[]} close={()=>setCreating(false)} done={createdTable}/>}<WorkspaceTabs urlKey="option" label="Data workspace tools" items={["Explorer","SQL","Schema"].map(label=>({
+    id:label.toLowerCase(),label,className:styles.panel,content:label==="Schema"?<div className={styles.body}><SchemaDiagram groups={groups} cluster={cluster} selection={selection} loading={!catalog&&selection!=="[]"}/></div>:label==="SQL"?<Runner notify={notify} cluster={cluster} databases={databases} databasesHref={databasesHref} table={table} initial={JSON.parse(selection)}/>:panel(label.toLowerCase())
+  }))}/></>;
 }
 
-function Rows({group,cluster,refresh,catalog,databases,selection}:{databases:RegisteredDatabase[];selection:string;catalog:Group[];group:Group;cluster:string;refresh:()=>void;}) {
+function Rows({notify,group,cluster,refresh,catalog,databases,selection}:{notify:(message:string)=>void;databases:RegisteredDatabase[];selection:string;catalog:Group[];group:Group;cluster:string;refresh:()=>void;}) {
   const [query,updateQuery]=useState<{page:number;filters:RowFilter[];sort:RowSort|null}>({page:0,filters:[],sort:null});
   const {page,filters,sort}=query;
   const [frozen,freeze]=useState<string|null>(null);
@@ -145,7 +210,6 @@ function Rows({group,cluster,refresh,catalog,databases,selection}:{databases:Reg
   const [history,setHistory]=useState<Positions[]>([{}]);
   const [selected,select]=useState<number[]>([]);
   const [popup,show]=useState<"add"|"delete"|null>(null);
-  const [notice,setNotice]=useState("");
   const [cell,setCell]=useState<{index:number;field:number;rect:DOMRect}|null>(null);
   function setQuery(next:typeof query){
     select([]);setHistory([{}]);updateQuery(next);
@@ -177,17 +241,15 @@ function Rows({group,cluster,refresh,catalog,databases,selection}:{databases:Reg
   return <>
     <div className={styles.rowToolbar}>
     <FilterBar group={group} filters={filters} loading={!result} apply={next=>setQuery({page:0,filters:next,sort})}/>
-    <InsertMenu group={group} cluster={cluster} addColumn={()=>show("add")} done={message=>{setNotice(message);setQuery({...query,page:0})}}/>
-    {!!selected.length&&<button className={styles.removeRows} onClick={()=>show("delete")}>{deleteLabel(selected.length)}</button>}
+    <InsertMenu selectedCount={selected.length} onDelete={()=>show("delete")} databases={databases} selection={selection} managed={!!managed} group={group} cluster={cluster} addColumn={()=>show("add")} done={message=>{notify(message);setQuery({...query,page:0})}}/>
     </div>
     {popup==="delete"&&<DeleteRows rows={selected.map(i=>rows[i])} group={group} cluster={cluster} close={()=>show(null)} done={message=>{
-      show(null);setNotice(message);setQuery({...query,page:0});
+      show(null);notify(message);setQuery({...query,page:0});
     }}/>}
-    {popup==="add"&&<AddColumn databases={databases} selection={selection} managed={!!managed} catalog={catalog} group={group} cluster={cluster} close={()=>show(null)} done={()=>{show(null);refresh()}}/>}
+    {popup==="add"&&<AddColumn databases={databases} selection={selection} managed={!!managed} catalog={catalog} group={group} cluster={cluster} close={()=>show(null)} done={message=>{show(null);notify(message);refresh()}}/>}
     {cell&&<CellEditor group={group} cluster={cluster} record={rows[cell.index]} field={cell.field} rect={cell.rect}
-      close={()=>setCell(null)} done={()=>{setCell(null);select([]);updateQuery({...query})}}/>}
-    {notice&&<div className={styles.warning} role="status">{notice} <button onClick={()=>setNotice("")}>Dismiss</button></div>}
-    {edit?.action==="rename"?<EditColumn column={edit.column} databases={databases} selection={selection} managed={!!managed} catalog={catalog} group={group} cluster={cluster} close={()=>setEdit(null)} done={()=>{setEdit(null);refresh()}}/>:edit&&<ColumnDialog databases={databases} selection={selection} edit={edit} group={group} cluster={cluster} close={()=>setEdit(null)} refresh={refresh}/>}
+      close={()=>setCell(null)} done={message=>{setCell(null);notify(message);select([]);updateQuery({...query})}}/>}
+    {edit?.action==="rename"?<EditColumn column={edit.column} databases={databases} selection={selection} managed={!!managed} catalog={catalog} group={group} cluster={cluster} close={()=>setEdit(null)} done={message=>{setEdit(null);notify(message);refresh()}}/>:edit&&<ColumnDialog databases={databases} selection={selection} edit={edit} group={group} cluster={cluster} close={()=>setEdit(null)} refresh={()=>{notify("Column updated.");refresh()}}/>}
     {!!result?.errors.length&&<div role="alert" className={styles.warning}>{result.errors.join(" · ")}</div>}
     <div ref={scroller} className={styles.scroll}>
       <table aria-label={group.schema+"."+group.name}><thead><tr>
@@ -249,55 +311,144 @@ function SchemaPicker({schemas,current,groups,onChange}:{schemas:string[];curren
   </details>;
 }
 
-function Runner({cluster,databases,databasesHref,initial,table}:Omit<Props,"clusterId">&{cluster:string;initial:Source[];table?:Group}) {
-  const [customTargets,setTargets]=useState<string[]|null>(null);
-  const targets=customTargets??initial.map(db=>db.id);
-  const [draft,setDraft]=useState<string|null>(null);
+function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Props,"clusterId">&{notify:(message:string)=>void;cluster:string;initial:Source[];table?:Group}) {
+  const [targets,setTargets,targetsReady]=useExplorerSelection("pollybase:sql-targets:"+cluster,initial.map(db=>db.id));
+  type QueryResult=Awaited<ReturnType<typeof collect<Page>>> & {summary?:string};
+  const [pendingWrite,setPendingWrite]=useState<{sql:string;sources:Source[]}|null>(null);
+  const [statements,chooseStatement]=useState<string[]|null>(null);
+  const [queries,setQueries]=useState<{id:number;sql:string|null;result?:QueryResult|null;savedId?:string;name?:string;savedSQL?:string}[]>([{id:1,sql:null}]);
+  const [activeQuery,setActiveQuery]=useState(1);
+  const nextQuery=useRef(2);
+  const [saveStatus,setSaveStatus]=useState("");
+  const [saving,setSaving]=useState(false);
+  const [deleting,setDeleting]=useState<number|null>(null);
+  const [loadedQueries,setLoadedQueries]=useState(false);
+  useEffect(()=>{
+    const ctrl=new AbortController();
+    fetch('/api/clusters/'+cluster+'/queries',{signal:ctrl.signal,cache:'no-store'}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error);return data as {id:string;name:string;sql:string}[]}).then(data=>{
+      if(ctrl.signal.aborted)return;
+      const saved=data.map(q=>({id:nextQuery.current++,savedId:q.id,name:q.name,sql:q.sql,savedSQL:q.sql}));
+      setQueries(list=>list.length===1&&list[0].sql===null&&saved.length?saved:[...list,...saved]);
+      if(saved.length)setActiveQuery(saved[0].id);
+      setLoadedQueries(true);
+    }).catch(e=>{if(!ctrl.signal.aborted){setSaveStatus(e.message||'Could not load saved queries.');setLoadedQueries(true)}});
+    return ()=>ctrl.abort();
+  },[cluster]);
+  const queryId=useId();
+  const queryButtons=useRef<(HTMLButtonElement|null)[]>([]);
+  const currentQuery=queries.find(q=>q.id===activeQuery)!;
+  const draft=currentQuery.sql;
+  const result=currentQuery.result??null;
+  function setDraft(sql:string){setQueries(list=>list.map(q=>q.id===activeQuery?{...q,sql}:q))}
+  function setResult(result:QueryResult|null){setQueries(list=>list.map(q=>q.id===activeQuery?{...q,result}:q))}
   const [busy,setBusy]=useState(false);
-  const [result,setResult]=useState<Awaited<ReturnType<typeof collect<Page>>>|null>(null);
-  const [history,setHistory]=useState<string[]>([]);
+
+
   const request=useRef<AbortController|null>(null);
   useEffect(()=>()=>request.current?.abort(),[]);
   const quote=(s:string)=>'"'+s.replaceAll('"','""')+'"';
   const sample=table?"SELECT * FROM "+quote(table.schema)+"."+quote(table.name)+"\nLIMIT 25;":"";
   const sql=draft??sample;
   const included=(databases??[]).filter(db=>targets.includes(db.id)&&db.adapter!=="mongo");
+  async function saveQuery(){
+    if(saving||!loadedQueries||!sql.trim())return;
+    const query=currentQuery, text=sql, savedId=query.savedId??crypto.randomUUID();
+    setSaving(true);setSaveStatus('Saving…');
+    try{const response=await fetch('/api/clusters/'+cluster+'/queries',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:savedId,name:query.name??'Query '+(queries.indexOf(query)+1),sql:text})});const data=await response.json();if(!response.ok)throw Error(data.error);
+      setQueries(list=>list.map(q=>q.id===query.id?{...q,sql:q.sql??text,savedId,savedSQL:text}:q));setSaveStatus('Saved');
+    }catch(e){setSaveStatus((e as Error).message||'Could not save query.')}finally{setSaving(false)}
+  }
+  async function deleteQuery(){
+    const query=queries.find(q=>q.id===deleting);if(!query||saving)return;
+    setSaving(true);
+    try{if(query.savedId){const response=await fetch('/api/clusters/'+cluster+'/queries',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:query.savedId})});if(!response.ok){const data=await response.json();throw Error(data.error)}}
+      const remaining=queries.filter(q=>q.id!==query.id);
+      if(!remaining.length)remaining.push({id:nextQuery.current++,sql:'',name:'Query 1'});
+      setQueries(remaining);if(activeQuery===query.id){request.current?.abort();setBusy(false);setActiveQuery(remaining[0].id)}setDeleting(null);setSaveStatus('Query deleted');
+    }catch(e){setSaveStatus((e as Error).message)}finally{setSaving(false)}
+  }
+  function renameAfterRun(statement:string){
+    const name=sqlQueryName(statement),query=currentQuery;
+    setQueries(list=>list.map(q=>q.id===query.id?{...q,name}:q));
+    if(query.savedId&&query.savedSQL){
+      void fetch('/api/clusters/'+cluster+'/queries',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:query.savedId,name,sql:query.savedSQL})}).then(async response=>{if(!response.ok){const data=await response.json();throw Error(data.error)}}).catch(()=>setSaveStatus('Query ran, but its new name could not be saved.'));
+    }
+  }
   function reset(){
     request.current?.abort();
     setBusy(false);
     setResult(null);
   }
-  async function run(){
+  function run(){
     if(!sql.trim()||!included.length||busy)return;
+    try{
+      const statements=sqlStatements(sql);
+      if(statements.length>1){setResult(null);chooseStatement(statements);return;}
+      if(statements.length)void execute(statements[0]);
+    }catch(error){setResult({items:[],errors:[(error as Error).message]})}
+  }
+  async function execute(statement:string){
+    if(!included.length||busy)return;
+    if(!/^\s*SELECT\b/i.test(statement)){
+      request.current?.abort();
+      setResult(null);
+      setPendingWrite({sql:statement,sources:included.map(({id,name,adapter})=>({id,name,adapter}))});
+      return;
+    }
     const controller=new AbortController();
     request.current=controller;
     setBusy(true);
     setDraft(sql);
     setResult(null);
-    setHistory(list=>[sql,...list.filter(item=>item!==sql)].slice(0,10));
-    const data=await collect(included,source=>read<Page>(cluster,source.id,{sql},controller.signal),controller.signal);
-    if(!controller.signal.aborted){setResult(data);setBusy(false);}
+
+    const data=await collect(included,source=>read<Page>(cluster,source.id,{sql:statement},controller.signal),controller.signal);
+    if(!controller.signal.aborted){setResult(data);if(data.items.length)renameAfterRun(statement);setBusy(false);}
   }
   return <div className={styles.body+" "+styles.sqlBody}>
+    {statements&&<StatementPicker statements={statements} close={()=>chooseStatement(null)} choose={statement=>{chooseStatement(null);void execute(statement)}}/>}
+    {deleting!==null&&<DeleteQueryDialog busy={saving} close={()=>setDeleting(null)} remove={()=>void deleteQuery()}/>}
+    {pendingWrite&&<SQLWriteDialog sql={pendingWrite.sql} selected={pendingWrite.sources} databases={databases??[]} cluster={cluster} close={()=>setPendingWrite(null)} done={summary=>{notify(summary);renameAfterRun(pendingWrite.sql);setResult({items:[],errors:[],summary});setPendingWrite(null)}}/>}
     <div className={styles.layout}>
       <aside className={styles.history}>
-        <button className={base.edit} onClick={()=>{reset();setDraft("")}}>+ New query</button>
-        <strong>Recent queries</strong>
-        {history.map(q=><button key={q} title={q} onClick={()=>{reset();setDraft(q)}}>{q}</button>)}
-        {!history.length&&<small>Queries you run appear here.</small>}
+        <button className={base.edit} onClick={()=>{
+          request.current?.abort();setBusy(false);const id=nextQuery.current++;
+          const name=nextQueryName(queries.map((q,i)=>q.name&&/^Query \d+$/.test(q.name)?q.name:"Query "+(i+1)));
+          setQueries(list=>[...list,{id,sql:"",name}]);setActiveQuery(id);
+        }}>+ New query</button>
+        <strong>Queries</strong>
+        <div className={styles.queryTabs} role="tablist" aria-label="SQL queries">
+          {queries.map((query,index)=><div key={query.id} className={styles.queryEntry}><button type="button" role="tab" key={query.id} ref={node=>{queryButtons.current[index]=node}}
+            id={queryId+"-tab-"+query.id} aria-selected={activeQuery===query.id} aria-controls={queryId+"-editor"}
+            tabIndex={activeQuery===query.id?0:-1} title={query.sql??sample}
+            onClick={()=>{request.current?.abort();setBusy(false);setActiveQuery(query.id)}}
+            onKeyDown={e=>{
+              let next=index;
+              if(e.key==="ArrowDown"||e.key==="ArrowRight")next=(index+1)%queries.length;
+              else if(e.key==="ArrowUp"||e.key==="ArrowLeft")next=(index+queries.length-1)%queries.length;
+              else if(e.key==="Home")next=0;
+              else if(e.key==="End")next=queries.length-1;
+              else return;
+              e.preventDefault();request.current?.abort();setBusy(false);setActiveQuery(queries[next].id);queryButtons.current[next]?.focus();
+            }}>
+            <span className={styles.queryGlyph} aria-hidden="true">⌘</span>
+            <span><strong>{query.name??"Query "+(index+1)}{query.savedId&&(query.sql??sample)!==query.savedSQL?" •":""}</strong><small>{(query.sql??sample).replace(/\s+/g," ").trim()||"Empty query"}</small></span>
+            {(!query.savedId||(query.sql??sample)!==query.savedSQL)&&<i aria-label="Unsaved changes"/>}
+          </button><button type="button" className={styles.queryTrash} aria-label={"Delete "+(query.name??"Query "+query.id)} onClick={()=>setDeleting(query.id)}><Trash size={15}/></button></div>)}
+        </div>
       </aside>
       <div className={styles.content}>
         <header className={styles.runnerBar}>
-          <strong>SQL editor</strong>
-          <Picker sql databases={databases} databasesHref={databasesHref} selected={targets} setSelected={ids=>{reset();setTargets(ids)}}/>
+          <strong>{currentQuery.name??"Query "+(queries.indexOf(currentQuery)+1)}</strong><span role="status" className={styles.saveStatus}>{saveStatus}</span><button className={base.edit} disabled={saving||!loadedQueries||!sql.trim()} onClick={()=>void saveQuery()}>{saving?"Saving…":"Save"}</button>
+          <Picker pending={!targetsReady} sql databases={databases} databasesHref={databasesHref} selected={targets} setSelected={ids=>{reset();setTargets(ids)}}/>
           <button className={base.primary} disabled={busy||!included.length||!sql.trim()} onClick={run}>{busy?"Running…":"Run query"}</button>
         </header>
         <textarea className={styles.editor} aria-label="SQL query" spellCheck={false} maxLength={16384} value={sql}
           onChange={e=>{reset();setDraft(e.target.value)}} placeholder="SELECT * FROM public.users LIMIT 25;"
-          onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void run()}}}/>
-        <header><strong>Results</strong><span>Read-only SELECT · JOIN, WHERE, ORDER BY, LIMIT · 100 rows by default, 500 maximum per database</span></header>
+          onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();void saveQuery();return}if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void run()}}}/>
+        <header><strong>Results</strong><span>SELECT runs directly · Writes require policy confirmation · 100 SELECT rows by default, 500 maximum per database</span></header>
         <div className={styles.scroll}>
           {busy?<Skeleton rowsOnly/>:!result?<div className={styles.message}>{included.length?"Run a query to see results here.":"Choose databases in the SQL editor to run a query."}</div>:<>
+            {result.summary&&<div className={styles.message} role="status">{result.summary}</div>}
             {result.errors.map((error,i)=><div key={i} role="alert" className={styles.warning}>{error}</div>)}
             {result.items.map(({source,value})=><div key={source.id}>
               <header><DatabaseProviderIcon adapter={source.adapter} size={16}/><strong>{source.name}</strong><span>{value.rows.length} rows</span></header>

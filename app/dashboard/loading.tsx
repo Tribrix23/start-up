@@ -1,2 +1,2 @@
-import ClusterOverviewSkeleton from '@/components/dashboard/cluster-overview-skeleton';
-export default function DashboardLoading(){return <ClusterOverviewSkeleton/>;}
+import DashboardRouteSkeleton from '@/components/dashboard/dashboard-route-skeleton';
+export default function DashboardLoading(){return <DashboardRouteSkeleton/>;}

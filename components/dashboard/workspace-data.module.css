@@ -108,7 +108,8 @@
 .runnerBar > strong { margin-right:auto; }
 .content .runnerBar .menu header { padding:8px; display:flex; justify-content:space-between; }
 .runnerBar summary span { max-width:150px; }
-.editor { resize:vertical; height:30%; min-height:90px; max-height:50%; padding:18px; font:13px/1.7 ui-monospace,monospace; border-bottom:1px solid var(--line); outline-offset:-2px; background:var(--paper); }
+.editor { resize:vertical; height:30%; min-height:90px; max-height:50%; padding:18px; font:13px/1.7 ui-monospace,monospace; border:0;border-bottom:1px solid var(--line);outline:none;box-shadow:none;background:var(--paper); }
+.editor:focus,.editor:focus-visible{outline:none;box-shadow:none;border-bottom-color:var(--accent);}
 @media(max-width:760px) {
   .layout .history { display:none; }
   .layout .history + .content { grid-row:1/3; }
@@ -153,3 +154,55 @@
  .scroll::-webkit-scrollbar-thumb:hover { background-color:#8598ba; }
  .scroll::-webkit-scrollbar-corner { background:transparent; }
 }
+
+/* Keep picker contents independent of the SQL editor's input and header rules. */
+.menu label {display:grid;grid-template-columns:16px 19px minmax(0,1fr);gap:10px;align-items:center;min-height:54px;white-space:normal;text-align:left;}
+.menu label input[type=checkbox] {width:16px;height:16px;min-width:16px;max-width:16px;min-height:16px;max-height:16px;margin:0;padding:0;justify-self:start;}
+.menu label > span {min-width:0;overflow-wrap:anywhere;line-height:18px;}
+.menu label > img,.menu label > svg {width:19px;height:19px;max-width:19px;justify-self:center;}
+.menu {overflow-x:hidden;}
+.pickerLoading {display:flex;gap:8px;align-items:center;width:104px;height:19px;}
+.pickerLoading i {display:block;width:78px;height:10px;background:var(--line);border-radius:4px;animation:pulse 1.3s ease-in-out infinite alternate;}
+.pickerLoading i:first-child {width:16px;height:16px;}
+.picker summary:has(.pickerLoading) {pointer-events:none;user-select:none;}
+@media(prefers-reduced-motion:reduce){.pickerLoading i {animation:none}}
+
+.queryTabs {display:flex;flex-direction:column;gap:5px;min-width:0;}
+.statementList {padding:20px 24px;display:flex;flex-direction:column;gap:12px;max-height:60dvh;overflow:auto;}
+.statementList p {margin:0 0 4px;color:var(--muted);font-size:13px;line-height:1.6;}
+.statementList button {display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--dashboard-text,#17213a);text-align:left;cursor:pointer;}
+.statementList button:hover,.statementList button:focus-visible {border-color:var(--accent);background:var(--surface,#f7f8fc);}
+.statementList strong {font-size:12px;color:var(--accent);}
+.statementList code {white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;}
+.history .queryTabs button {display:flex;align-items:center;gap:9px;width:100%;padding:11px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);text-align:left;white-space:normal;min-width:0;}
+.history .queryTabs button > span:nth-child(2) {flex:1;min-width:0;overflow:hidden;}
+.history .queryTabs button strong {display:block;font-size:12px;line-height:18px;letter-spacing:0;text-transform:none;color:var(--dashboard-text,#17213a);font-weight:500;}
+.queryTabs small {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:3px;font:11px/16px ui-monospace,monospace;}
+.history .queryTabs button[aria-selected=true] {background:var(--paper);border-color:var(--line);box-shadow:0 1px 3px #17213a08;color:var(--accent);}
+.history .queryTabs button[aria-selected=true] strong {color:var(--accent);font-weight:600;}
+.queryGlyph {font:16px/1 ui-monospace,monospace;color:var(--muted);flex:none;}
+.queryTabs i {width:5px;height:5px;flex:none;border-radius:50%;background:transparent;}
+.queryTabs [aria-selected=true] i {background:var(--accent);}
+@media(hover:hover) and (pointer:fine){.history .queryTabs button:hover{background:var(--paper);border-color:var(--line)}}
+@media(max-width:760px){
+ .sqlBody .layout {grid-template-rows:auto minmax(0,1fr);}
+ .sqlBody .layout .history {display:flex;flex-direction:row;align-items:center;gap:8px;max-height:94px;padding:8px;overflow:auto;}
+ .sqlBody .history > strong {display:none}
+ .sqlBody .history > button {padding:7px;flex:none;}
+ .sqlBody .queryTabs {flex-direction:row;}
+ .history .queryTabs button {width:155px;padding:7px 9px;}
+ .sqlBody .layout .history + .content {grid-row:2;}
+}
+
+.queryEntry {position:relative;min-width:0;}
+.history .queryEntry > button[role=tab] {padding-right:38px;}
+.history .queryEntry > .queryTrash {position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:28px;padding:5px;display:grid;place-items:center;min-width:0;color:var(--muted);border:0;background:transparent;}
+.history .queryEntry > .queryTrash:hover {color:#dc3545;background:#dc354510;}
+.saveStatus {font-size:12px;color:var(--muted);max-width:230px;}
+@media(max-width:760px){.queryEntry {flex:none;}.saveStatus {max-width:110px;overflow:hidden;text-overflow:ellipsis;}}
+
+.schemaTools{display:flex;align-items:center;gap:8px;min-width:0}.schemaTools .schema{flex:1;min-width:0}.schemaTools .schema summary{width:100%}.schemaTools .schema summary span{flex:1;min-width:0}.newTableButton{display:grid;place-items:center;width:36px;height:38px;flex:none;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--accent)}.newTableButton:hover{background:var(--dashboard-accent-soft,#eef2ff)}
+
+.newTableGlyph{position:relative;display:grid;place-items:center;width:22px;height:22px}.newTableGlyph>svg:last-child{position:absolute;right:-2px;bottom:0;background:var(--paper);border-radius:2px}
+
+.tablePending{display:flex;align-items:center;gap:10px;min-height:57px;padding:9px;border-radius:6px}.tablePending>i{width:16px;height:16px;flex:none}.tablePending>span{display:grid;gap:8px;flex:1}.tablePending i{display:block;border-radius:4px;background:var(--line);animation:tableEntryPulse 1s ease-in-out infinite alternate}.tablePending span i:first-child{width:52%;height:10px}.tablePending span i:last-child{width:82%;height:8px}.tableLoadError{padding:9px;font-size:12px;color:#b4232b}.tableLoadError small{display:block;font-size:11px;overflow-wrap:anywhere;margin-top:4px}.tableLoadError button{width:auto;margin-top:6px;text-decoration:underline}@keyframes tableEntryPulse{from{opacity:.4}to{opacity:.85}}@media(prefers-reduced-motion:reduce){.tablePending i{animation:none}}
