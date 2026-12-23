@@ -1,60 +1,13 @@
 ================================================================================
-POLLYBASE — MOBILE UI AUDIT & DEV AUTH BYPASS REPORT
-Generated: 2026-12-22
-Scope: Authenticated App ("Inside the App" — /dashboard/**)
-Target Viewports: 320px (small phone) · 375px (iPhone SE/13 mini) · 390px · 425px · 760px · 820px
+POLLYBASE — MOBILE UI, PARTICLE PERFORMANCE, & DOCS AUDIT REPORT
+Generated: 2026-12-23
+Scope: Authenticated Dashboard Mobile UI (/dashboard/**), Canvas/Particle
+       Performance (Landing & Auth), and Documentation (/docs & README.md)
+Target Viewports: 320px · 375px · 390px · 425px · 760px · 820px · Desktop
 ================================================================================
 
-1. LOCAL DEV AUTH BYPASS (HOW TO USE & HOW TO DISABLE)
+1. DASHBOARD MOBILE UI AUDIT FINDINGS & FIXES APPLIED
 --------------------------------------------------------------------------------
-To design and test the authenticated mobile UI without running PostgreSQL,
-email verification, onboarding, or the Go cluster backend:
-
-  Enabled via:   .env.local  ->  DEV_BYPASS_AUTH=true
-  Double-gated:  ONLY active when BOTH:
-                   1. process.env.NODE_ENV === "development"
-                   2. process.env.DEV_BYPASS_AUTH === "true"
-                 Production builds (`next build` / `next start`) ALWAYS ignore
-                 this flag and enforce real session authentication.
-
-  Files added/updated for dev bypass:
-    - lib/auth/dev-bypass.ts       (double-gated flag + mock AuthenticatedUser)
-    - lib/clusters/dev-mock.ts     (in-memory mock clusters, DBs, topology,
-                                    automations, settings, keys, CIDR, account)
-    - lib/auth/current-user.ts     (returns DEV_BYPASS_USER when bypass enabled)
-    - app/dashboard/[userId]/layout.tsx
-    - app/dashboard/[userId]/[clusterId]/workspace/page.tsx
-    - lib/clusters/service.ts      (returns mock clusters in bypass mode)
-    - lib/clusters/proxy.ts        (serves mock JSON responses in bypass mode)
-    - app/api/access-tokens/route.ts
-    - app/api/auth/security/route.ts
-    - scripts/dev.mjs              (skips Go backend spawn when bypass enabled)
-    - .env.local                   (gitignored; sets DEV_BYPASS_AUTH=true)
-
-  Quick URLs to test right after `npm run dev`:
-    - /authenticate/login (or /login) -> auto-redirects to /dashboard/dev-user/cluster
-    - /dashboard/dev-user/cluster
-    - /dashboard/dev-user/david/workspace?=home         (populated cluster: 2 DBs, 1 policy)
-    - /dashboard/dev-user/david/workspace?=databases
-    - /dashboard/dev-user/david/workspace?=topology
-    - /dashboard/dev-user/david/workspace?=policies
-    - /dashboard/dev-user/david/workspace?=automation
-    - /dashboard/dev-user/david/workspace?=data
-    - /dashboard/dev-user/david/workspace?=operations
-    - /dashboard/dev-user/david/workspace?=monitoring
-    - /dashboard/dev-user/david/workspace?=events
-    - /dashboard/dev-user/david/workspace?=settings
-    - /dashboard/dev-user/sandbox-empty/workspace?=home (empty-state cluster: 0 DBs)
-    - /dashboard/dev-user/account
-
-  How to turn auth bypass OFF:
-    Set DEV_BYPASS_AUTH=false in .env.local (or delete .env.local) and restart
-    the dev server.
-
-
-================================================================================
-2. MOBILE UI AUDIT FINDINGS & FIXES APPLIED
-================================================================================
 
 [M1] Floating Bottom Shortcut Dock Ergonomics & Width
   Severity: High
@@ -62,7 +15,7 @@ email verification, onboarding, or the Go cluster backend:
             components/dashboard/dashboard-tools.module.css
   Issue:    At <=760px, `.shortcutDock` used `width: max-content` with fixed
             76px item widths and 10px labels; tight on 320px viewports and
-            cramped labels ("Search...").
+            cramped labels.
   Fix:      Switched `.shortcutDock` to a balanced 3-column grid
             (`width: min(276px, calc(100vw - 24px))`), 48px button height,
             11px medium labels with ellipsis guard, and safe-area bottom inset.
@@ -88,7 +41,7 @@ email verification, onboarding, or the Go cluster backend:
   Issue:    Form controls used 11px–13px font sizes on mobile, causing iOS Safari
             to auto-zoom on focus. Dialog close ("X") buttons were 26px–30px and
             footer actions were below 44px height. Search dialog showed desktop
-            keyboard hints ("↑ ↓ to navigate · Esc to close") on mobile.
+            keyboard hints on mobile.
   Fix:      Set `font-size: 16px` on mobile form inputs/selects/textareas across
             all dashboard pages & dialogs; enlarged close buttons to 38px–40px
             and primary/secondary dialog buttons to >=44px; hid desktop-only
@@ -106,29 +59,23 @@ email verification, onboarding, or the Go cluster backend:
             with max-height scrolling and shadow; gave `.sidebar a` clean
             `padding: 8px 10px` and `min-height: 44px` including active state.
 
-[M5] Tab Bar Split-Edge Gap & 4-Tab Horizontal Overflow (Seen in Screenshot)
+[M5] Tab Bar Split-Edge Gap & 4-Tab Horizontal Overflow
   Severity: Critical
   Location: components/dashboard/workspace-policies.module.css
   Issue:    At <=760px, `.tabs` used `gap: 0; justify-content: space-between;`.
-            With 2 tabs (e.g., Automation "Rules" / "Runs", Operations
-            "Migrations" / "Backups & Recovery", Logs "Logs" / "Alerts"), the
-            two tabs were pushed to opposite screen edges with a huge void in
-            between. With 4 tabs (Policies: Sharding / Replication / Routing /
-            Resilience + counts), tabs overflowed narrow 320px–375px screens.
+            With 2 tabs (Automation, Operations, Logs), tabs were pinned to
+            opposite screen edges with a huge gap. With 4 tabs (Policies),
+            tabs overflowed 320px–375px screens.
   Fix:      Changed mobile `.tabs` to `justify-content: flex-start; gap: 20px;
             overflow-x: auto; scrollbar-width: none;` with `flex-shrink: 0` and
-            44px touch height so 2-tab bars sit naturally together and 4-tab
-            bars scroll smoothly without overflowing. Made mobile header primary
-            CTAs (`+ Create automation`, `Edit in Topology`, etc.) full-width.
+            44px touch height; made mobile header primary CTAs full-width.
 
 [M6] Cluster API Connection Dropdown Clipping Offscreen on Mobile
   Severity: Critical
   Location: components/dashboard/cluster-api-connection.module.css
-  Issue:    `.dropdown` (`width: 350px`) centered itself via `left: 50%;
-            transform: translate(-50%, 0)` relative to the right-aligned
-            "Connect" button, pushing roughly half of the dropdown off the right
-            edge of 375px–425px screens. `.copyIcon` was invisible (`opacity: 0`)
-            on touch devices because `:hover` does not fire.
+  Issue:    `.dropdown` centered itself relative to the right-aligned "Connect"
+            button, pushing half of the dropdown off the right edge on 375px–
+            425px screens. `.copyIcon` stayed hidden on touch devices (`:hover`).
   Fix:      Anchored `.dropdown` to `right: 0; left: auto` on <=760px with
             `width: min(350px, calc(100vw - 32px))`, exposed `.copyIcon` under
             `@media (hover: none)`, and raised trigger/option touch heights.
@@ -136,7 +83,7 @@ email verification, onboarding, or the Go cluster backend:
 [M7] Connected Overview Facts Grid & Metric Toolbar Wrapping
   Severity: Medium
   Location: components/dashboard/connected-overview.module.css
-  Issue:    `.facts` stayed 2-column down to 320px, squeezing long timestamps and
+  Issue:    `.facts` stayed 2-column down to 320px, squeezing timestamps and
             topology summaries. `.metricTools` did not wrap on narrow screens.
   Fix:      Collapsed `.facts` to 1 column at <=420px, added `flex-wrap: wrap`
             to `.metricTools` and `.health > .panelHeader`, and tuned mobile
@@ -145,11 +92,11 @@ email verification, onboarding, or the Go cluster backend:
 [M8] Databases Page CTA & Table Action Button Sizing
   Severity: Medium
   Location: components/dashboard/workspace-databases.module.css
-  Issue:    Header CTA was not full-width on mobile; table buttons (`Test
-            connection`, `Disconnect`) were small (~30px) with heavy cell padding.
+  Issue:    Header CTA was not full-width on mobile; table action buttons were
+            small (~30px) with heavy cell padding.
   Fix:      Expanded header/empty-state primary CTA to full-width (44px height)
-            at <=760px, reduced mobile table cell padding, and increased table
-            button touch target height to 38px.
+            at <=760px, reduced mobile table cell padding, and raised table
+            button touch height to 38px.
 
 [M9] Topology Canvas Height Override & Minimap / Bottom Dock Collision
   Severity: Critical
@@ -157,17 +104,12 @@ email verification, onboarding, or the Go cluster backend:
             components/dashboard/topology-minimap.module.css
             components/dashboard/cluster-workspace.module.css
   Issue:    A later `.workspace { height: calc(100dvh - 56px); }` rule overrode
-            the earlier <=760px media query, ignoring the 48px mobile section
-            toggle bar. Additionally, `.minimap` (`bottom: 16px`) collided
-            directly with the fixed `.shortcutDock` (`bottom: 16px`) and
-            `.toolDock` was centered vertically over canvas nodes.
-  Fix:      Added <=760px height override `calc(100dvh - 104px)` in both
-            `cluster-workspace.module.css` and at the end of
-            `workspace-topology.module.css`; repositioned `.toolDock` into a
-            compact horizontal bar lifted above `.shortcutDock`
-            (`bottom: calc(82px + env(safe-area-inset-bottom, 0px))`); moved
-            `.minimap` to bottom-left above `.shortcutDock` (and hid it on
-            <=420px phones to preserve canvas workspace).
+            the <=760px media query, ignoring the 48px mobile section toggle
+            bar. `.minimap` (`bottom: 16px`) collided with `.shortcutDock`.
+  Fix:      Added <=760px height override `calc(100dvh - 104px)` in both files;
+            repositioned `.toolDock` into a compact horizontal bar lifted above
+            `.shortcutDock`; moved `.minimap` to bottom-left above the dock
+            (hidden on <=420px phones to preserve canvas workspace).
 
 [M10] Sharding Runtime 3-Column Metrics Crushed on Phones
   Severity: Medium
@@ -177,22 +119,20 @@ email verification, onboarding, or the Go cluster backend:
             dividers at <=640px.
 
 [M11] Automation Empty Card Double-Padding & Rule Card Action Wrapping
-  Severity: High (Directly visible in screenshot)
+  Severity: High
   Location: components/dashboard/workspace-automation.module.css
-  Issue:    `.empty` (`padding: 48px 24px`) rendered inside `.panel` (`padding:
-            28px 18px`), causing excessive nested whitespace (~76px vertical
-            padding) inside the empty state card. Rule rows wrapped poorly on
+  Issue:    `.empty` (`padding: 48px 24px`) inside `.panel` (`padding: 28px 18px`)
+            caused excessive nested whitespace; rule rows wrapped poorly on
             320px–375px screens due to `min-width: 180px` on `.details`.
-  Fix:      Reduced `.empty` mobile padding to `12px 4px` (relying on `.panel`),
-            changed `.details` to `min-width: 0; flex: 1 1 calc(100% - 56px)`,
-            and gave `.rule button` full touch targets (`min-height: 44px`).
+  Fix:      Reduced `.empty` mobile padding to `12px 4px`, changed `.details`
+            to `min-width: 0; flex: 1 1 calc(100% - 56px)`, and gave `.rule
+            button` 44px touch targets.
 
 [M12] Data, Operations, Monitoring, & Logs Header Controls
   Severity: Medium
   Location: components/dashboard/workspace-tools.module.css
-  Issue:    Target `<select>`, Event Filter `<input type="search">`, and
-            "New operation" button did not fill width or reach 44px touch height
-            on mobile.
+  Issue:    Target `<select>`, Event Filter search input, and "New operation"
+            button did not fill width or reach 44px touch height on mobile.
   Fix:      Made `.target`, `.target select`, `.search`, `.disabledAction`, and
             `.telemetryNotice a` full-width with 44px height and 16px font size
             at <=760px.
@@ -200,9 +140,8 @@ email verification, onboarding, or the Go cluster backend:
 [M13] Workspace Settings Dialog Footer Gap & Integration Card Wrapping
   Severity: Medium
   Location: components/dashboard/workspace-settings.module.css
-  Issue:    `.dialog footer` had no `gap` (Cancel & Confirm buttons touched with
-            0px spacing). `.integrations .actionCard` forced `flex-wrap: nowrap`,
-            squeezing text beside "Configure" on narrow phones.
+  Issue:    `.dialog footer` had no `gap` (Cancel & Confirm buttons touched).
+            `.integrations .actionCard` forced `flex-wrap: nowrap` on phones.
   Fix:      Added `gap: 8px` to `.dialog footer`, enabled `flex-wrap: wrap` on
             `.integrations .actionCard` at <=760px, and made mobile footer and
             action card buttons 44px full-width.
@@ -212,13 +151,11 @@ email verification, onboarding, or the Go cluster backend:
   Location: components/dashboard/account-settings.module.css
             components/dashboard/access-tokens.module.css
   Issue:    Between 761px and 820px, `.shell` switched to column direction while
-            the secondary cluster `<aside>` stayed sticky at 64px wide × 100dvh.
-            Below 820px, account nav tabs wrapped across multiple rows and
-            `.connectionRow` / `.mfaRow` / `.shortcutRow` / `.token` rows did
-            not wrap cleanly on narrow screens.
+            the cluster `<aside>` stayed sticky at 64px wide × 100dvh. Below
+            820px, account tabs wrapped clumsily and row layouts didn't wrap.
   Fix:      Hid `.shell > aside:not(.sidebar)` at <=820px, turned `.sidebar`
             into a sticky horizontal scroll tab strip (`top: 56px`), added
-            wrapping + 16px padding to all row types, and made token rows wrap
+            wrapping + 16px padding to all row types, and wrapped token rows
             gracefully at <=600px.
 
 [M15] Cluster Directory, New Cluster, Connect Database, & CLI Forms
@@ -228,67 +165,14 @@ email verification, onboarding, or the Go cluster backend:
             components/dashboard/new-cluster-form.module.css
             components/dashboard/cli-connection-page.module.css
   Issue:    Small action buttons (<44px), cramped 3-button footers on Connect
-            Database, small 3-dot card menu trigger (`padding: 6px`), and
-            non-wrapping CLI card headers.
+            Database, small 3-dot card menu trigger, non-wrapping CLI headers.
   Fix:      Stacked Connect Database footer actions vertically on <=600px,
             enlarged cluster card menu trigger to 40x40px, wrapped CLI card
             headers, and standardized 44px touch targets + 16px inputs.
 
 
 ================================================================================
-3. NOTE ON LIGHTHOUSE `NO_NAVSTART` ERROR IN SCREENSHOT
-================================================================================
-In your DevTools screenshot, Lighthouse showed:
-  "Error! Something went wrong with recording the trace over your page load.
-   Please run Lighthouse again. (NO_NAVSTART)"
-
-Why this happens:
-  1. Running Lighthouse in DevTools against `next dev` while a client-side view
-     transition or live polling is active can interrupt Lighthouse's navigation
-     trace.
-  2. Always run Lighthouse against a production build (`npm run build` then
-     `npm run start`) in an Incognito window (with extensions disabled) and
-     select Mode: Navigation for accurate Performance / TBT / CLS scores.
-
-
-================================================================================
-4. VERIFICATION STATUS
-================================================================================
-All checks verified on 2026-12-22:
-
-  [PASS] npm run build (Next.js 16.5.3 Turbopack)
-         - Compiled successfully
-         - TypeScript passed
-         - Generated 32/32 static/dynamic route entries
-
-  [PASS] tsc --noEmit
-         - 0 TypeScript errors
-
-  [PASS] npm run lint (ESLint on all modified & project source files)
-         - 0 errors / 0 warnings across app/, components/, lib/, scripts/
-         - Note: 2 pre-existing errors exist only in untracked/local
-           .codex/run-local-backend.cjs (untouched by this task)
-
-  [PASS] Live Dev Server Smoke Test (`node scripts/dev.mjs` with DEV_BYPASS_AUTH=true)
-         - 200 /api/auth/session
-         - 200 /authenticate/login -> auto-redirected to /dashboard/dev-user/cluster
-         - 200 /dashboard/dev-user/cluster
-         - 200 /dashboard/5efe0e4d-97ad-4826-95d8-c186282db60b/david/workspace?=automation
-         - 200 /dashboard/dev-user/david/workspace?={home,databases,topology,policies,settings}
-         - 200 /dashboard/dev-user/sandbox-empty/workspace?=home
-         - 200 /dashboard/dev-user/account
-         - 200 /api/clusters, /databases, /topology, /automations, /api/account,
-               /api/auth/security, /api/access-tokens
-
-  [SECURITY CHECK]
-         - .env.local is gitignored (not tracked by git)
-         - Dev bypass is double-gated:
-             process.env.NODE_ENV === "development" && process.env.DEV_BYPASS_AUTH === "true"
-           Production builds cannot activate the bypass.
-
-
-================================================================================
-5. PARTICLE & CANVAS PERFORMANCE OPTIMIZATIONS (PRE-PR)
+2. PARTICLE & CANVAS PERFORMANCE OPTIMIZATIONS (DESKTOP & MOBILE)
 ================================================================================
 
 [P1] Batched Canvas2D Rendering & Zero Per-Frame Allocations
@@ -304,8 +188,8 @@ All checks verified on 2026-12-22:
               reusable pre-allocated `Float32Array`/`Int32Array` buckets grouped
               by deduplicated palette color × 3 alpha tiers (~95% fewer Canvas2D
               state changes & draw calls; zero per-frame GC allocations).
-            - Pre-baked 4-point star sprites onto tiny offscreen canvases
-              instead of tessellating 8-vertex paths per star every frame.
+            - Pre-baked 4-point star sprites onto offscreen canvases instead of
+              tessellating 8-vertex paths per star every frame.
             - Snapped glow/star `drawImage` coordinates to integers.
             - Precomputed a 512-entry sine lookup table (`SIN_LUT`) and replaced
               `u ** 1.55` (`Math.pow`) with `u * Math.sqrt(u)`.
@@ -356,14 +240,9 @@ All checks verified on 2026-12-22:
             - Halved trail stroke segments (16 vs 32) and added squared-distance
               early rejection (`distSq > 1089`) before `Math.sqrt` on impacts.
 
-[PASS] Post-optimization verification:
-       - `tsc --noEmit`: 0 errors
-       - `eslint` on all modified particle/animation files: 0 errors, 0 warnings
-       - `npm run build` (Next.js 16.5.3 Turbopack): Passed (32/32 routes)
-
 
 ================================================================================
-6. DOCS PAGE & README IMPROVEMENTS
+3. DOCS PAGE & README IMPROVEMENTS
 ================================================================================
 
 [D1] /docs Mobile UI, Touch Targets, Copy Feedback, & Framework Filter
@@ -395,9 +274,30 @@ All checks verified on 2026-12-22:
   Changes:  - Added `/docs` and `/dashboard/[userId]/account` to Main Routes.
             - Added `backend/`, `database/`, and `infra/` to Project Structure.
             - Added `cli:build`, `build:with-cli`, and `sql:*` scripts to
-              Available Scripts, plus a brief dev-only `DEV_BYPASS_AUTH` note.
+              Available Scripts.
 
-[PASS] Final verification:
-       - `tsc --noEmit`: 0 errors
-       - `eslint` on components/docs/docs-page.tsx & lib/docs/content.ts: 0 errors
-       - `npm run build` (Next.js 16.5.3 Turbopack): Passed (32/32 routes)
+
+================================================================================
+4. NOTE ON LIGHTHOUSE `NO_NAVSTART` ERROR IN DEVTOOLS
+================================================================================
+Running Lighthouse in DevTools against `next dev` while view transitions or
+polling are active can interrupt Lighthouse's trace (`NO_NAVSTART`). Always
+run Lighthouse against `npm run build && npm run start` in an Incognito window
+using Navigation mode for accurate Performance / TBT / CLS scores.
+
+
+================================================================================
+5. VERIFICATION STATUS
+================================================================================
+All checks verified on 2026-12-23 (zero auth, API, env, or backend files modified):
+
+  [PASS] tsc --noEmit
+         - 0 TypeScript errors
+
+  [PASS] eslint (all modified TS/TSX files)
+         - 0 errors, 0 warnings
+
+  [PASS] npm run build (Next.js 16.5.3 Turbopack)
+         - Compiled successfully
+         - TypeScript passed
+         - Generated 32/32 static/dynamic route entries

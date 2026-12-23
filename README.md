@@ -28,7 +28,7 @@ Pollybase is a database control plane for unifying, scaling, and migrating infra
 
 - Node.js 20 or newer
 - npm
-- Go 1.22+ and PostgreSQL (for full backend persistence; optional when using local UI dev auth bypass)
+- Go 1.22+ and PostgreSQL
 
 ### Installation
 
@@ -46,8 +46,6 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-> **Local UI Development (Auth Bypass):** To design or test authenticated dashboard pages locally without running PostgreSQL or the Go backend, add `DEV_BYPASS_AUTH=true` to a gitignored `.env.local` file and run `npm run dev`. This bypass is double-gated (`NODE_ENV === "development"` and `DEV_BYPASS_AUTH === "true"`) and is never active in production builds.
-
 ### Production
 
 ```bash
@@ -59,7 +57,7 @@ npm run start
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start the local Next.js dev server (and Go backend unless bypassed/running) |
+| `npm run dev` | Start the local Next.js dev server and Go backend |
 | `npm run build` | Create a production Next.js build |
 | `npm run build:with-cli` | Build the Pollybase CLI alongside the production Next.js build |
 | `npm run cli:build` | Build the standalone Pollybase CLI |
@@ -102,7 +100,7 @@ scripts/             Dev runner, CLI builder, and SQL orchestration scripts
 ## Development Notes
 
 - The interface is primarily implemented under `components/` and routed through `app/`.
-- Shared dashboard configuration, theme utilities, and preview/mock helpers live in `lib/dashboard/` and `lib/clusters/`.
+- Shared dashboard configuration and theme utilities live in `lib/dashboard/` and `lib/clusters/`.
 - Global styles are defined in `app/globals.css`; feature-specific styles use CSS Modules.
 - Detailed backend and security design notes live under `docs/`.
 
