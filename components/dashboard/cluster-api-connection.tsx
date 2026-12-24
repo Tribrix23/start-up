@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "./workspace-link";
 import { ArrowRight, CaretDown, Check, Copy, Key, LinkSimple, TerminalWindow } from "@phosphor-icons/react";
 import styles from "./cluster-api-connection.module.css";
 

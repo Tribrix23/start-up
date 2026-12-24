@@ -55,6 +55,7 @@ export default function CreateTableDialog({cluster,selected,databases,close,done
    <div className={styles.formScroll}><fieldset disabled={busy} className={styles.fields}>
     <label>Apply to<RoundedSelect required value={chosen?.id??''} onChange={e=>{setScope(e.target.value);setError('')}}><option value="" disabled>{graph?'Choose a policy or database':'Loading policies…'}</option><optgroup label="Policies">{targets.filter(t=>t.policy).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</optgroup><optgroup label="Databases">{targets.filter(t=>!t.policy).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</optgroup></RoundedSelect></label>
     {chosen&&<><div className={styles.members}>{chosen.members.map(id=>{const db=databases.find(d=>d.id===id);return <span key={id}><DatabaseProviderIcon adapter={db?.adapter??''} size={15}/>{db?.name??'Disconnected'}{!selected.some(d=>d.id===id)&&' · outside selection'}</span>})}</div><p>{chosen.policy?'Creates an empty table in every database in this policy.':'Creates an empty table in the chosen database.'}</p></>}
+    {graph&&!targets.length&&<p role="status">Connect a PollyDB partition or PostgreSQL database to create tables.</p>}
     <label>Table name<input required autoComplete="off" value={name} maxLength={63} onChange={e=>setName(e.target.value)} placeholder="table_name"/></label>
     <p>Schema: public</p>
     <strong>Columns</strong>

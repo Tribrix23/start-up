@@ -1,6 +1,6 @@
 "use client";
 
-import {Children,Fragment,isValidElement,useRef,useState,useId,type ReactElement,type ReactNode,type SelectHTMLAttributes,type ChangeEvent} from "react";
+import {Children,Fragment,isValidElement,useRef,useState,useId,useEffect,useCallback,type ReactElement,type ReactNode,type SelectHTMLAttributes,type ChangeEvent} from "react";
 import {CaretDown,Check} from "@phosphor-icons/react";
 import styles from "./explorer-actions.module.css";
 
@@ -20,24 +20,43 @@ export default function RoundedSelect({children,value,defaultValue,name,onChange
   const current=String(value??local);
   const [open,setOpen]=useState(false);
   const pop=useRef<HTMLDivElement>(null),button=useRef<HTMLButtonElement>(null);
+  const natural=options.length*36+options.filter((o,i)=>o.group&&o.group!==options[i-1]?.group).length*28+12;
+  const position=useCallback(()=>{
+    const p=pop.current,b=button.current;if(!p||!b)return;
+    const rect=b.getBoundingClientRect();
+    if(rect.bottom<0||rect.top>innerHeight){if(p.matches(":popover-open"))p.hidePopover();return;}
+    p.style.width=rect.width+"px";p.style.left=Math.max(8,Math.min(rect.left,innerWidth-rect.width-8))+"px";
+    const below=innerHeight-rect.bottom-12,above=rect.top-12;
+    const down=below>=Math.min(260,natural)||below>=above;
+    const height=Math.min(260,Math.max(0,down?below:above));
+    p.style.maxHeight=height+"px";
+    p.style.top=(down?rect.bottom+5:Math.max(8,rect.top-Math.min(height,natural)-5))+"px";
+  },[natural]);
+  useEffect(()=>{
+    if(!open)return;
+    let frame=0;
+    const schedule=(event?:Event)=>{
+      if(event?.type==="scroll"&&event.target instanceof Node&&pop.current?.contains(event.target))return;
+      cancelAnimationFrame(frame);frame=requestAnimationFrame(position);
+    };
+    window.addEventListener("scroll",schedule,true);window.addEventListener("resize",schedule);
+    window.visualViewport?.addEventListener("resize",schedule);window.visualViewport?.addEventListener("scroll",schedule);
+    const observer=new ResizeObserver(()=>schedule());if(button.current)observer.observe(button.current);
+    schedule();
+    return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("scroll",schedule,true);window.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("scroll",schedule)};
+  },[open,position]);
   function choose(next:string){
     setLocal(next);onChange?.({target:{value:next},currentTarget:{value:next}} as ChangeEvent<HTMLSelectElement>);
-    pop.current?.hidePopover();button.current?.focus();
+    pop.current?.hidePopover();button.current?.focus({preventScroll:true});
   }
   return <span className={styles.selectWrap}>
     {name&&<input type="hidden" name={name} value={current}/>}
     <button ref={button} type="button" id={id} aria-label={ariaLabel} aria-labelledby={ariaLabelledby} aria-controls={menuId} disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
       className={styles.selectButton} onClick={()=>{
-        const p=pop.current!,rect=button.current!.getBoundingClientRect();
+        const p=pop.current!;
         if(p.matches(":popover-open")){p.hidePopover();return}
-        p.style.width=rect.width+"px";p.style.left=rect.left+"px";
-        const below=innerHeight-rect.bottom-12,above=rect.top-12;
-        const natural=options.length*36+options.filter((o,i)=>o.group&&o.group!==options[i-1]?.group).length*28+12;
-        const down=below>=Math.min(260,natural)||below>=above;
-        const height=Math.min(260,Math.max(0,down?below:above));
-        p.style.maxHeight=height+"px";
-        p.style.top=(down?rect.bottom+5:Math.max(8,rect.top-Math.min(height,natural)-5))+"px";
-        p.showPopover();p.querySelector<HTMLElement>('[aria-selected="true"]:not(:disabled),button:not(:disabled)')?.focus();
+        position();
+        p.showPopover();p.querySelector<HTMLElement>('[aria-selected="true"]:not(:disabled),button:not(:disabled)')?.focus({preventScroll:true});
       }}>
       <span>{options.find(o=>o.value===current)?.label??"Choose an option"}</span><CaretDown size={14}/>
     </button>

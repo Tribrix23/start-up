@@ -4,7 +4,7 @@ export type SchemaTarget={id:string;policy:string;name:string;members:string[]};
 // New tables are not yet policy-managed. Creation may target an individual
 // database, including a member of an existing policy, or a whole policy.
 export function createTableTargets(graph:TopologyGraph,databases:Source[]):SchemaTarget[]{
- const pg=databases.filter(db=>db.adapter!=="mongo"),known=new Set(pg.map(db=>db.id));
+ const pg=databases.filter(db=>db.adapter!=="mongo"),known=new Set(pg.filter(db=>db.adapter!=="pollybase").map(db=>db.id));
  return [
   ...graph.edges.filter(edge=>!edge.draft&&policyDatabaseIDs(edge).length>0&&policyDatabaseIDs(edge).every(id=>known.has(id))).map(edge=>({id:edge.id,policy:edge.id,name:edge.name+" · "+policyDatabaseIDs(edge).map(id=>pg.find(db=>db.id===id)!.name).join(", "),members:policyDatabaseIDs(edge)})),
   ...pg.map(db=>({id:"database:"+db.id,policy:"",name:db.name,members:[db.id]}))

@@ -1,6 +1,6 @@
 "use client";
 
-import { ViewTransition, useId, useRef, useState } from "react";
+import { ViewTransition, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BracketsCurly, Check, Copy, Key, X } from "@phosphor-icons/react";
 import TopologyIcon from "@/components/dashboard/topology-icon";
@@ -16,6 +16,17 @@ export default function DocsPage() {
   const [article, setArticle] = useState<Article | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const snippetContent = useRef<HTMLDivElement>(null);
+  const [snippetHeight, setSnippetHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const content = snippetContent.current;
+    if (!content) return;
+    const observer = new ResizeObserver(() => {
+      setSnippetHeight(content.getBoundingClientRect().height);
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
   const id = useId();
   const snippet = tab === 0 ? agentSnippet : cliSnippet;
   function show(next: Article) { setArticle(next); dialog.current?.showModal(); }
@@ -35,8 +46,10 @@ export default function DocsPage() {
           else return;
           event.preventDefault(); setTab(next); setCopyStatus(""); tabs.current[next]?.focus();
         }}>{label}</button>)}</div><button type="button" aria-label="Copy snippet" onClick={copy}>{copyStatus === "Copied to clipboard" ? <Check size={15} /> : <Copy size={15} />}</button></div>
+          <div className={styles.snippetBody} style={{ height: snippetHeight }}><div ref={snippetContent}>
           {[agentSnippet,cliSnippet].map((text,index) => <div className={styles.snippetPanel} role="tabpanel" data-mode={index === 0 ? "agent" : "cli"} id={`${id}-panel-${index}`} aria-labelledby={`${id}-tab-${index}`} hidden={tab !== index} key={index} tabIndex={0}><pre><code>{text}</code></pre></div>)}
-          <p className={styles.snippetNote}>{tab === 1 ? "Use the local SDK path from your server project. Requires Node.js 20 or newer." : "Use this prompt in a project with access to the local SDK."}</p><span className={styles.copyStatus} role="status">{copyStatus}</span>
+          <p className={styles.snippetNote}>{tab === 1 ? "Install the supplied SDK folder or private archive first. Run on Node.js 20.3+ with a gateway:read cluster key." : "Paste into your coding assistant after adding the Pollybase SDK to your server project."}</p><span className={styles.copyStatus} role="status">{copyStatus}</span>
+          </div></div>
         </div>
       </div></section>
       <div className={styles.container}>

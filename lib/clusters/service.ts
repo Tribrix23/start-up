@@ -1,10 +1,11 @@
 import 'server-only';
+import {cache} from 'react';
 import { backendURL } from './backend.mjs';
 import { headers } from 'next/headers';
 import { frontend, callApi } from '../server-bridge';
 import type { ClusterDraft } from '../dashboard/cluster-config';
 import {ClusterServiceUnavailableError} from './service-error';
-export async function listClusters():Promise<(ClusterDraft & {id:string})[]> {
+export const listClusters = cache(async function listClusters():Promise<(ClusterDraft & {id:string})[]> {
   const source=await headers();
   try {
   const response=frontend() ? await callApi('/api/clusters',source) :
@@ -16,4 +17,4 @@ export async function listClusters():Promise<(ClusterDraft & {id:string})[]> {
   } catch(error) {
     throw error instanceof ClusterServiceUnavailableError ? error : new ClusterServiceUnavailableError(error);
   }
-}
+});

@@ -17,5 +17,13 @@ export const coreGuides = [
   { id: "api", title: "Table API and JavaScript SDK", description: "Discover, read and insert rows through a cluster endpoint.", paragraphs: ["Create a cluster key with gateway:read for discovery and reads. Add gateway:write only for inserts. Set POLLYBASE_URL and POLLYBASE_API_KEY on your server.", "From the project root, run npm install ./sdk/javascript in your consuming server project using the correct relative path. Import createClient from @pollybase/sdk and call db.tables() to see routable names.", "GET /v1/tables lists tables. POST /v1/select reads a table and POST /v1/insert adds one row. When names overlap, pass databaseId or collectionId to db.from()."] },
 ] as const;
 
-export const agentSnippet = "Connect my server to Pollybase using the local sdk/javascript package. Read POLLYBASE_URL and POLLYBASE_API_KEY from server environment variables, list tables with db.tables(), and ask me which table to expose. Keep cluster credentials private.";
-export const cliSnippet = "npm install ./sdk/javascript";
+export const agentSnippet = "Help me connect my application server to Pollybase. Use the Pollybase JavaScript SDK supplied with this project. Read POLLYBASE_URL and POLLYBASE_API_KEY from server-only environment variables, then discover available databases and tables. Ask me which data to use before adding an authenticated application route. Keep cluster keys out of browser and mobile code, and never log them.";
+export const cliSnippet = `import { createClient } from '@pollybase/sdk';
+
+const db = createClient(
+  process.env.POLLYBASE_URL,
+  process.env.POLLYBASE_API_KEY,
+);
+
+const databases = await db.databases();
+const tables = await db.tables();`;

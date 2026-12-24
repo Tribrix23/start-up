@@ -3,8 +3,9 @@
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, CaretDown, Code, Database, GridFour, List, LockKey, TerminalWindow, X } from "@phosphor-icons/react";
+import { ArrowRight, Database, GridFour, List, LockKey, TerminalWindow, X } from "@phosphor-icons/react";
 import Brand from "@/components/brand/polybase-brand";
+import NavigationMenu, { type NavigationMenuName } from "./navigation-menu";
 import { features } from "@/lib/landing/content";
 import { legalDocuments } from "@/lib/legal/documents";
 
@@ -27,7 +28,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
   const dialog = useRef<HTMLDialogElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const [panel, setPanel] = useState<Panel>("start");
-  const [menu, setMenu] = useState<"product" | "developers" | null>(null);
+  const [menu, setMenu] = useState<NavigationMenuName | null>(null);
   const [mobile, setMobile] = useState(false);
   const [feature, setFeature] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
@@ -99,70 +100,9 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
       {(!authPage || pathname === "/docs") && <header className="site-header">
         <div className="nav-container">
           <div className="nav-left">
-            <ViewTransition name="auth-brand" default="none" share={{ "auth-entry": "auth-entry-morph", "cluster-entry": "cluster-brand-morph", default: "none" }}><Brand /></ViewTransition>
+            <div className="nav-brand-group"><ViewTransition name="auth-brand" default="none" share={{ "auth-entry": "auth-entry-morph", "cluster-entry": "cluster-brand-morph", default: "none" }}><Brand /></ViewTransition>{pathname === "/docs" && <Link className="nav-docs-label" href="/docs" aria-current="page">Docs</Link>}</div>
             <nav ref={navRef} className="desktop-nav" aria-label="Primary">
-              <div className="nav-dropdown"
-                onPointerEnter={event => { if (event.pointerType === "mouse") setMenu("product"); }}
-                onPointerLeave={event => { if (event.pointerType === "mouse") setMenu(current => current === "product" ? null : current); }}
-                onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(current => current === "product" ? null : current); }}
-              >
-                <button
-                  className="nav-link"
-                  aria-expanded={menu === "product"}
-                  onClick={() => setMenu(menu === "product" ? null : "product")}
-                >
-                  Product <CaretDown size={12} />
-                </button>
-                {menu === "product" && (
-                  <div className="dropdown">
-                    <Link href="/#platform" onClick={() => setMenu(null)}>
-                      <Database size={18} />
-                      <span>
-                        Platform overview
-                        <small>Your databases, connected.</small>
-                      </span>
-                    </Link>
-                    <button onClick={() => showFeature(0)}>
-                      <GridFour size={18} />
-                      <span>
-                        Distributed infrastructure
-                        <small>Explore sharding and replication.</small>
-                      </span>
-                    </button>
-                  </div>
-                )}
-              </div>
-              <div className="nav-dropdown"
-                onPointerEnter={event => { if (event.pointerType === "mouse") setMenu("developers"); }}
-                onPointerLeave={event => { if (event.pointerType === "mouse") setMenu(current => current === "developers" ? null : current); }}
-                onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(current => current === "developers" ? null : current); }}
-              >
-                <button
-                  className="nav-link"
-                  aria-expanded={menu === "developers"}
-                  onClick={() =>
-                    setMenu(menu === "developers" ? null : "developers")
-                  }
-                >
-                  Developers <CaretDown size={12} />
-                </button>
-                {menu === "developers" && (
-                  <div className="dropdown">
-                    <button onClick={() => open("docs")}>
-                      <TerminalWindow size={18} />
-                      <span>
-                        Quickstart<small>Meet your new control plane.</small>
-                      </span>
-                    </button>
-                    <button onClick={() => showFeature(2)}>
-                      <Code size={18} />
-                      <span>
-                        Query Studio<small>One workspace for your data.</small>
-                      </span>
-                    </button>
-                  </div>
-                )}
-              </div>
+              {(["platform", "build"] as const).map(name => <NavigationMenu key={name} name={name} expanded={menu === name} onOpen={() => setMenu(name)} onClose={() => setMenu(current => current === name ? null : current)} onToggle={() => setMenu(current => current === name ? null : name)} />)}
               <Link className="nav-link" href="/pricing" transitionTypes={["site-navigation"]} aria-current={pathname === "/pricing" ? "page" : undefined}>Pricing</Link>
               <Link className="nav-link" href="/docs" transitionTypes={["site-navigation"]} aria-current={pathname === "/docs" ? "page" : undefined}>Docs</Link>
               <button className="nav-link" onClick={() => open("faq")}>
@@ -199,9 +139,10 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
         {mobile && (
           <nav className="mobile-nav" aria-label="Mobile navigation">
             {user && <span className="mobile-user-name">{user.fullName}</span>}
-            <Link href="/#platform" onClick={() => setMobile(false)}>
-              Product
-            </Link>
+            <Link href="/product/pollydb" onClick={() => setMobile(false)}>PollyDB</Link>
+            <Link href="/product/connections" onClick={() => setMobile(false)}>Database connections</Link>
+            <Link href="/developers/sdk" onClick={() => setMobile(false)}>SDKs &amp; integrations</Link>
+            <Link href="/developers/cli" onClick={() => setMobile(false)}>Command-line tools</Link>
             <Link href="/pricing" transitionTypes={["site-navigation"]} aria-current={pathname === "/pricing" ? "page" : undefined} onClick={() => setMobile(false)}>Pricing</Link>
             <Link className={user ? "button button-primary" : undefined} href={clusterEntry ?? "/authenticate/login"} transitionTypes={[user ? "cluster-entry" : "auth-entry"]} onClick={() => setMobile(false)}>{user ? "Open cluster" : "Sign in"}</Link>
             {(["docs", "faq"] as const).map((item) => (
@@ -404,8 +345,8 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
                     "The design centers on connecting your existing databases across providers. Your infrastructure remains in your own accounts.",
                   ],
                   [
-                    "What is a RAID-inspired topology?",
-                    "It applies distribution and mirroring concepts to database nodes, allowing you to plan capacity and redundancy across providers.",
+                    "What does Cluster Topology do?",
+                    "It maps relationships between connected databases. Use your cluster workspace to configure source and replica routing, with table-level sharding and replication policies.",
                   ],
                   [
                     "Where do agents run?",

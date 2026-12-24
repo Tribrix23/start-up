@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./workspace-link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowsClockwise, CaretDown, Database, MagnifyingGlass, Trash, Plus } from "@phosphor-icons/react";
 import PollybaseRecords from "./pollybase-records";
@@ -197,7 +197,7 @@ function Explorer({notify,refresh,revision,selection,cluster,empty,databases,dat
             {table.columns.map(c=><tr key={c.name}><td>{c.name}</td><td>{c.type}</td><td>{c.primary?"Yes":"—"}</td></tr>)}
           </tbody></table></div>}
       </div>:selection!=="[]"&&!catalog?<Skeleton/>:<div className={styles.message}>{placeholder}</div>}
-    </div>:selection!=="[]"&&!catalog?<Skeleton/>:<div className={styles.message}><span>{placeholder}</span>{selection!=="[]"&&<button type="button" className={base.edit} onClick={()=>setCreating(true)}><NavigationIcon name="data" size={16}/>New table</button>}{!!catalog?.errors.length&&<button type="button" className={base.edit} onClick={refresh}>Retry loading tables</button>}</div>}
+    </div>:selection!=="[]"&&!catalog?<Skeleton/>:<div className={styles.message}><span>{placeholder}</span>{selection!=="[]"&&databases?.some(db=>db.adapter!=="mongo")&&<button type="button" className={base.edit} onClick={()=>setCreating(true)}><NavigationIcon name="data" size={16}/>New table</button>}{!!catalog?.errors.length&&<button type="button" className={base.edit} onClick={refresh}>Retry loading tables</button>}</div>}
   </div>;
   return <>{creating&&<CreateTableDialog cluster={cluster} selected={JSON.parse(selection)} databases={databases??[]} close={()=>setCreating(false)} done={createdTable}/>}<WorkspaceTabs urlKey="option" label="Data workspace tools" items={["Explorer","SQL","Schema"].map(label=>({
     id:label.toLowerCase(),label,className:styles.panel,content:label==="Schema"?<div className={styles.body}><SchemaDiagram groups={groups} cluster={cluster} selection={selection} loading={!catalog&&selection!=="[]"}/></div>:label==="SQL"?<Runner notify={notify} cluster={cluster} databases={databases} databasesHref={databasesHref} table={table} initial={JSON.parse(selection)}/>:panel(label.toLowerCase())
@@ -234,7 +234,7 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection}:{notify
   const {rows,next,more}=mergePage(result?.items??[],group,sort,positions);
   const count=rows.length;
   const managed=result?.items.some(item=>item.value.managed);
-  const builtIn=group.sources.some(source=>source.adapter==="pollybase");
+  const builtIn=group.schema==="public"&&group.name==="records"&&group.sources.some(source=>source.adapter==="pollybase");
   const [recordsOpen,setRecordsOpen]=useState(false);
   const nativeSources=group.sources.filter(source=>source.adapter==="pollybase");
   const selectable=group.schema==="public"&&rows.every(r=>r.token);

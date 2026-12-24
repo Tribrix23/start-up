@@ -1,7 +1,7 @@
 "use client";
 
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "./workspace-link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { CaretDown, Sparkle, User, X } from "@phosphor-icons/react";
 import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";

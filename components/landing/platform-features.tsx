@@ -36,26 +36,26 @@ export default function PlatformFeatures({ showFeature, onOpenDocs }: PlatformFe
             <div>
               <div className="card-heading">
                 <Database size={20} />
-                <h2>RAID Topology Engine</h2>
+                <h2>Cluster Topology</h2>
               </div>
               <p>
-                Organize multi-provider nodes into logical{" "}
-                <strong>Distribution, Mirroring, and Warehouse</strong>{" "}
-                clusters.
+                Connect your databases and map their relationships. Configure{" "}
+                <strong>routing, sharding, and replication</strong>{" "}
+                from your cluster workspace.
               </p>
             </div>
             <ul className="check-list">
               <li>
                 <Check size={15} />
-                100% protocol compatible
+                Connected database overview
               </li>
               <li>
                 <Check size={15} />
-                Draft validation before deploy
+                Table-level data policies
               </li>
               <li>
                 <Check size={15} />
-                Explicit capacity & RPO math
+                Source and replica routing
               </li>
             </ul>
           </div>

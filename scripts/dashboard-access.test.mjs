@@ -16,3 +16,9 @@ test('session cookies reject malformed and ambiguous token values',()=>{
  assert.equal(sessionCookieOptions.httpOnly,true);assert.equal(sessionCookieOptions.sameSite,'lax');assert.equal(sessionCookieOptions.path,'/');
  assert.equal(sessionLifetimeSeconds,604800);assert.equal(sessionIdleSeconds,1800);
 });
+
+test('CLI approval survives GitHub/email sign-in only with an exact local code destination',()=>{
+ const path='/authenticate/cli?code=AABBCCDDEEFF';assert.equal(dashboardReturnTo(path),path);
+ assert.equal(new URL(dashboardLoginURL(path),'https://local.invalid').searchParams.get('next'),path);
+ for(const value of ['/authenticate/cli','/authenticate/cli?code=bad','/authenticate/cli?code=AABBCCDDEEFF&next=https://evil.invalid','/authenticate/cli?code=AABBCCDDEEFF&code=AABBCCDDEEFF','authenticate/cli?code=AABBCCDDEEFF'])assert.equal(dashboardReturnTo(value),null,value);
+});

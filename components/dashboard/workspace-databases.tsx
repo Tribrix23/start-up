@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./workspace-link";
 import {useEffect,useState} from "react";
 import ConnectionIcon from "./connection-icon";
 import { DatabaseHealthTable } from "./connected-overview";

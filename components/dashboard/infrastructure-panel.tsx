@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import Link from "next/link";
+import Link from "./workspace-link";
 import {ArrowSquareOut, Cpu, Database, Globe, Info, CaretDown} from "@phosphor-icons/react";
 import styles from "./infrastructure-panel.module.css";
 import ActionNotice from "./action-notice";

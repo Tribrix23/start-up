@@ -41,10 +41,10 @@ export const features = [
   {
     visual: "query",
     icon: Code,
-    title: "Query Studio",
-    text: "Federated SQL editor with execution plan graphs and read-only safeguards.",
+    title: "Table Explorer",
+    text: "Browse tables, inspect columns, and work with records in your cluster workspace.",
     detail:
-      "Explore connected data through a federated SQL workspace. Inspect execution plans and start with read-only access for safer investigation.",
+      "Open your cluster workspace to browse available tables and inspect their columns and records. Select a database or collection to work with its data; available actions depend on the source and your permissions.",
   },
   {
     visual: "warehouse",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "./workspace-link";
 import { useSearchParams } from "next/navigation";
 import {Toaster,toast} from "sonner";
 import runtimeStyles from "./sharding-runtime-panel.module.css";

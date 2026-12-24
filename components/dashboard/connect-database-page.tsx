@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "./workspace-link";
 import {useRouter,useSearchParams} from "next/navigation";
 import { ArrowLeft, Eye, EyeSlash, Info, Network } from "@phosphor-icons/react";
 import styles from "./connect-database-page.module.css";

@@ -8,8 +8,8 @@ require('@next/env').loadEnvConfig(process.cwd(),true);
  try{
   await db.query("INSERT INTO pollybase_users(id,email,password_hash) VALUES($1,$2,'fixture')",[user,user+'@example.invalid']);
   await db.query("INSERT INTO pollybase_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '5 minutes')",[hash,user]);
-  const info=await api('regions');assert.equal(info.status,200);assert.ok(info.data.defaultRegion);assert.equal(info.data.regions.length,1);assert.equal(info.data.canChoose,false);
-  assert.equal((await api('clusters',input(info.data.defaultRegion))).status,403);
+  const info=await api('regions');assert.equal(info.status,200);assert.ok(info.data.defaultRegion);assert.equal(info.data.regions.length,1);assert.equal(info.data.canChoose,true);
+  assert.equal((await api('clusters',input(info.data.defaultRegion))).status,201);
   const auto=await api('clusters',input('auto'));assert.equal(auto.status,201,JSON.stringify(auto.data));const cid=auto.data.cluster.id;
   assert.equal((await db.query('SELECT region FROM pollybase_clusters WHERE id=$1',[cid])).rows[0].region,info.data.defaultRegion);
   const budget=await api(`clusters/${cid}/managed-databases`);assert.equal(budget.data.region,info.data.defaultRegion);
@@ -20,7 +20,7 @@ require('@next/env').loadEnvConfig(process.cwd(),true);
   assert.equal((await api('clusters',input(info.data.defaultRegion))).status,201);
   assert.equal((await api('clusters',input('eu-west-1'))).status,400);
   await db.query("UPDATE pollybase_subscriptions SET status='canceled' WHERE user_id=$1",[user]);
-  assert.equal((await api('regions')).data.canChoose,false);
-  console.log('PASS discovered region catalog, Auto default, paid explicit selection, unsupported region rejection and persisted partition inheritance');
+  assert.equal((await api('regions')).data.canChoose,true);
+  console.log('PASS discovered region catalog, Auto default, all-plan explicit selection, unsupported region rejection and persisted partition inheritance');
  }finally{await db.query('DELETE FROM pollybase_users WHERE id=$1',[user]);await db.end()}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

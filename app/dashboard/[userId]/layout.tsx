@@ -17,12 +17,12 @@ export default async function DashboardLayout({ children, params }: { children: 
   if (!user.goalAnswered || !user.sourceAnswered) redirect("/onboarding");
   if (!user.planSelected) redirect("/onboarding/pricing");
   let clusters:Awaited<ReturnType<typeof listClusters>>;
+  let preferences:Awaited<ReturnType<typeof loadPreferences>>;
   try {
-    clusters = await listClusters();
+    [clusters,preferences] = await Promise.all([listClusters(),loadPreferences(userId)]);
   } catch(error) {
     if(!(error instanceof ClusterServiceUnavailableError)) throw error;
     return <DashboardSessionBoundary userId={userId}><PageTransition><DashboardReady/><ClusterServiceUnavailable/></PageTransition></DashboardSessionBoundary>;
   }
-  const preferences = await loadPreferences(userId);
   return <DashboardSessionBoundary userId={userId}><PageTransition><DashboardReady/><DashboardShell key={userId} userId={userId} profile={user} initialClusters={clusters} initialPreferences={preferences}>{children}</DashboardShell></PageTransition></DashboardSessionBoundary>;
 }

@@ -1,5 +1,5 @@
 .main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
-.form { width: 100%; max-width: 672px; border: 1px solid var(--dashboard-border, #e2e8f0); border-radius: 12px; overflow: hidden; background: var(--dashboard-surface, white); }
+.form { --line:var(--dashboard-border,#dce2eb); --paper:var(--dashboard-surface,#fff); --shade:var(--dashboard-subtle,#f8f9fc); width: 100%; max-width: 672px; border: 1px solid var(--dashboard-border, #e2e8f0); border-radius: 12px; overflow: hidden; background: var(--dashboard-surface, white); }
 .intro { padding: 24px; }
 .intro h1 { margin: 0 0 8px; font-size: 16px; font-weight: 600; letter-spacing: -.2px; }
 .intro p, .row p, .optional > p { margin: 0; color: var(--dashboard-muted, #8190a5); font-size: 12px; line-height: 1.65; }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback,useEffect,useState } from "react";
-import Link from "next/link";
+import Link from "./workspace-link";
 import { useSearchParams } from "next/navigation";
 import { ChartBar, CheckCircle, Circle, Database, List, X } from "@phosphor-icons/react";
 import { databaseSetupProgress, type RegisteredDatabase } from "@/lib/clusters/database-overview";
@@ -47,6 +47,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
   const [loadError,setLoadError]=useState<{clusterId:string;message:string}|null>(null);
   const [refresh,setRefresh]=useState(0);
   const refreshOverview=useCallback(()=>setRefresh(value=>value+1),[]);
+  const overviewVisible=current.id==="home"||current.id==="databases";
   useEffect(()=>{
     const controller=new AbortController();
     async function load(){
@@ -60,7 +61,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
     void load();
     const onFocus=()=>void load();window.addEventListener('focus',onFocus);
     return()=>{controller.abort();window.removeEventListener('focus',onFocus);};
-  },[persistentId,requested,refresh]);
+  },[persistentId,overviewVisible,refresh]);
   const databases=snapshot?.clusterId===persistentId?snapshot.databases:null;
   const registeredCount=databases?.length??null;
   const error=loadError?.clusterId===persistentId?loadError.message:'';
