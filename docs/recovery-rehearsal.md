@@ -14,6 +14,14 @@ Evidence is written under `.next/recovery-evidence/<UTC timestamp>/`. Skipped te
 
 ## Production recovery gate — still required
 
+The read-only preflight helper is `deploy/rds_recovery_preflight.py`. It requires the official boto3 SDK and a working AWS profile. Supply the independently verified account ID; account and production endpoint mismatches stop the check. It inventories the recovery window and prepares a private target plan without provisioning resources:
+
+```powershell
+python ./deploy/rds_recovery_preflight.py --expected-account YOUR_VERIFIED_ACCOUNT_ID --output .next/recovery-evidence/UNIQUE_TIMESTAMP/rds-preflight.json
+```
+
+The command explicitly uses Tokyo rather than the profile's default region. Exit status 3 means point-in-time restore readiness was not established. No successful preflight claims a completed recovery. Review the temporary instance/storage charges and target isolation before provisioning; the helper has no mutation mode.
+
 Do not restore over the running Tokyo database, point production traffic at the rehearsal, or start background workers against customer providers.
 
 1. Inventory the production database backup/PITR configuration, latest recoverable timestamp, externally stored backup artifacts, regional stores, exact image versions, deployment configuration, encryption/MFA keys and CA certificates. Verify the operator can retrieve a separately secured copy of the keys. Do not print secrets in evidence or copy them into Git.
