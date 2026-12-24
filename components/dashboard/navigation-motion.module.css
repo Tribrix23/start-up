@@ -91,3 +91,8 @@
 @media(prefers-reduced-motion:reduce){
  .trigger:is(:hover,:focus-visible) :is([data-part=insert-row],[data-part=insert-column],[data-part=import-arrow]) {animation:none;transform:none}
 }
+@media(prefers-reduced-motion:no-preference) {
+ .trigger:is(:hover,:focus-visible) [data-part=compute-core] { animation:computePulse 1100ms ease-in-out infinite; }
+ .trigger:is(:hover,:focus-visible) [data-part=compute-pins] { animation:computePulse 1100ms ease-in-out 150ms infinite; }
+}
+@keyframes computePulse { 50% { opacity:.4; transform:scale(.85); } }

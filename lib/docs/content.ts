@@ -1,14 +1,14 @@
 export const frameworks = [
-  { id: "react", name: "React", example: "sdk/react/Items.jsx", group: "Web" },
-  { id: "nextjs", name: "Next.js", example: "sdk/nextjs/route.js", group: "Web" },
-  { id: "vue", name: "Vue", example: "sdk/vue/Items.vue", group: "Web" },
-  { id: "vite", name: "Vite", example: "sdk/vite/items.js", group: "Web" },
-  { id: "svelte", name: "SvelteKit", example: "sdk/svelte/+server.js", group: "Web" },
-  { id: "kotlin", name: "Kotlin", example: "sdk/kotlin/Items.kt", group: "Mobile" },
-  { id: "expo", name: "Expo React Native", example: "sdk/expo/items.js", group: "Mobile" },
-  { id: "flutter", name: "Flutter", example: "sdk/flutter/items.dart", group: "Mobile" },
-  { id: "swift", name: "iOS Swift", example: "sdk/swift/Items.swift", group: "Mobile" },
-  { id: "django", name: "Django", example: "sdk/django/views.py", group: "Backend" },
+  { id: "react", sdk: "@pollybase/react", guide: "Use createAppClient once and pass it to usePollybase(client, \"items\") in a component. Serve /api/items from an authenticated application server.", name: "React", example: "sdk/react/Items.jsx", group: "Web" },
+  { id: "nextjs", sdk: "@pollybase/react/next", guide: "Use the same React package. Put the server example in app/api/items/route.js, connect your auth module and set POLLYBASE_URL and POLLYBASE_API_KEY on the server.", name: "Next.js", example: "sdk/nextjs/route.js", group: "Web" },
+  { id: "vue", sdk: "@pollybase/vue", guide: "Use usePollybase(createAppClient(), \"items\") in setup. Connect /api/items to an authenticated application server.", name: "Vue", example: "sdk/vue/Items.vue", group: "Web" },
+  { id: "vite", sdk: "@pollybase/sdk/client", guide: "Use createAppClient().get(\"items\") with an authenticated same-origin /api/items route. Keep secrets out of VITE_ variables.", name: "Vite", example: "sdk/vite/items.js", group: "Web" },
+  { id: "svelte", sdk: "@pollybase/sveltekit", guide: "Use the /server export in src/routes/api/items/+server.js. Set POLLYBASE_URL and POLLYBASE_API_KEY privately and populate locals.user from a verified session. Use createLoad(\"items\") on the page.", name: "SvelteKit", example: "sdk/svelte/+server.js", group: "Web" },
+  { id: "kotlin", sdk: "Pollybase · Android", guide: "Add sdk/kotlin as an Android library module. Run Pollybase.get(\"items\") on a background thread.", name: "Kotlin", example: "sdk/kotlin/Items.kt", group: "Mobile" },
+  { id: "expo", sdk: "@pollybase/react", guide: "Use the same package as React web. Pass your HTTPS app origin and a getToken callback to createAppClient. Use the client with usePollybase.", name: "Expo React Native", example: "sdk/expo/items.js", group: "Mobile" },
+  { id: "flutter", sdk: "pollybase · Dart", guide: "Add sdk/flutter as a local path dependency in pubspec.yaml. Import package:pollybase/pollybase.dart and call client.get(\"items\").", name: "Flutter", example: "sdk/flutter/items.dart", group: "Mobile" },
+  { id: "swift", sdk: "Pollybase · Swift", guide: "Add sdk/swift in Xcode as a local Swift package. Create a PollybaseClient and decode the response into your Decodable item model.", name: "iOS Swift", example: "sdk/swift/Items.swift", group: "Mobile" },
+  { id: "django", sdk: "pollybase-django", guide: "Install sdk/django with pip. Supply POLLYBASE_URL and POLLYBASE_API_KEY on your server and register the staff-only list_view at /api/items.", name: "Django", example: "sdk/django/views.py", group: "Backend" },
 ] as const;
 
 export const coreGuides = [

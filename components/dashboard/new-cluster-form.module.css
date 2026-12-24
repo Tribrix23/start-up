@@ -35,3 +35,9 @@
 .blueprintPreview > div { display: flex; justify-content: center; gap: 8px 16px; flex-wrap: wrap; color: var(--dashboard-muted, #9686b1); font-size: 10px; }
 @media (max-width: 600px) { .main { padding: 28px 16px; align-items: flex-start; } .row, .contextRow { grid-template-columns: 1fr; gap: 10px; } .row > label { padding-top: 0; } .row, .intro, .optional { padding: 20px; } .footer { padding: 16px 20px; } }
 @media (prefers-reduced-motion: reduce) { .disclosure svg { transition: none; } }
+.creationWorkspace { width:100%; max-width:760px; display:grid; gap:28px; min-width:0; }
+.creationWorkspace .form { max-width:none; }
+.creationOptions { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; font-size:13px; }
+.creationOptions a { display:inline-flex; align-items:center; min-height:36px; color:var(--dashboard-accent,#5c4bbb); }
+.creationOptions a:hover { text-decoration:underline; }
+.creationOptions a:focus-visible { outline:2px solid var(--dashboard-accent,#5c4bbb); outline-offset:4px; border-radius:3px; }

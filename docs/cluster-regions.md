@@ -1,0 +1,11 @@
+# Cluster and PollyDB regions
+
+Cluster creation defaults to Auto. GET /api/regions returns the current deployment region, its display label, and explicit-selection eligibility from the authenticated user's effective active/trial subscription. Developer uses Auto; Pro and higher can explicitly select a served region. A requested cluster plan does not grant this permission. Missing/inactive subscriptions use Developer eligibility.
+
+Discovery runs on backend startup. Explicit trusted configuration uses POLLYBASE_REGION, AWS_REGION or AWS_DEFAULT_REGION. Without configuration the backend requests an IMDSv2 token and reads only the region from the EC2 identity document using fixed link-local endpoints, bounded responses, disabled proxies/redirects and short timeouts. Discovery failure is reported as unavailable rather than guessing a region. The local development override was set after a read-only metadata check confirmed the existing EC2 host's ap-northeast-1 region. It describes the intended AWS deployment; local development storage still physically runs locally.
+
+The current single-region service advertises only the discovered serving region. It does not use AWS DescribeRegions as a list of Pollybase deployments. Adding other AWS infrastructure alone does not add cross-region routing or database provisioning. Those must be implemented before this service can advertise additional choices.
+
+New clusters persist the resolved region and a verified flag. Historical placeholder defaults are backfilled on startup when a serving region is available. The old hardcoded us-east-1 default is removed. PollyDB connection rows inherit their parent cluster's region and cannot accept a partition-specific override. The partition form displays that inherited region as read-only. New partitions are rejected when their cluster belongs to a region not served by the current process. Existing external provider connections keep their own provider region and are never moved or relabeled.
+
+Run scripts/cluster-regions-http.cjs for disposable local HTTP tests covering Auto, paid explicit selection, canceled subscriptions, unsupported regions, and persisted partition inheritance. Deploy both frontend and backend to enable this on AWS. No AWS resources were created or relocated by the local implementation.

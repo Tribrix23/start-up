@@ -5,6 +5,7 @@ export default function NavigationIcon({ name, size = 18 }: { name: string; size
   if (name === "topology") return <TopologyIcon size={size} />;
   if (name === "settings") return <GearSix size={size} aria-hidden="true" />;
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-navigation-icon={name}>
+    {name === "infrastructure" && <><rect x="5" y="5" width="14" height="14" rx="2"/><path data-part="compute-core" d="M9 9h6v6H9z"/><path data-part="compute-pins" d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></>}
     {name === "insert-row" && <><rect x="3" y="3" width="18" height="5" rx="1"/><g data-part="insert-row"><rect x="3" y="12" width="18" height="5" rx="1"/><path d="M12 19v4m-2-2h4"/></g></>}
     {name === "insert-column" && <><rect x="3" y="3" width="5" height="18" rx="1"/><g data-part="insert-column"><rect x="12" y="3" width="5" height="18" rx="1"/><path d="M21 10v4m-2-2h4"/></g></>}
     {name === "import-csv" && <><path d="M4 15v5h16v-5"/><g data-part="import-arrow"><path d="M12 3v12m-4-4 4 4 4-4"/></g></>}

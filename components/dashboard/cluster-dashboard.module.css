@@ -249,3 +249,8 @@
 .planParticles i:nth-child(28) {left:93%;top:99%;animation-delay:-1.01s;width:3px;height:3px;}
 .planParticles i:nth-child(29) {left:20%;top:49%;animation-delay:-1.44s;width:5px;height:5px;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);border-radius:0;}
 .planParticles i:nth-child(30) {left:69%;top:94%;animation-delay:-1.87s;width:3px;height:3px;}
+.directoryActions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.cliLink { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:8px 14px; min-height:38px; border:1px solid var(--dashboard-border,#e2e8f0); border-radius:8px; font-size:13px; white-space:nowrap; }
+.cliLink:hover { border-color:var(--dashboard-accent,#7865c3); }
+.cliLink:focus-visible,.directoryCreate:focus-visible,.blueprints a:focus-visible { outline:2px solid var(--dashboard-accent,#7865c3); outline-offset:3px; }
+@media(max-width:600px) { .directoryActions > a { flex:1; min-height:44px; } }

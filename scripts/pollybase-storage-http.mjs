@@ -93,6 +93,6 @@ try{
  console.log('PASS: Concurrent writes and allocations cannot exceed their budgets; record and database deletion release the appropriate storage.');
  await db.query('INSERT INTO pollybase_onboarding_goals(user_id,skipped) VALUES($1,true)',[owner]);await db.query('INSERT INTO pollybase_onboarding_sources(user_id,skipped) VALUES($1,true)',[owner]);await db.query("INSERT INTO pollybase_user_plans(user_id,plan,billing) VALUES($1,'developer','monthly')",[owner]);
  result=await request('/dashboard/'+owner+'/storage-check/workspace?view=connect');assert.equal(result.status,200,JSON.stringify(result.data));for(const icon of ['postgresql','neon','supabase','mongodb'])assert.ok(result.text.includes('/providers/'+icon+'.svg'));assert.ok(result.text.includes('pollybase-symbol-transparent.png'));assert.ok(result.text.includes('PollyDB'));
- result=await request('/dashboard/'+owner+'/storage-check/workspace?view=connect&provider=pollybase');assert.equal(result.status,200);assert.ok(result.text.includes('2. Pollybase database'));assert.ok(result.text.includes('Loading shared storage allowance'));
+ result=await request('/dashboard/'+owner+'/storage-check/workspace?view=connect&provider=pollybase');assert.equal(result.status,200);assert.ok(result.text.includes('2. PollyDB partition'));assert.ok(result.text.includes('Loading shared storage allowance'));
  console.log('PASS: Connect page compiles with all provider logos and the Pollybase choice.');
 }finally{await db.query('DELETE FROM pollybase_users WHERE id=ANY($1::uuid[])',[[owner,other]]);await db.end()}

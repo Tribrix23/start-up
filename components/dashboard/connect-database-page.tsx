@@ -55,7 +55,7 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
 
   }
   return <div className={styles.page}>
-    <header><Link className={styles.back} href={databasesHref}><ArrowLeft size={16} />Back to Databases</Link><h1>Connect database</h1><p>Connect an existing database or create a Pollybase database for <code>{name}</code>.</p></header>
+    <header><Link className={styles.back} href={databasesHref}><ArrowLeft size={16} />Back to Databases</Link><h1>Connect database</h1><p>Connect an existing database or create a PollyDB partition for <code>{name}</code>.</p></header>
     <div>
       <fieldset disabled={busy} className={styles.providers}><legend>1. Database provider</legend><div>{adapters.map((item,index)=><label className={styles.adapter} key={item.id}><input type="radio" name="provider" value={item.id} checked={adapter===index} onChange={()=>selectAdapter(index)}/><span className={styles.providerLogo}><DatabaseProviderIcon adapter={item.id} size={28}/></span><strong>{item.name}</strong><span className={styles.providerDetail}>{item.detail}</span></label>)}</div></fieldset>
       {adapters[adapter].id==="pollybase"?<ManagedDatabaseForm clusterId={clusterId} databasesHref={databasesHref}/>:<form ref={form} onChange={() => setStatus("")} aria-busy={busy} onSubmit={event => { event.preventDefault(); void check("save"); }}>

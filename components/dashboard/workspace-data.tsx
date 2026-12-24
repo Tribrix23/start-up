@@ -8,6 +8,7 @@ import DatabaseProviderIcon from "./database-provider-icon";
 import {databaseProviderLabels, type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import useExplorerSelection from "./use-explorer-selection";
 import {resolveExplorerTable} from "@/lib/clusters/explorer-table-selection";
+import {readExplorer} from "@/lib/clusters/explorer-request";
 import NavigationIcon from "./navigation-icon";
 import motion from "./navigation-motion.module.css";
 import CascadeProgress from "./cascade-progress";
@@ -49,20 +50,14 @@ function DeleteQueryDialog({busy,close,remove}:{busy:boolean;close:()=>void;remo
 }
 
 async function read<T>(cluster: string, id: string, body: object, signal: AbortSignal): Promise<T> {
-  const response = await fetch("/api/clusters/"+cluster+"/databases/"+id+"/explore", {
-    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(19000)]), cache: "no-store"
-  });
-  const result = await response.json();
-  if (!response.ok) throw Error(result.error || "Database unavailable.");
-  return result;
+  return readExplorer<T>(cluster,id,body,signal);
 }
 
 async function collect<T>(sources: Source[], load: (source: Source) => Promise<T>, signal: AbortSignal) {
   const items: {source: Source; value: T}[] = [];
   const errors: string[] = [];
-  for (let i=0; i<sources.length && !signal.aborted; i+=4) {
-    const batch = sources.slice(i,i+4);
+  for (let i=0; i<sources.length && !signal.aborted; i+=1) {
+    const batch = sources.slice(i,i+1);
     const results = await Promise.allSettled(batch.map(load));
     results.forEach((result,index) => {
       const source = batch[index];

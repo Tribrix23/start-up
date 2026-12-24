@@ -6,7 +6,7 @@ import {useRouter} from 'next/navigation';
 import {ArrowsClockwise} from '@phosphor-icons/react';
 import styles from './connect-database-page.module.css';
 
-type Storage={configured:boolean;limitBytes:number;backupUsedBytes:number;databaseAllocatedBytes:number;availableBytes:number;minimumBytes:number;};
+type Storage={region?:string;regionLabel?:string;configured:boolean;limitBytes:number;backupUsedBytes:number;databaseAllocatedBytes:number;availableBytes:number;minimumBytes:number;};
 const megabyte=1_000_000;
 async function readStorage(endpoint:string,signal?:AbortSignal):Promise<Storage>{
  const response=await fetch(endpoint,{cache:'no-store',signal});const result=await response.json();
@@ -18,6 +18,7 @@ export default function ManagedDatabaseForm({clusterId,databasesHref}:{clusterId
  const id=useId();
  const router=useRouter();
  const [storage,setStorage]=useState<Storage|null>(null),[selectedMB,setSelectedMB]=useState<number|null>(null);
+ const [partitionName,setPartitionName]=useState('');
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const endpoint=`/api/clusters/${clusterId}/managed-databases`;
  const load=useCallback(async(signal?:AbortSignal)=>{
@@ -41,19 +42,20 @@ export default function ManagedDatabaseForm({clusterId,databasesHref}:{clusterId
  return <div className={styles.managed}>
   <form className={styles.details} onSubmit={event=>void create(event)} aria-busy={busy}>
    <div className={styles.fields}>
-    <h2>2. Pollybase database</h2>
-    <p>Create a Pollybase database using storage shared with your private backups.</p>
-    <label>Display name<input name="name" required maxLength={63} disabled={busy} placeholder="e.g. app-primary" autoComplete="off"/></label>
+    <h2>2. PollyDB partition</h2>
+    <p>Create a named PollyDB storage partition using your shared plan allowance.</p>
+    <label key="cluster-region">Region<input key="cluster-region" readOnly aria-label="Inherited cluster region" value={storage?.regionLabel||storage?.region||'Discovering cluster region…'}/></label><p>Inherited from this cluster.</p>
+    <label key="partition-name">Partition name<input key="partition-name" name="name" value={partitionName} onChange={event=>setPartitionName(event.target.value)} required maxLength={63} disabled={busy} placeholder="e.g. app-primary" autoComplete="off"/></label>
     {storage?<>
-     <div className={styles.storageSummary}><span>Plan storage<strong>{storageLabel(storage.limitBytes)}</strong></span><span>Backups used<strong>{storageLabel(storage.backupUsedBytes)}</strong></span><span>Database allocations<strong>{storageLabel(storage.databaseAllocatedBytes)}</strong></span></div>
-     <div className={styles.storageHeading}><label htmlFor={id+'-storage'}>Database storage</label><output htmlFor={id+'-storage'}>{storageLabel(allocationMB*megabyte)}</output></div>
+     <div className={styles.storageSummary}><span>Plan storage<strong>{storageLabel(storage.limitBytes)}</strong></span><span>Backups used<strong>{storageLabel(storage.backupUsedBytes)}</strong></span><span>Partition allocations<strong>{storageLabel(storage.databaseAllocatedBytes)}</strong></span></div>
+     <div className={styles.storageHeading}><label htmlFor={id+'-storage'}>Partition size</label><output htmlFor={id+'-storage'}>{storageLabel(allocationMB*megabyte)}</output></div>
      <input className={styles.storageSlider} id={id+'-storage'} name="storage" type="range" min={allocationMB?minimumMB:0} max={maximumMB} step={1} value={allocationMB} disabled={busy||!allocationMB} onChange={event=>setSelectedMB(Number(event.target.value))} aria-valuetext={storageLabel(allocationMB*megabyte)} aria-describedby={id+'-storage-help'}/>
      <div className={styles.storageScale}><span>{allocationMB?storageLabel(minimumMB*megabyte):'0 MB'}</span><span>{storageLabel(maximumMB*megabyte)} available</span></div>
      <p id={id+'-storage-help'}>Your available storage is shared across private backups and Pollybase databases.</p>
      {!allocationMB&&<p role="status">At least {storageLabel(minimumMB*megabyte)} is needed. Remove a backup, release a database allocation, or upgrade your plan.</p>}
     </>:<p role="status">Loading shared storage allowance…</p>}
    </div>
-   <footer><button type="button" onClick={()=>void refresh()} disabled={loading||busy}><ArrowsClockwise size={16} className={loading?styles.refreshing:undefined}/>Refresh allowance</button><div><Link href={databasesHref}>Cancel</Link><button className={styles.primary} type="submit" disabled={busy||!storage?.configured||!allocationMB}>{busy?'Working…':'Create database'}</button></div></footer>
+   <footer><button type="button" onClick={()=>void refresh()} disabled={loading||busy}><ArrowsClockwise size={16} className={loading?styles.refreshing:undefined}/>Refresh allowance</button><div><Link href={databasesHref}>Cancel</Link><button className={styles.primary} type="submit" disabled={busy||!storage?.configured||!allocationMB}>{busy?'Working…':'Create partition'}</button></div></footer>
   </form>
   {error&&<p role="alert" className={styles.managedError}>{error}</p>}
  </div>;

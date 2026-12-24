@@ -177,7 +177,7 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
         <div className={styles.bottom}><span><ShieldCheck size={14} />{register ? "Developer tier · Free up to 2 nodes" : "Your infrastructure. Your control."}</span>{register && <button onClick={event => showLegal("terms", event.currentTarget)}>Terms</button>}</div>
       </section>
       <ViewTransition name="auth-illustration" default="none" share={{ "auth-switch": "auth-illustration-morph", "auth-entry": "auth-entry-morph", default: "none" }} enter={{ "auth-entry": "auth-entry-morph", default: "none" }}>
-      <aside className={`${styles.mapCanvas} ${legal ? styles.legalOpen : ""}`} aria-label={legal ? "Legal document" : register ? "Connected database star topology" : "Philippines database network"}>
+      <aside className={`${styles.mapCanvas} ${legal ? styles.legalOpen : ""}`} aria-label={legal ? "Legal document" : register ? "Connected database star topology" : "Japan and Philippines database network"}>
         {legal ? <LegalPanel document={legal} onChange={setLegal} onClose={closeLegal} /> : register ? <DatabaseNetwork /> : <PhilippinesNetwork />}
       </aside>
       </ViewTransition>

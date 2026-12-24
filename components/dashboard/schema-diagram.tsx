@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useId,useRef,useState} from "react";
 import type {Group,Source} from "@/lib/clusters/explorer";
+import {readExplorer} from "@/lib/clusters/explorer-request";
 import {findLineCrossings} from "@/lib/clusters/diagram-line-jumps";
 import useCanvasWheel,{zoomCanvas} from "./use-canvas-wheel";
 import RoundedSelect from "./rounded-select";
@@ -107,7 +108,7 @@ export default function SchemaDiagram({groups,cluster,selection,loading}:{groups
   const ctrl=new AbortController();
   const sources:Source[]=JSON.parse(selection);
   void Promise.all(sources.map(async source=>{
-   try{const response=await fetch('/api/clusters/'+cluster+'/databases/'+source.id+'/explore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({diagram:true}),signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(19000)]),cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error);return {relations:(data as Relation[]).map(r=>({...r,source:source.id})),error:''}}
+   try{const data=await readExplorer<Relation[]>(cluster,source.id,{diagram:true},ctrl.signal);return {relations:data.map(r=>({...r,source:source.id})),error:''}}
    catch(e){return {relations:[],error:source.name+' — '+(e as Error).message}}
   })).then(result=>{if(!ctrl.signal.aborted)setLoaded({selection,relations:result.flatMap(r=>r.relations),errors:result.map(r=>r.error).filter(Boolean)})});
   return ()=>ctrl.abort();

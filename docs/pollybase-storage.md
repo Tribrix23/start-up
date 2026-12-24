@@ -10,7 +10,7 @@ For example, Developer includes 1.5 GB total. With 100 MB of private backups, th
 
 The creation form only handles database creation and returns to Databases on success. Record management belongs in Data Workspace.
 
-The storage slider uses decimal MB in 1 MB increments and loads the current remaining allowance from the backend. Creation rechecks the allowance and database count inside a transaction, using the same account advisory lock as backup writes. Concurrent requests cannot reserve the same remaining space. A downgrade can leave an account over allowance; reads and deletion remain available, while new allocations and record writes are blocked until the account is within allowance.
+The storage slider uses decimal MB in 1 MB increments and loads the current remaining allowance from the backend. Creation rechecks the allowance and database count inside a transaction, using the same account advisory lock as backup writes. Concurrent requests cannot reserve the same remaining space. A downgrade can leave an account over allowance. PollyDB record reads, writes and SQL queries then return HTTP 423 while the partitions are frozen. Data is retained. Shrinking allocations and deleting records remain available for quota recovery. Access resumes automatically when allocations plus managed backups fit the allowance again.
 
 ## Data model and access
 
@@ -40,3 +40,17 @@ Application servers use the general cluster gateway with an API key:
 PUT accepts `{"document":{"name":"Example"}}`; reusing a key replaces its document. List requests accept `limit` (1–100) and `after`; use the returned `next` value as the next cursor. Path keys use letters, numbers, underscores and hyphens. SQL requests accept `{"databaseId":"...","sql":"SELECT * FROM public.records LIMIT 50"}`. Existing cluster ownership, API key expiration/revocation, paused state and network restrictions apply.
 
 The backend applies the storage schema at startup. Restart it when deploying this change. No new environment secrets are required.
+
+## Storage partitions
+
+Each built-in PollyDB database is presented as a named storage partition in the allocation UI. Infrastructure shows owner-scoped account partitions with ordinal labels, names, stored data, available capacity and resize controls. The underlying database identity and record APIs remain unchanged. Partition labels follow creation order among current partitions. Resizing is persisted by the existing ownership-checked settings API and cannot shrink below stored document bytes. Cross-cluster allocations share the same account quota.
+
+## Partition backups and recovery
+
+PollyDB partitions appear in Data Operations backup sources alongside PostgreSQL connections. The source inspector exposes `public.records` with key, document and update timestamp columns. The worker reads an owner-scoped repeatable snapshot and writes it through the existing encrypted, chunked backup vault. Account backup counts and shared storage quotas apply. A frozen account cannot create a new PollyDB snapshot.
+
+Partition artifacts retain the existing version-1 archive format with a `sourceKind: pollydb` manifest marker. Both header and completion marker must agree. Row counts and checksums are verified before the snapshot becomes ready. Existing PostgreSQL backup behavior is retained.
+
+A PollyDB snapshot can restore into an empty ready partition in the same cluster, or the existing PostgreSQL recovery-schema workflow. PostgreSQL table snapshots cannot restore into PollyDB. Partition recovery preserves keys, JSON documents and update timestamps. It never overwrites existing records. Destination capacity and current account allowance are checked. Inserts and the restore commit marker share one transaction, so failed capacity checks roll back all restored records and worker retries after a committed restore are idempotent.
+
+The local HTTP regression test is `node scripts/pollydb-backup-http.cjs`. It uses disposable accounts and partitions to verify inspection, encrypted backup, snapshot independence, restoration, occupied-target rejection and rollback for an undersized destination. It also loads four real Explorer catalogs through the frontend queue while one compute slot is occupied. `node scripts/explorer-read-queue.cjs` checks queue serialization, independent clusters, busy retries, permission errors and cancellation. Read-only Explorer and schema requests share the queue. Mutation requests are not automatically replayed.
