@@ -29,4 +29,12 @@
 .connection :is(button,a):focus-visible { outline: 2px solid var(--dashboard-accent,#4f46e5); outline-offset: 2px; }
 .error { display: block; margin-top: 6px; font-size: 11px; color: #b91c1c; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (hover: none) { .copyIcon { opacity: .75; } }
+@media (max-width: 760px) {
+  .trigger { min-height: 36px; }
+  .dropdown { left: auto; right: 0; transform: translateY(-5px) scale(.98); transform-origin: top right; }
+  .open { transform: translateY(0) scale(1); }
+  .option { min-height: 44px; }
+  .footer a { min-height: 40px; }
+}
 @media (prefers-reduced-motion: reduce) { .connection *, .dropdown { transition: none; } }

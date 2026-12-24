@@ -118,6 +118,8 @@
 @media (max-width: 1100px) { .summary { grid-template-columns: minmax(0,1fr); } .barPanels { grid-template-columns: minmax(0,1fr); } .tabs button { padding: 18px; } }
 @media (max-width: 600px) {
   .facts { gap: 18px 12px; } .facts > div { gap: 8px; } .factIcon { width: 32px; height: 32px; }
+  .endpoint :is(button, a) { min-height: 36px; padding: 6px 10px; }
+  .metricTools button, .capacityActions button { width: 36px; height: 36px; }
   .topology { padding: 18px; } .primaryDatabase { padding: 14px; } .primaryDatabase > div { flex-wrap: wrap; }
   .tabs { grid-template-columns: minmax(0,1fr); } .tabs button { padding: 16px 20px; } .tabs button + button { border-left: 0; border-top: 1px solid var(--dashboard-border,#e2e8f0); }
   .tabs strong { font-size: 22px; } .chartPanel, .panel { padding: 20px 16px; } .chart { gap: 10px; } .ticks { width: 32px; }
@@ -125,7 +127,7 @@
   .health > .panelHeader { padding-inline: 16px; } .health th, .health td { padding: 12px 16px; }
   .bars { gap: 8px; } .barColumn small { font-size: 7px; }
 }
-@media (max-width: 359px) { .facts { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 420px) { .facts { grid-template-columns: minmax(0,1fr); } }
 @media (prefers-reduced-motion: reduce) { .chartLine, .refreshSpinning { animation: none; } }
 
 .factSkeleton { display: inline-block; max-width: 100%; width: 112px; height: 14px; border-radius: 4px; background: var(--dashboard-border,#e2e8f0); animation: factPulse 1.5s ease-in-out infinite; }

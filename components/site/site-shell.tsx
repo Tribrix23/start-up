@@ -6,13 +6,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, CaretDown, Code, Database, GridFour, List, LockKey, TerminalWindow, X } from "@phosphor-icons/react";
 import Brand from "@/components/brand/polybase-brand";
 import { features } from "@/lib/landing/content";
-import { legalDocuments } from "@/lib/legal/documents";
 
 type Panel = "start" | "signin" | "docs" | "sales" | "faq" | "terms" | "privacy";
 type PlanSelection = { plan: string; billing?: "monthly" | "annual" };
 type SiteUser = { fullName: string; destination: string };
 type SiteActions = { open: (panel: Panel, selection?: PlanSelection) => void; showFeature: (index: number) => void; user: SiteUser | null };
+type LegalDocsModule = typeof import("@/lib/legal/documents");
 const Actions = createContext<SiteActions | null>(null);
+const CONTACT_EMAIL = "privacy@pollybase.dev";
 
 export function useSiteActions() {
   const actions = useContext(Actions);
@@ -22,10 +23,11 @@ export function useSiteActions() {
 
 export default function SiteShell({ children, user }: { children: ReactNode; user: SiteUser | null }) {
   const pathname = usePathname();
-  const authPage = pathname === "/docs" || pathname === "/login" || pathname === "/register" || pathname.startsWith("/onboarding") || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
+  const authPage = pathname === "/login" || pathname === "/register" || pathname.startsWith("/onboarding") || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  const openedByHover = useRef<"product" | "developers" | null>(null);
   const [panel, setPanel] = useState<Panel>("start");
   const [menu, setMenu] = useState<"product" | "developers" | null>(null);
   const [mobile, setMobile] = useState(false);
@@ -33,7 +35,9 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [selection, setSelection] = useState<PlanSelection>();
+  const [legalDocs, setLegalDocs] = useState<LegalDocsModule["legalDocuments"] | null>(null);
   const clusterEntry = user?.destination.startsWith("/dashboard/") ? "/onboarding/launch" : user?.destination;
+
   useEffect(() => {
     if (pathname === "/pricing") { router.prefetch("/docs"); return; }
     if (pathname === "/docs") { router.prefetch("/pricing"); return; }
@@ -44,17 +48,29 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
     router.prefetch("/authenticate/login");
     router.prefetch("/authenticate/register");
   }, [pathname, router, user, clusterEntry]);
+
+  useEffect(() => {
+    if ((panel !== "terms" && panel !== "privacy") || legalDocs) return;
+    let active = true;
+    import("@/lib/legal/documents").then(mod => {
+      if (active) setLegalDocs(mod.legalDocuments);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [panel, legalDocs]);
+
   function open(next: Panel, plan?: PlanSelection) {
     if (next === "docs") {
       dialog.current?.close();
       setMobile(false);
       setMenu(null);
-      router.push("/docs", { transitionTypes: ["site-navigation"] });
+      openedByHover.current = null;
+      router.push("/docs");
       return;
     }
     if (next === "signin" || next === "start") {
       setMobile(false);
       setMenu(null);
+      openedByHover.current = null;
       router.push(clusterEntry ?? (next === "start" ? "/authenticate/register" : "/authenticate/login"), { transitionTypes: [user ? "cluster-entry" : "auth-entry"] });
       return;
     }
@@ -62,15 +78,28 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
     setPanel(next);
     setFeature(null);
     setMenu(null);
+    openedByHover.current = null;
     setMobile(false);
     setSaved(false);
     setSaveError("");
     dialog.current?.showModal();
   }
+
   function showFeature(index: number) {
     setFeature(index);
     setMenu(null);
+    openedByHover.current = null;
     dialog.current?.showModal();
+  }
+
+  function toggleDropdown(target: "product" | "developers") {
+    if (menu === target && openedByHover.current === target) {
+      // Keep the menu pinned open when a user moves over the button and clicks it.
+      openedByHover.current = null;
+      return;
+    }
+    openedByHover.current = null;
+    setMenu(menu === target ? null : target);
   }
 
   useEffect(() => {
@@ -80,10 +109,14 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
       if (target instanceof Node && navRef.current?.contains(target)) {
         if (target instanceof Element && target.closest(".nav-dropdown")) return;
       }
+      openedByHover.current = null;
       setMenu(null);
     }
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenu(null);
+      if (event.key === "Escape") {
+        openedByHover.current = null;
+        setMenu(null);
+      }
     }
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
@@ -93,79 +126,121 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
     };
   }, [menu]);
 
+  useEffect(() => {
+    if (!mobile) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMobile(false);
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobile]);
+
+  const docsActive = pathname === "/docs" || pathname.startsWith("/docs/");
 
   return (
     <Actions.Provider value={{ open, showFeature, user }}>
-      {(!authPage || pathname === "/docs") && <header className="site-header">
+      {!authPage && <header className="site-header">
         <div className="nav-container">
           <div className="nav-left">
             <ViewTransition name="auth-brand" default="none" share={{ "auth-entry": "auth-entry-morph", "cluster-entry": "cluster-brand-morph", default: "none" }}><Brand /></ViewTransition>
             <nav ref={navRef} className="desktop-nav" aria-label="Primary">
               <div className="nav-dropdown"
-                onPointerEnter={event => { if (event.pointerType === "mouse") setMenu("product"); }}
-                onPointerLeave={event => { if (event.pointerType === "mouse") setMenu(current => current === "product" ? null : current); }}
-                onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(current => current === "product" ? null : current); }}
+                onPointerEnter={event => {
+                  if (event.pointerType === "mouse" && menu !== "product") {
+                    openedByHover.current = "product";
+                    setMenu("product");
+                  }
+                }}
+                onPointerLeave={event => {
+                  if (event.pointerType === "mouse" && openedByHover.current === "product") {
+                    openedByHover.current = null;
+                    setMenu(current => current === "product" ? null : current);
+                  }
+                }}
+                onBlur={event => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) {
+                    if (openedByHover.current === "product") openedByHover.current = null;
+                    setMenu(current => current === "product" ? null : current);
+                  }
+                }}
               >
                 <button
+                  type="button"
                   className="nav-link"
                   aria-expanded={menu === "product"}
-                  onClick={() => setMenu(menu === "product" ? null : "product")}
+                  aria-controls="nav-menu-product"
+                  onClick={() => toggleDropdown("product")}
                 >
                   Product <CaretDown size={12} />
                 </button>
                 {menu === "product" && (
-                  <div className="dropdown">
-                    <Link href="/#platform" onClick={() => setMenu(null)}>
+                  <div id="nav-menu-product" className="dropdown">
+                    <Link href="/#platform" onClick={() => { openedByHover.current = null; setMenu(null); }}>
                       <Database size={18} />
                       <span>
                         Platform overview
                         <small>Your databases, connected.</small>
                       </span>
                     </Link>
-                    <button onClick={() => showFeature(0)}>
+                    <Link href="/infrastructure" aria-current={pathname === "/infrastructure" ? "page" : undefined} onClick={() => { openedByHover.current = null; setMenu(null); }}>
                       <GridFour size={18} />
                       <span>
                         Distributed infrastructure
                         <small>Explore sharding and replication.</small>
                       </span>
-                    </button>
+                    </Link>
                   </div>
                 )}
               </div>
               <div className="nav-dropdown"
-                onPointerEnter={event => { if (event.pointerType === "mouse") setMenu("developers"); }}
-                onPointerLeave={event => { if (event.pointerType === "mouse") setMenu(current => current === "developers" ? null : current); }}
-                onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(current => current === "developers" ? null : current); }}
+                onPointerEnter={event => {
+                  if (event.pointerType === "mouse" && menu !== "developers") {
+                    openedByHover.current = "developers";
+                    setMenu("developers");
+                  }
+                }}
+                onPointerLeave={event => {
+                  if (event.pointerType === "mouse" && openedByHover.current === "developers") {
+                    openedByHover.current = null;
+                    setMenu(current => current === "developers" ? null : current);
+                  }
+                }}
+                onBlur={event => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) {
+                    if (openedByHover.current === "developers") openedByHover.current = null;
+                    setMenu(current => current === "developers" ? null : current);
+                  }
+                }}
               >
                 <button
+                  type="button"
                   className="nav-link"
                   aria-expanded={menu === "developers"}
-                  onClick={() =>
-                    setMenu(menu === "developers" ? null : "developers")
-                  }
+                  aria-controls="nav-menu-developers"
+                  onClick={() => toggleDropdown("developers")}
                 >
                   Developers <CaretDown size={12} />
                 </button>
                 {menu === "developers" && (
-                  <div className="dropdown">
-                    <button onClick={() => open("docs")}>
+                  <div id="nav-menu-developers" className="dropdown">
+                    <Link href="/docs#quickstart" onClick={() => { openedByHover.current = null; setMenu(null); }}>
                       <TerminalWindow size={18} />
                       <span>
                         Quickstart<small>Meet your new control plane.</small>
                       </span>
-                    </button>
-                    <button onClick={() => showFeature(2)}>
+                    </Link>
+                    <Link href="/query-studio" aria-current={pathname === "/query-studio" ? "page" : undefined} onClick={() => { openedByHover.current = null; setMenu(null); }}>
                       <Code size={18} />
                       <span>
                         Query Studio<small>One workspace for your data.</small>
                       </span>
-                    </button>
+                    </Link>
                   </div>
                 )}
               </div>
               <Link className="nav-link" href="/pricing" transitionTypes={["site-navigation"]} aria-current={pathname === "/pricing" ? "page" : undefined}>Pricing</Link>
-              <Link className="nav-link" href="/docs" transitionTypes={["site-navigation"]} aria-current={pathname === "/docs" ? "page" : undefined}>Docs</Link>
-              <button className="nav-link" onClick={() => open("faq")}>
+              <Link className="nav-link" href="/docs" aria-current={docsActive ? "page" : undefined}>Docs</Link>
+              <button type="button" className="nav-link" onClick={() => open("faq")}>
                 FAQ
               </button>
             </nav>
@@ -180,6 +255,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
               Sign in
             </Link>
             <button
+              type="button"
               className="button button-primary button-small"
               onClick={() => open("start")}
             >
@@ -187,6 +263,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
             </button>
             </>}
             <button
+              type="button"
               className="mobile-toggle"
               aria-label={mobile ? "Close navigation" : "Open navigation"}
               aria-expanded={mobile}
@@ -199,18 +276,17 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
         {mobile && (
           <nav className="mobile-nav" aria-label="Mobile navigation">
             {user && <span className="mobile-user-name">{user.fullName}</span>}
-            <Link href="/#platform" onClick={() => setMobile(false)}>
-              Product
-            </Link>
+            <span className="mobile-nav-group">Product</span>
+            <Link href="/#platform" onClick={() => setMobile(false)}>Platform overview</Link>
+            <Link href="/infrastructure" aria-current={pathname === "/infrastructure" ? "page" : undefined} onClick={() => setMobile(false)}>Distributed infrastructure</Link>
+            <span className="mobile-nav-group">Developers</span>
+            <Link href="/docs#quickstart" onClick={() => setMobile(false)}>Quickstart</Link>
+            <Link href="/query-studio" aria-current={pathname === "/query-studio" ? "page" : undefined} onClick={() => setMobile(false)}>Query Studio</Link>
+            <Link href="/docs" aria-current={docsActive ? "page" : undefined} onClick={() => setMobile(false)}>Documentation</Link>
+            <span className="mobile-nav-group">More</span>
             <Link href="/pricing" transitionTypes={["site-navigation"]} aria-current={pathname === "/pricing" ? "page" : undefined} onClick={() => setMobile(false)}>Pricing</Link>
+            <button type="button" onClick={() => open("faq")}>FAQ</button>
             <Link className={user ? "button button-primary" : undefined} href={clusterEntry ?? "/authenticate/login"} transitionTypes={[user ? "cluster-entry" : "auth-entry"]} onClick={() => setMobile(false)}>{user ? "Open cluster" : "Sign in"}</Link>
-            {(["docs", "faq"] as const).map((item) => (
-              <button key={item} onClick={() => open(item)}>
-                {item === "docs"
-                  ? "Documentation"
-                  : "FAQ"}
-              </button>
-            ))}
           </nav>
         )}
       </header>}
@@ -223,9 +299,11 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
             <span>Infrastructure without boundaries.</span>
           </div>
           <div className="footer-links">
-            <Link href="/docs" transitionTypes={["site-navigation"]}>Documentation</Link>
+            <Link href="/infrastructure">Infrastructure</Link>
+            <Link href="/query-studio">Query Studio</Link>
+            <Link href="/docs">Documentation</Link>
             <Link href="/pricing" transitionTypes={["site-navigation"]}>Pricing</Link>
-            <button onClick={() => open("faq")}>FAQ</button>
+            <button type="button" onClick={() => open("faq")}>FAQ</button>
             <span className="footer-divider" />
             <span>© 2026 Pollybase</span>
           </div>
@@ -244,6 +322,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
       >
         <div className="dialog-body">
           <button
+            type="button"
             className="dialog-close"
             aria-label="Close dialog"
             onClick={() => dialog.current?.close()}
@@ -258,6 +337,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
               <h2>{features[feature].title}</h2>
               <p>{features[feature].detail}</p>
               <button
+                type="button"
                 className="button button-primary"
                 onClick={() => open("start")}
               >
@@ -282,6 +362,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
                     Pollybase backend.
                   </p>
                   <button
+                    type="button"
                     className="button"
                     onClick={() => dialog.current?.close()}
                   >
@@ -388,6 +469,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
                 backend integration.
               </div>
               <button
+                type="button"
                 className="button button-primary"
                 onClick={() => open("start")}
               >
@@ -424,21 +506,23 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
               </div>
             </>
           ) : panel === "terms" || panel === "privacy" ? (
-            <>
-              <h2>{legalDocuments[panel].title}</h2>
-              <p>Draft for review</p>
-              <p>{legalDocuments[panel].introduction}</p>
-              {legalDocuments[panel].sections.map((section, index) => <section key={section.title}><h3>{index + 1}. {section.title}</h3><p>{section.text}</p></section>)}
-              <p>Contact: <a href={`mailto:${legalDocuments[panel].contactEmail}`}>{legalDocuments[panel].contactEmail}</a></p>
-              {panel === "privacy" && <section><h3>Official references</h3><ul>{legalDocuments.privacy.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></li>)}</ul></section>}
-            </>
+            legalDocs ? (
+              <>
+                <h2>{legalDocs[panel].title}</h2>
+                <p>Draft for review</p>
+                <p>{legalDocs[panel].introduction}</p>
+                {legalDocs[panel].sections.map((section, index) => <section key={section.title}><h3>{index + 1}. {section.title}</h3><p>{section.text}</p></section>)}
+                <p>Contact: <a href={`mailto:${legalDocs[panel].contactEmail}`}>{legalDocs[panel].contactEmail}</a></p>
+                {panel === "privacy" && <section><h3>Official references</h3><ul>{legalDocs.privacy.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></li>)}</ul></section>}
+              </>
+            ) : <p role="status">Loading document…</p>
           ) : panel === "sales" ? (
             <>
               <div className="dialog-icon"><GridFour size={24} /></div>
               <h2>{selection?.plan ?? "Enterprise"} inquiries</h2>
               <p>Paid plans are not available for activation yet. Contact us about {selection?.plan ?? "Enterprise"}{selection?.billing ? ` with ${selection.billing} billing` : ""}, or return to pricing and start free with Developer.</p>
-              <a className="button button-primary" href={`mailto:${legalDocuments.terms.contactEmail}?subject=${encodeURIComponent(`Pollybase ${selection?.plan ?? "Enterprise"} inquiry`)}`}>Contact sales <ArrowRight size={15} /></a>
-              <button className="button" onClick={() => dialog.current?.close()}>Back to plans</button>
+              <a className="button button-primary" href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Pollybase ${selection?.plan ?? "Enterprise"} inquiry`)}`}>Contact sales <ArrowRight size={15} /></a>
+              <button type="button" className="button" onClick={() => dialog.current?.close()}>Back to plans</button>
             </>
           ) : (
             <>
@@ -452,6 +536,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
                 cluster configuration locally.
               </p>
               <button
+                type="button"
                 className="button button-primary"
                 onClick={() => open("start")}
               >
@@ -464,4 +549,3 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
     </Actions.Provider>
   );
 }
-

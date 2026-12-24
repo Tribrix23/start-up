@@ -45,6 +45,6 @@
 .status svg { flex-shrink: 0; color: var(--dashboard-accent,#4f46e5); }
 .status strong { font-size: 12px; font-weight: 500; }
 .page :is(a,button,input):focus-visible { outline: 2px solid var(--dashboard-accent,#4f46e5); outline-offset: 2px; }
-@media (max-width: 600px) { .providers > div, .identity, .parameters { grid-template-columns: minmax(0,1fr); } .host { grid-column: auto; } .fields, .tls { padding: 20px 16px; } .details footer { padding: 16px; gap: 12px; } .details footer :is(a,button) { min-height: 44px; padding-inline: 12px; } .tabs button { min-height: 40px; } .page h1 { font-size: 22px; } }
+@media (max-width: 600px) { .providers > div, .identity, .parameters { grid-template-columns: minmax(0,1fr); } .host { grid-column: auto; } .fields, .tls { padding: 20px 16px; } .fields input { font-size: 16px; min-height: 44px; } .details footer { padding: 16px; gap: 12px; } .details footer :is(a,button) { min-height: 44px; padding-inline: 12px; } .tabs button { min-height: 44px; } .page h1 { font-size: 22px; } }
 
 .page button:disabled{opacity:.55;cursor:not-allowed}

@@ -13,7 +13,7 @@
 .accountButton { display: flex; align-items: center; gap: 7px; border: 1px solid var(--dashboard-border, #e2e8f0); border-radius: 5px; padding: 4px 8px 4px 4px; }
 .accountButton > span { display: grid; place-items: center; height: 24px; width: 24px; color: var(--dashboard-accent, #5c4bbb); background: var(--dashboard-border, #f0edff); font-size: 10px; border-radius: 3px; }
 .accountButton b { font-size: 11px; font-weight: 500; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
-.accountMenu { position: absolute; right: 0; top: calc(100% + 9px); min-width: 210px; display: grid; gap: 10px; padding: 16px; border: 1px solid var(--dashboard-border, #e2e8f0); border-radius: 8px; background: var(--dashboard-surface, white); box-shadow: 0 8px 25px #22304a0b; font-size: 12px; }
+.accountMenu { position: absolute; right: 0; top: calc(100% + 9px); z-index: 45; min-width: 210px; max-width: calc(100vw - 32px); display: grid; gap: 10px; padding: 16px; border: 1px solid var(--dashboard-border, #e2e8f0); border-radius: 8px; background: var(--dashboard-surface, white); box-shadow: 0 8px 25px #22304a0b; font-size: 12px; }
 .accountMenu > span { font-size: 10px; color: var(--dashboard-muted, #8d96a5); }
 .accountMenu > strong { overflow-wrap: anywhere; font-weight: 500; }
 .signOut { border-top: 1px solid var(--dashboard-border, #edf0f5); padding-top: 10px; color: var(--dashboard-accent, #7865c3); }
@@ -76,10 +76,15 @@
 @media (max-width: 760px) { .header { padding: 0 16px; } .pageLabel, .separator, .accountButton b { display: none; } .identity, .actions { gap: 6px; } .main { padding: 40px 20px; } .title { align-items: flex-start; gap: 10px; flex-direction: column; } .hero { grid-template-columns: 1fr; } .heroContent { padding: 28px 24px; } .preview { border-left: 0; border-top: 1px solid var(--dashboard-border, #e2e8f0); min-height: 210px; } .preview svg { max-width: 245px; } .blueprints > div { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
   .page { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
-  .shortcutDock { position: fixed; z-index: 40; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; justify-content: center; gap: 4px; width: max-content; max-width: calc(100vw - 32px); padding: 7px; border: 1px solid var(--dashboard-border, #e3dff0); border-radius: 20px; background: #ffffffed; backdrop-filter: blur(16px); box-shadow: 0 8px 30px #3423651c, 0 2px 6px #3423650a; }
-  .shortcutDock .iconButton { display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 76px; height: 50px; border: 0; border-radius: 13px; color: var(--dashboard-muted, #647084); }
+  .shortcutDock { position: fixed; z-index: 40; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: min(296px, calc(100vw - 32px)); padding: 7px; border: 1px solid var(--dashboard-border, #e3dff0); border-radius: 20px; background: #ffffffed; backdrop-filter: blur(16px); box-shadow: 0 8px 30px #3423651c, 0 2px 6px #3423650a; }
+  .shortcutDock .iconButton { display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 100%; height: 48px; border: 0; border-radius: 13px; color: var(--dashboard-muted, #647084); }
   .shortcutDock .iconButton > span { display: block; font-size: 10px; line-height: 12px; }
   .shortcutDock .iconButton:hover { background: var(--dashboard-surface, #f2efff); color: var(--dashboard-accent, #5c43c6); }
+  .dialog input, .dialog select, .confirmInput { font-size: 16px; min-height: 44px; }
+  .signOutHeader button { width: 36px; height: 36px; }
+  .signOutCancel, .signOutConfirm, .formActions button { min-height: 44px; padding: 10px 16px; }
+  .cardActions summary { display: grid; place-items: center; min-width: 36px; min-height: 36px; }
+  .cardDropdown a, .cardDropdown button { min-height: 40px; }
 }
 .page[data-theme="dark"] {
   color-scheme: dark;

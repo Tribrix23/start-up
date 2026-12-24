@@ -5,4 +5,4 @@
 .database {fill:#34d399;stroke:#059669;stroke-width:2;}
 .policy {fill:#a99bf8;stroke:#7367ed;stroke-width:2;}
 .visible {fill:#7367ed12;stroke:#7367ed;pointer-events:none;}
-@media(max-width:600px) {.minimap{width:180px;max-width:45%;right:12px;bottom:16px;}}
+@media(max-width:760px) {.minimap{width:168px;max-width:44%;left:12px;right:auto;bottom:calc(84px + env(safe-area-inset-bottom, 0px));}}

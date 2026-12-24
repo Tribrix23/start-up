@@ -162,8 +162,7 @@ a {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: #ffffffed;
-  backdrop-filter: blur(12px);
+  background: #fffffff7;
 }
 .nav-container {
   max-width: 1232px;
@@ -1084,21 +1083,43 @@ h1 > span {
   }
   .mobile-nav {
     display: grid;
+    gap: 2px;
     position: absolute;
     top: 61px;
     left: 0;
     right: 0;
+    max-height: calc(100dvh - 61px);
+    overflow-y: auto;
     background: white;
     border-bottom: 1px solid var(--border);
-    padding: 12px 20px;
-    box-shadow: 0 8px 12px #18213608;
+    padding: 12px 16px 16px;
+    box-shadow: 0 8px 18px #18213612;
+  }
+  .mobile-nav-group {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 12px 4px;
+  }
+  .mobile-nav-group:first-child {
+    padding-top: 2px;
   }
   .mobile-nav a,
   .mobile-nav button {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
     text-align: left;
-    padding: 12px;
-    font-size: 13px;
-    border-radius: 4px;
+    padding: 10px 12px;
+    font-size: 14px;
+    border-radius: 6px;
+  }
+  .mobile-nav a[aria-current="page"] {
+    color: var(--primary);
+    background: #eef2ff;
+    font-weight: 500;
   }
   .mobile-nav a:hover,
   .mobile-nav button:hover {

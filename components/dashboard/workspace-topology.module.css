@@ -168,3 +168,8 @@
 .editorDialog .primary:disabled{opacity:.5;cursor:not-allowed;}
 
 .viewport {cursor:url("/cursors/canvas-pointer.svg") 4 3,default;}
+@media (max-width: 760px) {
+  .workspace { height: calc(100dvh - 104px); }
+  .toolDock { top: auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: none; right: 12px; }
+  .dialog :is(input, select, textarea) { font-size: 16px; }
+}

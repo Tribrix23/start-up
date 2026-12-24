@@ -1112,24 +1112,35 @@
   }
 
   .sidebar {
-    position: static;
+    position: sticky;
+    top: 56px;
+    z-index: 15;
     height: auto;
-    overflow-y: visible;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
     width: 100%;
+    padding: 10px 16px;
     border-right: 0;
     border-bottom: 1px solid var(--dashboard-border, #e2e8f0);
   }
 
+  .sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
   .nav {
     flex-direction: row;
-    flex-wrap: wrap;
-    gap: 12px;
+    flex-wrap: nowrap;
+    width: max-content;
+    gap: 8px;
   }
 
   .navGroup {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
+    gap: 4px;
   }
 
   .navGroupDivider {
@@ -1143,6 +1154,8 @@
 
   .navTab {
     width: auto;
+    min-height: 40px;
+    white-space: nowrap;
   }
 
   .main {
@@ -1151,13 +1164,41 @@
 
   .cardRow,
   .cardRowTheme,
-  .cardRowEqual {
+  .cardRowEqual,
+  .cardRowPolicy {
     grid-template-columns: 1fr;
     gap: 10px;
+    padding: 16px;
+  }
+
+  .connectionRow,
+  .mfaRow,
+  .shortcutRow,
+  .scopeRow,
+  .quickstartHeader {
+    flex-wrap: wrap;
+    padding: 16px;
   }
 
   .themeGrid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .input,
+  .select,
+  .cardInput,
+  .phoneInput {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .primaryBtn,
+  .secondaryBtn,
+  .dangerBtn,
+  .disabledBtn {
+    min-height: 44px;
   }
 }
 

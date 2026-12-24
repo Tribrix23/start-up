@@ -21,4 +21,4 @@
 .monitoringOverview > .telemetryNotice { max-width: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 24px; border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 12px; background: var(--dashboard-subtle,#f8fafc); }
 .telemetryNotice p { margin: 0; }
 @media (max-width: 1023px) { .monitoringOverview > .charts { grid-template-columns: minmax(0,1fr); } }
-@media (max-width: 760px) { .disabledAction { min-height: 44px; } .sql.sql { padding: 20px 16px; } }
+@media (max-width: 760px) { .disabledAction { min-height: 44px; } .target { flex-wrap: wrap; width: 100%; } .target select, .search { width: 100%; font-size: 16px; min-height: 44px; } .sql.sql { padding: 20px 16px; } }

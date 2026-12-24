@@ -10,6 +10,7 @@
   --card-width: clamp(154px, 20%, 224px);
   position: relative;
   isolation: isolate;
+  contain: layout paint style;
   height: 310px;
   overflow: hidden;
   mask-image: linear-gradient(90deg, transparent, black 7%);
@@ -29,6 +30,8 @@
   top: 50%;
   width: var(--card-width);
   transform: translateY(-50%);
+  will-change: transform;
+  contain: layout style;
   border: 1px solid #dddfea;
   border-radius: 14px;
   background: #fff;
@@ -58,7 +61,8 @@
     rgba(124, 58, 237, 0.16) 86%,
     rgba(124, 58, 237, 0) 100%);
   mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
-  opacity: calc(0.76 + var(--beam-contact, 0) * 0.24);
+  opacity: 0.76;
+  will-change: opacity;
   pointer-events: none;
 }
 
