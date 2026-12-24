@@ -40,17 +40,21 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Local backend source and build artifacts
+# Private services, deployment and local runtime data
 /backend/
 /sdk/
-
+/deploy/
+/.dockerignore
+/data/
 /public/downloads/*
-
-/.codex/mfa-key
-
-/.codex/database-key
-
-/.codex/style-dev.*.log
-
 /infra/native-sql/.local/
+
+# Local tools, credentials and backups
+/.codex/
+/.aws/
 .phide/
+*.key
+*.pfx
+*.pbbackup
+*.log
+__pycache__/

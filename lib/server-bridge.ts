@@ -1,0 +1,70 @@
+import { timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
+
+export const frontend = () => process.env.POLLYBASE_ROLE === 'frontend';
+export const apiServer = () => process.env.POLLYBASE_ROLE === 'api';
+const authHeader = 'x-pollybase-bridge';
+const clientHeader = 'x-pollybase-visitor';
+
+function key() {
+  const value = process.env.POLLYBASE_BRIDGE_KEY;
+  if (!value || !/^[0-9a-f]{64}$/.test(value)) throw new Error('Invalid POLLYBASE_BRIDGE_KEY');
+  return value;
+}
+
+export function trustedFrontend(headers: Headers) {
+  const value = headers.get(authHeader);
+  return apiServer() && !!value && /^[0-9a-f]{64}$/.test(value) &&
+    timingSafeEqual(Buffer.from(value), Buffer.from(key()));
+}
+
+export function visitor(headers: Headers) {
+  const ip = headers.get(clientHeader);
+  return ip && isIP(ip) && trustedFrontend(headers) ? ip : '';
+}
+
+export function callApi(path: string, source: Headers, request?: Request) {
+  const origin = process.env.POLLYBASE_API_ORIGIN;
+  if (!frontend() || !origin || !origin.startsWith('https://') ||
+      new URL(origin).origin !== origin || origin === process.env.PUBLIC_ORIGIN)
+    throw new Error('Expected a distinct HTTPS POLLYBASE_API_ORIGIN');
+  const url = new URL(path, origin);
+  if (url.origin !== origin || !url.pathname.startsWith('/api/') || url.username || url.password)
+    throw new Error('Invalid API path');
+  const headers = new Headers({[authHeader]:key()});
+  if (!request) headers.set('x-pollybase-render','1');
+  for (const name of ['cookie','user-agent','sec-ch-ua-model','sec-ch-ua-platform-version',
+    ...(request ? ['origin','sec-fetch-site','authorization','content-type','accept','idempotency-key','if-match'] : [])]) {
+    const value = source.get(name);
+    if (value !== null) headers.set(name,value);
+  }
+  const ip = process.env.VERCEL === '1' && source.get('x-vercel-forwarded-for');
+  if (ip && isIP(ip)) headers.set(clientHeader, ip);
+  const timeout = AbortSignal.timeout(85000);
+  return fetch(url, {
+    method: request?.method ?? 'GET', headers, cache:'no-store', redirect:'manual',
+    body:request?.body ?? undefined, duplex:'half',
+    signal:request ? AbortSignal.any([request.signal,timeout]) : timeout,
+  } as RequestInit);
+}
+
+export async function readApi<T>(path:string, headers:Headers):Promise<T> {
+  const response = await callApi(path,headers);
+  if (!response.ok) throw new Error('Pollybase API unavailable');
+  return response.json();
+}
+
+export async function relayApi(path:string, request:Request) {
+  try {
+    const response = await callApi(path,request.headers,request);
+    const headers = new Headers({'cache-control':'private, no-store','x-content-type-options':'nosniff'});
+    for (const name of ['content-type','content-disposition','location','retry-after','etag','x-pollybase-route','www-authenticate']) {
+      const value = response.headers.get(name);
+      if (value !== null) headers.set(name,value);
+    }
+    for (const cookie of response.headers.getSetCookie()) headers.append('set-cookie',cookie);
+    return new Response(response.body,{status:response.status,headers});
+  } catch {
+    return Response.json({error:'Pollybase API unavailable.'},{status:503,headers:{'cache-control':'no-store'}});
+  }
+}

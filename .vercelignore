@@ -1,0 +1,14 @@
+.env*
+.codex/
+.phide/
+backend/
+sdk/
+data/
+database/
+deploy/
+infra/
+public/downloads/
+*.pem
+*.key
+*.pbbackup
+*.tsbuildinfo

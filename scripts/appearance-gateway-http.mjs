@@ -38,6 +38,40 @@ try{
  const gateway=(path,opts={})=>request(path,{...opts,headers:{host,...opts.headers}});
  assert.equal((await gateway('/')).status,401);
  assert.equal((await gateway('/',{headers:{cookie}})).status,401);
+ const keysPath='/api/clusters/'+cid+'/keys';
+ const issue=(environment,days,scopes)=>request(keysPath,{method:'POST',headers:{cookie,origin},body:{name:'integration',environment,days,scopes}});
+ const admin='cluster:orchestrate',read='gateway:read';
+ for(const [env,days,scopes] of [['development',0,[read]],['development',365,[read]],['development',7,[admin]],['production',7,[read]],['production',30,[read,read]]]){
+  assert.equal((await issue(env,days,scopes)).status,400);
+ }
+ for(const env of ['development','production']){
+  const prod=env==='production';
+  const created=await issue(env,prod?365:7,prod?[read,admin]:[read]);
+  assert.equal(created.status,201,created.data.error);
+  const {id,secret}=created.data;
+  assert.ok(secret.startsWith(prod?'pb_prod_':'pb_dev_'));
+  const headers={authorization:'Bearer '+secret};
+  const check=async()=> (await gateway('/v1/tables',{headers})).status;
+  assert.equal(await check(),200);
+  const list=await request(keysPath,{headers:{cookie}});
+  assert.ok(!list.text.includes(secret)&&!list.text.includes('token_hash'));
+  const row=list.data.keys.find(k=>k.id===id);
+  assert.ok(row.lastUsedAt);
+  assert.equal(Math.round((Date.parse(row.expiresAt)-Date.parse(row.createdAt))/86400000),prod?365:7);
+  // A legacy development key may still have orchestration stored in its scopes.
+  if(!prod)await db.query("UPDATE pollybase_cluster_api_keys SET scopes=array_append(scopes,'cluster:orchestrate') WHERE id=$1",[id]);
+  const change=await request('/api/clusters/'+cid+'/settings',{method:'PATCH',headers:prod?headers:{...headers,origin},body:{name:'renamed-'+cid.slice(0,8),description:'integration'}});
+  assert.equal(change.status,prod?200:403,change.data.error);
+  await db.query('UPDATE pollybase_cluster_api_keys SET environment=$2 WHERE id=$1',[id,prod?'development':'production']);
+  assert.equal(await check(),401);
+  await db.query("UPDATE pollybase_cluster_api_keys SET environment=$2,expires_at=now()-interval '1 second' WHERE id=$1",[id,env]);
+  assert.equal(await check(),401);
+  await db.query("UPDATE pollybase_cluster_api_keys SET expires_at=now()+interval '1 day' WHERE id=$1",[id]);
+  assert.equal(await check(),200);
+  assert.equal((await request(keysPath+'/'+id,{method:'DELETE',headers:{origin,cookie}})).status,200);
+  assert.equal(await check(),401);
+ }
+ console.log('PASS: Issued DEV and PROD keys, checked scopes, orchestration, environment, last use, expiry and revocation.');
  const auth={authorization:'Bearer '+readKey};
  result=await gateway('/',{headers:auth});assert.equal(result.status,200,JSON.stringify(result.data));assert.equal(result.data.clusterId,cid);
  assert.equal((await gateway('/',{headers:{authorization:'Bearer '+foreignKey}})).status,403);

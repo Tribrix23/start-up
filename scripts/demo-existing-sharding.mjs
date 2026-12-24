@@ -13,7 +13,7 @@ assert.equal(prepared.independent,true);assert.match(prepared.sourceTable,/^shar
 mkdirSync(work,{recursive:true});
 const pool=new pg.Pool({connectionString:process.env.TEST_DATABASE_URL});
 const base='http://localhost:3000',cid=prepared.clusterId,policyId=randomUUID();
-const bearer='pb_dev_'+randomBytes(32).toString('hex'),cookie=randomBytes(32).toString('hex');
+const bearer='pb_prod_'+randomBytes(32).toString('hex'),cookie=randomBytes(32).toString('hex');
 const keyId=randomUUID(),cookieHash=createHash('sha256').update(cookie).digest('hex');
 const report={cluster:'david',clusterId:cid,sourceTable:prepared.sourceTable,initialRows:prepared.initialRows,copies:1,steps:[],policyId};
 let collectionId;
@@ -51,7 +51,7 @@ async function poll(description,predicate){
 try{
  const owner=(await pool.query('SELECT user_id FROM pollybase_clusters WHERE id=$1',[cid])).rows[0]?.user_id;assert.ok(owner);
  await pool.query("INSERT INTO pollybase_sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '20 minutes')",[owner,cookieHash]);
- await pool.query("INSERT INTO pollybase_cluster_api_keys(id,cluster_id,user_id,name,environment,prefix,token_hash,scopes,expires_at) VALUES($1,$2,$3,'Temporary curl demonstration','development',$4,$5,ARRAY['gateway:read','gateway:write','cluster:orchestrate'],now()+interval '20 minutes')",[keyId,cid,owner,bearer.slice(0,15),createHash('sha256').update(bearer).digest('hex')]);
+ await pool.query("INSERT INTO pollybase_cluster_api_keys(id,cluster_id,user_id,name,environment,prefix,token_hash,scopes,expires_at) VALUES($1,$2,$3,'Temporary curl demonstration','production',$4,$5,ARRAY['gateway:read','gateway:write','cluster:orchestrate'],now()+interval '20 minutes')",[keyId,cid,owner,bearer.slice(0,16),createHash('sha256').update(bearer).digest('hex')]);
  const graph=curl('GET',`/api/clusters/${cid}/topology`,undefined,{session:true,log:false});
  graph.edges.push({id:policyId,source:prepared.connectionIds[0],target:prepared.connectionIds[1],type:'sharding',name:'Curl demo · existing data',description:'Sample table only. Real curl online-migration verification.',settings:{strategy:'hash',key:'tenant_id',shards:2}});
  curl('PUT',`/api/clusters/${cid}/topology`,graph,{session:true});

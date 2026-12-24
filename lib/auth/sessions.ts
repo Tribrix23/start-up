@@ -1,5 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { frontend, readApi } from "../server-bridge.ts";
+import {sessionCookie} from "./session-policy.ts";
 import type { PoolClient } from "pg";
 import { database } from "../db.ts";
 import { ensureAuthSchema } from "./schema.ts";
@@ -24,6 +26,7 @@ export async function createSession(client: Pick<PoolClient, "query">, userId: s
 
 export async function findSession(token: string | undefined): Promise<AuthenticatedUser | null> {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+  if (frontend()) return readApi<AuthenticatedUser|null>('/api/ssr/session',new Headers({cookie:sessionCookie+'='+token}));
   await ensureAuthSchema();
   const result = await database().query(`WITH valid_session AS (
       SELECT user_id FROM pollybase_sessions WHERE token_hash=$1 AND expires_at>now()

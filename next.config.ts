@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  ...(process.env.POLLYBASE_CONTAINER === '1' ? {output:'standalone' as const} : {}),
   experimental: {
     agentFeedback: true,
   },

@@ -35,6 +35,8 @@ try{
  result=await request(base+'/backups');assert.equal(result.status,200,JSON.stringify(result.data));assert.equal(result.data.managedStorageLimitBytes,100000000);assert.equal(result.data.managedStorageUsedBytes,100000000);
  console.log('PASS: Developer 1.5 GB minus 100 MB backups allows exactly 1,400 MB, and the saved database allocation reduces backup capacity atomically.');
  const records=managed+'/'+databaseId+'/records';
+ const telemetry=async()=>(await request(base+'/databases')).data.databases.find(row=>row.id===databaseId).telemetry;
+ assert.equal((await telemetry()).queryCalls,0);
  result=await request(records+'/customer_1',{method:'PUT',body:{document:{name:'Ada',active:true}}});assert.equal(result.status,200,JSON.stringify(result.data));
  result=await request(records+'/customer_1');assert.deepEqual(result.data.document,{name:'Ada',active:true});
  result=await request(records+'/customer_1',{method:'PUT',body:{document:{name:'Updated'}}});assert.equal(result.status,200);
@@ -69,6 +71,15 @@ try{
  result=await request(gateway+'/v1/query',{method:'POST',session:null,headers:{authorization:'Bearer '+key},body:{databaseId,sql:'SELECT * FROM public.records'}});assert.equal(result.status,200,JSON.stringify(result.data));
  assert.equal((await request('/api/clusters/'+otherCid+'/managed-databases/'+databaseId+'/records',{session:otherCookie})).status,404);
  console.log('PASS: Cluster API keys can query and write native records through the general gateway with tenant isolation.');
+ const expected=process.env.TEST_LOCAL_SDK==='1'?9:7;
+ assert.equal((await telemetry()).queryCalls,expected);
+ const reads=await Promise.all(Array.from({length:8},()=>request(records)));
+ assert.ok(reads.every(r=>r.status===200));
+ const metrics=await telemetry();
+ assert.equal(metrics.source,'pollydb:'+databaseId);
+ assert.equal(metrics.queryCalls,expected+8);
+ assert.equal(metrics.samples.at(-1).queryCalls,metrics.queryCalls);
+ console.log('PASS: Persistent query counts include concurrent reads and exclude rejected operations and dashboard refreshes.');
  result=await request('/api/clusters/'+otherCid+'/managed-databases',{method:'POST',session:otherCookie,body:{name:'small-db',capacityBytes:1000000}});assert.equal(result.status,201,JSON.stringify(result.data));const smallId=result.data.id,small='/api/clusters/'+otherCid+'/managed-databases/'+smallId+'/records';
  const attempts=await Promise.all(['one','two'].map(key=>request(small+'/'+key,{method:'PUT',session:otherCookie,body:{document:{payload:'x'.repeat(600000)}}})));
  assert.deepEqual(attempts.map(item=>item.status).sort(),[200,413]);
