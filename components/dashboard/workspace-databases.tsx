@@ -10,6 +10,7 @@ import {databaseProviderLabels,type RegisteredDatabase} from '@/lib/clusters/dat
 import styles from "./workspace-databases.module.css";
 
 const adapters = [
+  ["pollybase","Pollybase", "PollyDB · Shared plan storage"],
   ["postgres","AWS RDS", "PostgreSQL · Verified TLS"],
   ["neon","Neon", "Serverless Postgres · Pooled"],
   ["supabase","Supabase", "Postgres · Direct & Supavisor"],
@@ -25,11 +26,11 @@ export default function WorkspaceDatabases({ connected, connectHref,clusterId }:
 
   return <>
     <section className={styles.header}>
-      <div><div className={styles.title}><h1>Databases</h1><span>{connected?4:loading?"…":rows.length} registered</span></div><p>Connect, inspect, test, and manage independently hosted database instances in this cluster.</p></div>
+      <div><div className={styles.title}><h1>Databases</h1><span>{connected?4:loading?"…":rows.length} registered</span></div><p>Create a Pollybase database or manage connected database instances in this cluster.</p></div>
       <Link className={styles.primary} href={connectHref}>{connect}</Link>
     </section>
     {error&&<p role="alert" className={styles.error}>{error}</p>}
-    {connected ? <DatabaseHealthTable /> : loading?<DatabaseTableSkeleton/>:rows.length?<div className={styles.table}><table><thead><tr><th>Database</th><th>Provider / region</th><th>Last verification</th><th>Actions</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td><strong className={styles.providerName}><DatabaseProviderIcon adapter={row.adapter} size={18}/>{row.name}</strong><small>{row.host} · {row.database}</small></td><td>{databaseProviderLabels[row.adapter]??row.adapter}<small>{row.region||'No region specified'}</small></td><td>{row.status==='connected'?'Verified':'Unreachable'} · {row.latencyMs} ms<small>{new Date(row.verifiedAt).toLocaleString()} · {row.status==='connected'?'TLS verified':'Last successful verification'}</small></td><td><button disabled={!!busy} onClick={()=>void act(row.id)}>{busy===row.id?'Working…':'Test connection'}</button>{confirm===row.id?<><button disabled={!!busy} onClick={()=>void act(row.id,true)}>Confirm disconnect</button><button disabled={!!busy} onClick={()=>setConfirm('')}>Cancel</button></>:<button disabled={!!busy} onClick={()=>setConfirm(row.id)}>Disconnect</button>}</td></tr>)}</tbody></table></div>:<section className={styles.empty}>
+    {connected ? <DatabaseHealthTable /> : loading?<DatabaseTableSkeleton/>:rows.length?<div className={styles.table}><table><thead><tr><th>Database</th><th>Provider / region</th><th>Last verification</th><th>Actions</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td><strong className={styles.providerName}><DatabaseProviderIcon adapter={row.adapter} size={18}/>{row.name}</strong><small>{row.host} · {row.database}</small></td><td>{databaseProviderLabels[row.adapter]??row.adapter}<small>{row.region||'No region specified'}</small></td><td>{row.status==='connected'?'Verified':'Unreachable'} · {row.latencyMs} ms<small>{new Date(row.verifiedAt).toLocaleString()} · {row.adapter==='pollybase'?'PollyDB managed storage':row.status==='connected'?'TLS verified':'Last successful verification'}</small></td><td><button disabled={!!busy} onClick={()=>void act(row.id)}>{busy===row.id?'Working…':'Test connection'}</button>{confirm===row.id?<><button disabled={!!busy} onClick={()=>void act(row.id,true)}>Confirm disconnect</button><button disabled={!!busy} onClick={()=>setConfirm('')}>Cancel</button></>:<button disabled={!!busy} onClick={()=>setConfirm(row.id)}>Disconnect</button>}</td></tr>)}</tbody></table></div>:<section className={styles.empty}>
       <span className={styles.icon}><ConnectionIcon /></span>
       <div><h2>No databases connected yet</h2><p>Add an external PostgreSQL, Neon, Supabase, or MongoDB Atlas instance via connection string or host credentials. Database changes require explicit policy approval.</p></div>
       <Link className={styles.primary} href={connectHref}>{connect}</Link>

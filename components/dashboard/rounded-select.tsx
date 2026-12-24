@@ -1,6 +1,6 @@
 "use client";
 
-import {Children,Fragment,isValidElement,useRef,useState,type ReactElement,type ReactNode,type SelectHTMLAttributes,type ChangeEvent} from "react";
+import {Children,Fragment,isValidElement,useRef,useState,useId,type ReactElement,type ReactNode,type SelectHTMLAttributes,type ChangeEvent} from "react";
 import {CaretDown,Check} from "@phosphor-icons/react";
 import styles from "./explorer-actions.module.css";
 
@@ -13,7 +13,8 @@ function flatten(children:ReactNode,group?:string):Option[]{
     return flatten(el.props.children,el.type==='optgroup'?el.props.label:group);
   });
 }
-export default function RoundedSelect({children,value,defaultValue,name,onChange,disabled}:SelectHTMLAttributes<HTMLSelectElement>){
+export default function RoundedSelect({children,value,defaultValue,name,onChange,disabled,id,"aria-label":ariaLabel,"aria-labelledby":ariaLabelledby}:SelectHTMLAttributes<HTMLSelectElement>){
+  const menuId=useId();
   const options=flatten(children);
   const [local,setLocal]=useState(String(defaultValue??options[0]?.value??""));
   const current=String(value??local);
@@ -25,7 +26,7 @@ export default function RoundedSelect({children,value,defaultValue,name,onChange
   }
   return <span className={styles.selectWrap}>
     {name&&<input type="hidden" name={name} value={current}/>}
-    <button ref={button} type="button" disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
+    <button ref={button} type="button" id={id} aria-label={ariaLabel} aria-labelledby={ariaLabelledby} aria-controls={menuId} disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
       className={styles.selectButton} onClick={()=>{
         const p=pop.current!,rect=button.current!.getBoundingClientRect();
         if(p.matches(":popover-open")){p.hidePopover();return}
@@ -40,7 +41,7 @@ export default function RoundedSelect({children,value,defaultValue,name,onChange
       }}>
       <span>{options.find(o=>o.value===current)?.label??"Choose an option"}</span><CaretDown size={14}/>
     </button>
-    <div ref={pop} popover="auto" role="listbox" className={styles.selectMenu} onToggle={e=>setOpen(e.currentTarget.matches(":popover-open"))}
+    <div ref={pop} id={menuId} aria-label={ariaLabel} aria-labelledby={ariaLabelledby} popover="auto" role="listbox" className={styles.selectMenu} onToggle={e=>setOpen(e.currentTarget.matches(":popover-open"))}
       onKeyDown={e=>{
         const items=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
         const index=items.indexOf(document.activeElement as HTMLButtonElement);

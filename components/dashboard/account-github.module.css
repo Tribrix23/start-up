@@ -1,0 +1,82 @@
+.heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feedback {
+  width: 100%;
+  padding: 0 24px 16px;
+  color: var(--dashboard-muted, #71839c);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.form, .step {
+  display: grid;
+  gap: 16px;
+}
+
+.form p {
+  color: var(--dashboard-muted, #71839c);
+  font-size: 13px;
+  line-height: 21px;
+}
+
+.step { animation: githubStepIn 200ms cubic-bezier(.23, 1, .32, 1); }
+.step h2 { font-size: 17px; font-weight: 600; }
+
+.methods {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.methodsLabel {
+  margin-block: 2px;
+  color: var(--dashboard-muted, #71839c);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.methods button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--dashboard-border, #dce4f0);
+  border-radius: 8px;
+  background: var(--dashboard-surface, #fff);
+  color: var(--dashboard-text, #17213a);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.methods button span { flex: 1; text-align: left; }
+.methods button svg { flex: none; color: var(--dashboard-muted, #71839c); }
+.methods button:disabled { opacity: .5; }
+.methods button:hover:not(:disabled) {
+  background: var(--dashboard-subtle, #f8fafc);
+  border-color: var(--dashboard-accent, #5845ff);
+}
+.methods button:focus-visible { outline: 2px solid var(--dashboard-accent, #5845ff); outline-offset: 3px; }
+
+.disconnect.disconnect { color: #c3293d; }
+.destructive.destructive { background: #c3293d; border-color: #c3293d; color: #fff; }
+.destructive.destructive:hover:not(:disabled) { background: #aa2032; border-color: #aa2032; }
+
+@keyframes githubStepIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step { animation: none; }
+  .methods button { transition: none; }
+}

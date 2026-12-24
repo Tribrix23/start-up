@@ -1,2 +1,3 @@
 import DashboardLoadingGate from '@/components/dashboard/dashboard-loading-gate';
-export default function DashboardLayout({children}:{children:React.ReactNode}){return <DashboardLoadingGate>{children}</DashboardLoadingGate>;}
+import {requireDashboardUser} from '@/lib/auth/dashboard-access';
+export default async function DashboardLayout({children}:{children:React.ReactNode}){await requireDashboardUser();return <DashboardLoadingGate>{children}</DashboardLoadingGate>;}

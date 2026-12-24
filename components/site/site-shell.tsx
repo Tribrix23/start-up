@@ -22,7 +22,7 @@ export function useSiteActions() {
 
 export default function SiteShell({ children, user }: { children: ReactNode; user: SiteUser | null }) {
   const pathname = usePathname();
-  const authPage = pathname === "/docs" || pathname === "/login" || pathname === "/register" || pathname.startsWith("/onboarding") || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
+  const authPage = pathname === "/access-denied" || pathname === "/docs" || pathname === "/login" || pathname === "/register" || pathname.startsWith("/onboarding") || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const navRef = useRef<HTMLElement>(null);

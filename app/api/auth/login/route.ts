@@ -1,3 +1,4 @@
+import {dashboardReturnTo} from "@/lib/auth/navigation";
 import {emailFactorEnabled,issueEmailFactor,emailFactorCookie,emailFactorOptions} from "@/lib/auth/email-factor";
 import {configuredFactors,factorRequired,challenge,securityCookie,securityCookieOptions} from "@/lib/auth/mfa";
 import {recordLogin} from "@/lib/auth/login-activity";
@@ -18,9 +19,11 @@ export async function POST(request: Request) {
     const user = await findSession(session.token);
     if (!user) throw new Error("Session creation failed.");
     if(await factorRequired(user.id)){await revokeSession(session.token);const pending=await challenge(user.id,'login');(await cookies()).set(securityCookie,pending,securityCookieOptions);let emailSent=false;if(await emailFactorEnabled(user.id)){try{const value=await issueEmailFactor(user.id,tokenHash(pending),'login');(await cookies()).set(emailFactorCookie,value,emailFactorOptions);emailSent=true;}catch{/* Other enrolled factors remain usable; explicit resend returns delivery errors. */}}return Response.json({mfaRequired:true,emailSent,...await configuredFactors(user.id)},{headers:{'Cache-Control':'no-store'}});}
+    const oldToken=(await cookies()).get(sessionCookie)?.value;
+    await revokeSession(oldToken);
     await recordLogin(request,session.token);
     (await cookies()).set(sessionCookie, session.token, { ...sessionCookieOptions, expires: session.expiresAt });
     const destination = userDestination(user);
-    return Response.json({ redirect: destination.startsWith("/dashboard/") ? "/onboarding/launch" : destination }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ redirect: dashboardReturnTo(body.returnTo)??(destination.startsWith("/dashboard/") ? "/onboarding/launch" : destination) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return emailError(error); }
 }

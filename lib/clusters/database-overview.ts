@@ -27,6 +27,7 @@ export function formatDatabaseBytes(bytes: number) {
 }
 
 export const databaseProviderLabels: Record<string, string> = {
+  pollybase: "Pollybase",
   postgres: "PostgreSQL / AWS RDS",
   neon: "Neon",
   supabase: "Supabase",

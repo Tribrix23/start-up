@@ -4,7 +4,6 @@ import { ViewTransition, useEffect, useRef, useState, type FormEvent } from "rea
 import Image from "next/image";
 import LoginFactor from "./login-factor";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Eye, EyeSlash, Key, ShieldCheck } from "@phosphor-icons/react";
 import PhilippinesNetwork from "./philippines-network";
 import DatabaseNetwork from "./database-network";
@@ -15,13 +14,14 @@ import { useSiteActions } from "@/components/site/site-shell";
 import { meetsPasswordPolicy, minimumPasswordLength, passwordStrength, passwordStrengthLabels } from "@/lib/auth/password-policy";
 import styles from "./login-page.module.css";
 
-export default function LoginPage({ register = false }: { register?: boolean }) {
+type GithubFactor={email:string;emailEnabled:boolean;emailSent:boolean;authenticatorEnabled:boolean;passkeyEnabled:boolean;recoveryEnabled:boolean};
+
+export default function LoginPage({ register = false,returnTo,githubFactor,initialMessage="" }: { register?: boolean;returnTo?:string;githubFactor?:GithubFactor;initialMessage?:string }) {
   const { open } = useSiteActions();
-  const router = useRouter();
-  const [factorPending,setFactorPending]=useState(false);
+  const [factorPending,setFactorPending]=useState(!!githubFactor);
   const [factorLeaving,setFactorLeaving]=useState(false);
   useEffect(()=>{if(!factorLeaving)return;const timer=window.setTimeout(()=>{setFactorLeaving(false);setFactorPending(true);},280);return()=>window.clearTimeout(timer);},[factorLeaving]);
-  const [factorInfo,setFactorInfo]=useState({email:'',emailEnabled:false,emailSent:false,authenticatorEnabled:false,passkeyEnabled:false,recoveryEnabled:false});
+  const [factorInfo,setFactorInfo]=useState(githubFactor??{email:'',emailEnabled:false,emailSent:false,authenticatorEnabled:false,passkeyEnabled:false,recoveryEnabled:false});
   const [visible, setVisible] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [password, setPassword] = useState("");
@@ -30,7 +30,8 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
   const [verificationFirstName, setVerificationFirstName] = useState("");
   const [leaving, setLeaving] = useState(false);
   const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState("");
+  const [sendError, setSendError] = useState(initialMessage);
+  const [githubBusy,setGithubBusy]=useState(false);
   const [emailConflict, setEmailConflict] = useState(false);
   const [emailShaking, setEmailShaking] = useState(false);
   const [retrySeconds, setRetrySeconds] = useState(0);
@@ -72,6 +73,15 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
     }
   }
 
+  async function signInGithub(){
+    if(githubBusy||sending)return;setGithubBusy(true);setSendError('');
+    try{
+      const response=await fetch('/api/auth/github',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:register?'register':'login',returnTo}),signal:AbortSignal.timeout(15000)});
+      const result=await response.json();if(!response.ok)throw Error(result.error||'Could not connect to GitHub.');
+      window.location.assign(result.redirect??result.url);
+    }catch(error){setSendError((error as Error).message);setGithubBusy(false)}
+  }
+
   async function submit(event?: FormEvent<HTMLFormElement>) {
     if (!event) { setSendError("SSO is not configured yet. Use your email and password to continue."); return; }
     event.preventDefault();
@@ -85,7 +95,7 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
     const lastName = register ? (form.elements.namedItem("lastName") as HTMLInputElement).value.trim() : "";
     setSending(true); setSendError(""); setEmailConflict(false); setEmailShaking(false);
     try {
-      const response = await fetch(register ? "/api/auth/email/send" : "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(register ? { email, firstName, lastName, password } : { email, password }) });
+      const response = await fetch(register ? "/api/auth/email/send" : "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(register ? { email, firstName, lastName, password } : { email, password,returnTo }) });
       const result = await response.json();
       if (!response.ok && typeof result.retryAfter === "number") setRetrySeconds(result.retryAfter);
       if (register && response.status === 409) {
@@ -101,7 +111,7 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
         passwordInput.current!.value = "";
         if (confirmPasswordInput.current) confirmPasswordInput.current.value = "";
         setPassword(""); setConfirmation("");
-      } else { router.replace(result.redirect); router.refresh(); }
+      } else { window.location.replace(result.redirect); }
     } catch (error) { setSendError(error instanceof Error ? error.message : "Unable to continue. Please try again."); }
     finally { setSending(false); }
   }
@@ -113,7 +123,7 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
         <div className={styles.formWrap}>
           <ViewTransition name="auth-form" default="none" share={{ "auth-switch": "auth-form-morph", "auth-entry": "auth-entry-morph", default: "none" }} enter={{ "auth-entry": "auth-entry-morph", default: "none" }}>
           <div className={`${styles.signupDetails} ${leaving || factorLeaving ? styles.signupLeaving : verificationEmail ? styles.signupHidden : ""}`} inert={!!verificationEmail} aria-hidden={!!verificationEmail} onAnimationEnd={event => { if (event.target === event.currentTarget) { if(leaving)setLeaving(false);if(factorLeaving){setFactorLeaving(false);setFactorPending(true);} } }}>
-          {factorPending ? <LoginFactor {...factorInfo}/> : <>
+          {factorPending ? <LoginFactor {...factorInfo} returnTo={returnTo}/> : <>
           <div className={styles.heading}>
             {!register && <span className={styles.signInEyebrow}>YOUR POLLYBASE ACCOUNT</span>}
             <h1>{register ? "Start building with Pollybase" : "Welcome back"}</h1>
@@ -121,12 +131,12 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
           </div>
           <>
             <div className={`${styles.sso} ${register ? styles.registerSso : ""}`}>
-              <button className="button" onClick={() => void submit()}><Image src="/providers/github.svg" alt="" width={18} height={18} />{register ? "GitHub" : "Continue with GitHub"}</button>
+              <button type="button" className="button" disabled={githubBusy||sending} onClick={()=>void signInGithub()}><Image src="/providers/github.svg" alt="" width={18} height={18} />{githubBusy?"Connecting to GitHub…":register?"GitHub":"Continue with GitHub"}</button>
               <button className="button" onClick={() => void submit()}><Key size={18} />{register ? "SAML SSO" : "Continue with SAML SSO"}</button>
             </div>
             <div className={styles.divider}><span />or<span /></div>
           </>
-          <form onSubmit={submit} aria-busy={sending} inert={sending}>
+          <form onSubmit={submit} aria-busy={sending||githubBusy} inert={sending||githubBusy}>
             {register && <div className={styles.nameFields}>
               <div><label htmlFor="register-first-name">First name</label><input id="register-first-name" name="firstName" autoComplete="given-name" placeholder="Alex" maxLength={100} required /></div>
               <div><label htmlFor="register-last-name">Last name</label><input id="register-last-name" name="lastName" autoComplete="family-name" placeholder="Morgan" maxLength={100} required /></div>
@@ -157,7 +167,7 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
             <button className="button button-primary" type="submit" disabled={sending || retrySeconds > 0 || (register && (!passwordAllowed || !passwordsMatch))}>{retrySeconds > 0 ? `Try again in ${Math.floor(retrySeconds / 60)}:${String(retrySeconds % 60).padStart(2, "0")}` : sending ? register ? "Sending verification email…" : "Signing in…" : factorPending ? "Verify and sign in" : register ? "Sign up" : "Sign in"}</button>
             {sendError && <p id="signup-error" className={`${styles.matchFeedback} ${styles.matchError}`} role="alert">{sendError}</p>}
           </form>
-          <p className={styles.signup}>{register ? <>Already have an account? <Link href="/authenticate/login" scroll={false} transitionTypes={["auth-switch"]}>Sign in</Link></> : <>Don’t have an account? <Link href="/authenticate/register" scroll={false} transitionTypes={["auth-switch"]}>Sign up</Link></>}</p>
+          <p className={styles.signup}>{register ? <>Already have an account? <Link href={"/authenticate/login"+(returnTo?"?next="+encodeURIComponent(returnTo):"")} scroll={false} transitionTypes={["auth-switch"]}>Sign in</Link></> : <>Don’t have an account? <Link href={"/authenticate/register"+(returnTo?"?next="+encodeURIComponent(returnTo):"")} scroll={false} transitionTypes={["auth-switch"]}>Sign up</Link></>}</p>
           <p className={styles.consent}>By continuing, you agree to Pollybase’s <button type="button" onClick={event => showLegal("terms", event.currentTarget)}>Terms and Agreements</button> and <button type="button" onClick={event => showLegal("privacy", event.currentTarget)}>Privacy Policy</button>.</p>
           </>}
           </div>

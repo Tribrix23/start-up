@@ -21,6 +21,9 @@
 .draft { width:100%; text-align:left; padding:20px; border:1px solid var(--dashboard-border,#e2e8f0); border-radius:8px; background:var(--dashboard-surface,#fff); }
 .draft small { font-size:11px; font-weight:400; color:var(--dashboard-muted,#64748b); margin-left:10px; }
 .draft a { display:inline-block; margin-top:12px; font-size:12px; color:#4f46e5; }
+.draft > h2 { font-size:15px; font-weight:600; line-height:22px; overflow-wrap:anywhere; }
+.draft > .edit { margin-top:16px; }
+.draft > p code { overflow-wrap:anywhere; }
 .actions { display:flex; gap:8px; flex-wrap:wrap; }
 .primary:disabled,.edit:disabled { opacity:.5; cursor:not-allowed; }
 .count { font-size:11px; margin-left:6px; border-radius:4px; padding:2px 5px; background:var(--dashboard-subtle,#f1f5f9); }
@@ -66,6 +69,8 @@
 .dialog :is(input,select,textarea) { width:100%; min-width:0; padding:9px 10px; border:1px solid var(--dashboard-border,#e2e8f0); border-radius:6px; background:var(--dashboard-surface,#fff); }
 .dialog textarea { min-height:70px; resize:vertical; }
 .dialog footer { margin-top:20px; justify-content:flex-end; }
+.dialog footer { flex-wrap:wrap; }
+.dialog footer .primary { white-space:normal; }
 .formGrid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .danger { color:#b91c1c; padding:8px 12px; border:1px solid #fecaca; border-radius:6px; font-size:12px; }
 .error { background:#fef2f2; color:#b91c1c; padding:12px; border-radius:6px; font-size:13px; }
@@ -97,3 +102,5 @@
 .icon[data-busy="true"] .iconGlyph { opacity:0;transform:scale(.55) rotate(-35deg); }
 .icon[data-busy="true"] .iconSpinner { opacity:1;transform:scale(1); }
 @media(prefers-reduced-motion:reduce){.iconGlyph,.iconSpinner{transition:none;}}
+
+.checkRow{display:flex!important;align-items:flex-start;gap:10px!important;line-height:1.65}.checkRow>input{width:16px!important;flex-shrink:0;margin-top:3px;accent-color:var(--dashboard-accent,#4f46e5)}

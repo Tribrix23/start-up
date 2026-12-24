@@ -28,7 +28,7 @@ export function securityHeaders(nonce: string, development: boolean) {
 }
 
 export function isProgrammaticShardToken(request: Request) {
-  return /^\/api\/clusters\/[a-f0-9-]{36}\/sharding(?:\/|$)/.test(new URL(request.url).pathname)
+  return /^(?:\/api\/clusters\/[a-f0-9-]{36}\/(?:sharding|gateway|replication)(?:\/|$)|\/api\/gateway\/pb-[a-f0-9]{32}(?:\/|$))/.test(new URL(request.url).pathname)
     && /^Bearer pb_(dev|prod|pat)_/.test(request.headers.get('authorization')??'')
     && !request.headers.get('cookie') && !request.headers.get('origin') && !request.headers.get('sec-fetch-site');
 }

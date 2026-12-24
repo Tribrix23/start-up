@@ -15,6 +15,9 @@ CREATE TABLE IF NOT EXISTS pollybase_clusters (
  created_at timestamptz NOT NULL DEFAULT now(),
  updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE pollybase_clusters ADD COLUMN IF NOT EXISTS endpoint_ref text GENERATED ALWAYS AS ('pb-' || replace(id::text,'-','')) STORED;
+CREATE UNIQUE INDEX IF NOT EXISTS pollybase_cluster_endpoint_ref_idx ON pollybase_clusters(endpoint_ref);
 CREATE UNIQUE INDEX IF NOT EXISTS pollybase_clusters_owner_name_idx ON pollybase_clusters(user_id, lower(name));
 CREATE INDEX IF NOT EXISTS pollybase_clusters_owner_created_idx ON pollybase_clusters(user_id, created_at DESC);
 CREATE TABLE IF NOT EXISTS pollybase_cluster_nodes (

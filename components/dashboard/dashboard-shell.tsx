@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { CaretDown, Sparkle, User, X } from "@phosphor-icons/react";
 import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
+import { appearanceColors, normalizePreferences, type Preferences } from '@/lib/dashboard/appearance';
 import Brand from "@/components/brand/polybase-brand";
 import { useSiteActions } from "@/components/site/site-shell";
 import { clusterPath, validateClusterDraft, type ClusterDraft } from "@/lib/dashboard/cluster-config";
@@ -18,7 +19,7 @@ import workspaceStyles from "./cluster-workspace.module.css";
 import { workspacePath } from "@/lib/dashboard/cluster-config";
 import type { AuthenticatedUser } from "@/lib/auth/sessions";
 
-type DashboardState = { updateCluster:(id:string,changes:Partial<ClusterDraft>)=>void; removeCluster: (id:string) => void; userId: string; profile: AuthenticatedUser; drafts: ClusterDraft[]; addDraft: (draft: ClusterDraft, password: string, blueprint?: string) => Promise<string | null> };
+type DashboardState = { preferences: Preferences; updatePreferences: (patch: Partial<Preferences>) => void; preferencesStatus: string; updateCluster:(id:string,changes:Partial<ClusterDraft>)=>void; removeCluster: (id:string) => void; userId: string; profile: AuthenticatedUser; drafts: ClusterDraft[]; addDraft: (draft: ClusterDraft, password: string, blueprint?: string) => Promise<string | null> };
 const DashboardContext = createContext<DashboardState | null>(null);
 
 export function useDashboard() {
@@ -27,7 +28,30 @@ export function useDashboard() {
   return context;
 }
 
-export default function DashboardShell({ userId, profile, children, initialClusters }: { userId: string; profile: AuthenticatedUser; children: ReactNode; initialClusters: ClusterDraft[] }) {
+export default function DashboardShell({ userId, profile, children, initialClusters, initialPreferences }: { userId: string; profile: AuthenticatedUser; children: ReactNode; initialClusters: ClusterDraft[]; initialPreferences: Preferences }) {
+  const [preferences, setPreferences] = useState(initialPreferences);
+  const [preferencesStatus, setPreferencesStatus] = useState('');
+  const savedPreferences = useRef(JSON.stringify(initialPreferences));
+  const saveQueue = useRef(Promise.resolve());
+  function updatePreferences(patch: Partial<Preferences>) {
+    setPreferences(previous => normalizePreferences({ ...previous, ...patch }));
+    if (patch.theme) setThemePreference(patch.theme);
+  }
+  useEffect(() => { setThemePreference(initialPreferences.theme); }, [initialPreferences.theme]);
+  useEffect(() => {
+    const serialized = JSON.stringify(preferences);
+    if (serialized === savedPreferences.current) return;
+    const timer = window.setTimeout(() => {
+      setPreferencesStatus('Saving preferences…');
+      saveQueue.current = saveQueue.current.catch(() => {}).then(async () => {
+        const response = await fetch('/api/account/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: serialized, keepalive: true });
+        if (!response.ok) throw new Error('Could not save preferences. Change a setting to retry.');
+        savedPreferences.current = serialized;
+        setPreferencesStatus('Preferences saved');
+      }).catch(error => setPreferencesStatus(error.message));
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [preferences]);
   const { open } = useSiteActions();
   const router = useRouter();
   const params = useParams();
@@ -99,7 +123,7 @@ export default function DashboardShell({ userId, profile, children, initialClust
     finally { setSigningOut(false); }
   }
 
-  return <DashboardContext.Provider value={{ userId, profile, drafts, addDraft,updateCluster:(id,changes)=>setDrafts(previous=>previous.map(cluster=>cluster.id===id?{...cluster,...changes}:cluster)), removeCluster: id => setDrafts(previous => previous.filter(cluster => cluster.id !== id)) }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme}>
+  return <DashboardContext.Provider value={{ preferences, updatePreferences, preferencesStatus, userId, profile, drafts, addDraft,updateCluster:(id,changes)=>setDrafts(previous=>previous.map(cluster=>cluster.id===id?{...cluster,...changes}:cluster)), removeCluster: id => setDrafts(previous => previous.filter(cluster => cluster.id !== id)) }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme} style={appearanceColors(preferences, resolvedTheme === "dark")}>
     <header className={styles.header} data-dashboard-header>
       <div className={styles.identity}><ViewTransition name="auth-brand" default="none" share={{ "cluster-entry": "cluster-brand-morph", default: "none" }}><Brand /></ViewTransition><span className={styles.separator}>/</span>{clusterId ? <><WorkspaceSwitcher clusterId={clusterId} /><Link className={workspaceStyles.headerConnect} href={workspacePath(userId, clusterId, "connect") + (search.get("preview") === "connected" ? "&preview=connected" : "")}><ConnectionIcon />Connect database</Link></> : <Link href={clusterPath(userId)} transitionTypes={["cluster-navigation"]} className={styles.pageLabel}>Dashboard</Link>}</div>
       <div className={styles.actions}>
@@ -119,7 +143,7 @@ export default function DashboardShell({ userId, profile, children, initialClust
             </div>
             <div className={styles.appearance} role="group" aria-label="Appearance">
               <span>Appearance</span>
-              {([{ value: "light", label: "Light mode", icon: "light" }, { value: "dark", label: "Dark mode", icon: "dark" }, { value: "system", label: "System", icon: "system" }] as const).map(({ value, label, icon }) => <button key={value} type="button" className={motion.trigger} aria-pressed={preference === value} onClick={() => setThemePreference(value as ThemePreference)}><NavigationIcon name={icon} size={16} /><span>{label}</span><i aria-hidden="true">{preference === value ? "✓" : ""}</i></button>)}
+              {([{ value: "light", label: "Light mode", icon: "light" }, { value: "dark", label: "Dark mode", icon: "dark" }, { value: "system", label: "System", icon: "system" }] as const).map(({ value, label, icon }) => <button key={value} type="button" className={motion.trigger} aria-pressed={preference === value} onClick={() => updatePreferences({theme:value as ThemePreference})}><NavigationIcon name={icon} size={16} /><span>{label}</span><i aria-hidden="true">{preference === value ? "✓" : ""}</i></button>)}
             </div>
             <button type="button" className={`${styles.signOut} ${motion.trigger}`} onClick={() => { setAccountOpen(false); signOutDialog.current?.showModal(); }}><NavigationIcon name="signout" size={16} />Sign out</button>
           </div>}

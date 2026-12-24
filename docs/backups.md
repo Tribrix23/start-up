@@ -6,15 +6,17 @@ Jobs and progress survive application restarts.
 
 ## Storage and allowances
 
-| Plan | Private managed storage | Retained backups |
+| Plan | Shared managed storage | Retained backups |
 | --- | --- | --- |
-| Developer | 500 MB | 1 |
-| Pro | 1 GB | 1 |
-| Business Basic | 2 GB | 2 |
-| Business Pro | 4 GB | 4 |
-| Enterprise | 16 GB default / custom | 20 default / custom |
+| Developer | 1.5 GB | 1 |
+| Pro | 3 GB | 1 |
+| Business Basic | 6 GB | 2 |
+| Business Pro | 12 GB | 4 |
+| Enterprise | 24 GB default / custom | 20 default / custom |
 
-MB/GB are decimal. Usage counts compressed, encrypted payload bytes, including
+This allowance is shared with built-in Pollybase databases in PollyDB. Database allocations reserve their full capacity; only the remaining allowance is available for private backups. See [Pollybase storage](pollybase-storage.md).
+
+MB/GB are decimal. Backup usage counts compressed, encrypted payload bytes, including
 chunk authentication overhead, across all clusters belonging to an account.
 PostgreSQL indexes, WAL and physical storage overhead are not customer usage.
 Administrators can override backup_limit and backup_storage_bytes on the

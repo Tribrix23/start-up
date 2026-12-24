@@ -22,7 +22,7 @@ test("HTTP verification creates a persistent login, saves onboarding, and revoke
     assert.deepEqual(await verified.json(), { verified: true, redirect: "/onboarding" });
     const setCookie = verified.headers.getSetCookie().find(value => /^pollybase_session=/.test(value));
     assert.ok(setCookie);
-    assert.match(setCookie, /Max-Age=8640000/i);
+    assert.match(setCookie, /Max-Age=604800/i);
     assert.match(setCookie, /HttpOnly/i);
     assert.match(setCookie, /SameSite=lax/i);
     assert.match(setCookie, /Expires=/i);
@@ -35,7 +35,8 @@ test("HTTP verification creates a persistent login, saves onboarding, and revoke
     assert.equal(user.lastName, "Test");
     assert.equal(user.password_hash, undefined);
     const wrongUserPath = await fetch(origin + "/dashboard/00000000-0000-0000-0000-000000000001/cluster", { headers: { cookie }, redirect: "manual" });
-    assert.equal(wrongUserPath.status, 404);
+    assert.equal(wrongUserPath.status, 307);
+    assert.match(wrongUserPath.headers.get("location"), /\/access-denied$/);
     const first = await post("/api/onboarding", { step: "goal", choice: "scaling" }, cookie);
     assert.equal(first.status, 200);
     const second = await post("/api/onboarding", { step: "source", choice: "github" }, cookie);

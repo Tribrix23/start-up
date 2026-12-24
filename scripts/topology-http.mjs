@@ -34,7 +34,12 @@ try {
  const changed=await call('PUT',{...latest,edges:latest.edges.map(edge=>edge.type==='sharding'?{...edge,name:'Tenant shards',settings:{strategy:'hash',key:'tenant_id',shards:2}}:edge)});
  assert.equal(changed.status,200,await changed.clone().text());latest=await changed.json();
  assert.equal(latest.edges.length,5);assert.equal(latest.edges.find(edge=>edge.type==='sharding').settings.key,'tenant_id');
- const removed=await call('PUT',{...latest,edges:[]});assert.equal(removed.status,200);assert.deepEqual((await (await call()).json()).edges,[]);
+ const removed=await call('PUT',{...latest,edges:[]});assert.equal(removed.status,409,'Saved policies require explicit confirmed deletion');
+ for(const edge of [...latest.edges]){
+  const response=await fetch(`${base}/api/clusters/${cid}/topology/policies/${edge.id}`,{method:'DELETE',headers:{Cookie:cookie,Origin:base,'Content-Type':'application/json'},body:JSON.stringify({name:edge.name,revision:latest.revision})});
+  assert.equal(response.status,200,await response.clone().text());latest=await response.json();
+ }
+ assert.deepEqual((await (await call()).json()).edges,[]);
  const otherCookie='pollybase_session='+(await createSession(database(),other)).token;
  assert.equal((await call('GET',undefined,otherCookie)).status,404);
  assert.equal((await call('PUT',next,otherCookie)).status,404);

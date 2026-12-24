@@ -4,11 +4,14 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import AccessTokens from "./access-tokens";
 import AccountMfa from "./account-mfa";
+import RoundedSelect from "./rounded-select";
+import type { Preferences } from "@/lib/dashboard/appearance";
+import AccountGithub from "./account-github";
 import SessionActions from "./session-actions";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowsClockwise, CheckCircle, CreditCard, Lock, Password, Plus, Question, } from "@phosphor-icons/react";
 import { workspacePath } from "@/lib/dashboard/cluster-config";
-import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
+import { getServerThemeSnapshot, readThemeSnapshot, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
 import { useDashboard } from "./dashboard-shell";
 import { workspaceNavigation } from "./workspace-navigation";
 import NavigationIcon from "./navigation-icon";
@@ -75,7 +78,7 @@ const SHORTCUTS = [
 ];
 
 export default function AccountSettingsPage({ userId,createToken=false }: { userId: string;createToken?:boolean }) {
-  const { drafts, profile } = useDashboard();
+  const { drafts, profile, preferences, updatePreferences, preferencesStatus } = useDashboard();
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawTab = (createToken?"tokens":searchParams.get("tab")) as AccountTab | null;
@@ -92,11 +95,12 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
   const [username, setUsername] = useState(userId);
   const [profileSaved, setProfileSaved] = useState(false);
 
-  const [tint, setTint] = useState(0);
-  const [contrast, setContrast] = useState(23);
-  const [brightness, setBrightness] = useState(100);
-  const [layerContrast, setLayerContrast] = useState(100);
-  const [sidebarBehavior, setSidebarBehavior] = useState("Expand on hover");
+  const { tint, contrast, brightness, layerContrast, sidebar: sidebarBehavior, shortcuts: enabledShortcuts } = preferences;
+  const setTint = (tint:number) => updatePreferences({tint});
+  const setContrast = (contrast:number) => updatePreferences({contrast});
+  const setBrightness = (brightness:number) => updatePreferences({brightness});
+  const setLayerContrast = (layerContrast:number) => updatePreferences({layerContrast});
+  const setSidebarBehavior = (sidebar:Preferences['sidebar']) => updatePreferences({sidebar});
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -124,7 +128,6 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
   const [billingEntity, setBillingEntity] = useState("");
   const [billingCountry, setBillingCountry] = useState("United States");
   const [billingSaved, setBillingSaved] = useState(false);
-  const [githubConnected, setGithubConnected] = useState(false);
   const [activityFilter, setActivityFilter] = useState("All events");
 
   const [cardNumber, setCardNumber] = useState("");
@@ -174,15 +177,13 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
 
 
 
-  const [enabledShortcuts, setEnabledShortcuts] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(SHORTCUTS.map((s) => [s.id, true]))
-  );
+
 
   const theme = useSyncExternalStore(subscribeTheme, readThemeSnapshot, getServerThemeSnapshot);
   const preference = theme.split(":")[0] as ThemePreference;
 
   function toggleShortcut(id: string) {
-    setEnabledShortcuts((prev) => ({ ...prev, [id]: !prev[id] }));
+    updatePreferences({shortcuts: {...enabledShortcuts, [id]: enabledShortcuts[id] === false}});
   }
 
   type Activity = { id:string; current:boolean; createdAt:string; metadata:{deviceModel?:string;os?:string;browser?:string;location?:string} };
@@ -205,8 +206,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
   async function saveBilling(){if(!billingReady||settingsBusy)return;setSettingsBusy(true);setAccountError('');try{await api('/api/account/billing','PUT',{email:billingEmail,entity:billingEntity,country:billingCountry});setBillingSaved(true);}catch(error){setAccountError((error as Error).message);}finally{setSettingsBusy(false);}}
 
   async function api(path:string,method='GET',body?:unknown){const response=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not save account.');return result;}
-  useEffect(()=>{let active=true;api('/api/account').then(data=>{if(!active)return;setFirstName(data.profile.firstName);setLastName(data.profile.lastName);setPrimaryEmail(data.profile.email);setUsername(data.profile.username);setActiveSessions(data.sessions);const p=data.settings;setTint(p.tint??0);setContrast(p.contrast??23);setBrightness(p.brightness??100);setLayerContrast(p.layerContrast??100);setSidebarBehavior(p.sidebar??'Expand on hover');if(p.shortcuts)setEnabledShortcuts(p.shortcuts);setThemePreference(p.theme??'system');setPrefsReady(true);}).catch(error=>{if(active)setAccountError(error.message);});return()=>{active=false;};},[]);
-  useEffect(()=>{if(!prefsReady)return;const timer=window.setTimeout(()=>{api('/api/account/preferences','PUT',{theme:preference,tint,contrast,brightness,layerContrast,sidebar:sidebarBehavior,shortcuts:enabledShortcuts}).catch(error=>setAccountError(error.message));},500);return()=>window.clearTimeout(timer);},[prefsReady,preference,tint,contrast,brightness,layerContrast,sidebarBehavior,enabledShortcuts]);
+  useEffect(()=>{let active=true;api('/api/account').then(data=>{if(!active)return;setFirstName(data.profile.firstName);setLastName(data.profile.lastName);setPrimaryEmail(data.profile.email);setUsername(data.profile.username);setActiveSessions(data.sessions);setPrefsReady(true);}).catch(error=>{if(active)setAccountError(error.message);});return()=>{active=false;};},[]);
   useEffect(()=>{if(tab!=='activity')return;let active=true;api(`/api/account/activity?category=${encodeURIComponent(activityFilter)}`).then(data=>{if(active)setEvents(data.events);}).catch(error=>{if(active)setAccountError(error.message);}).finally(()=>{if(active)setActivityLoading(false);});return()=>{active=false;};},[activityFilter,tab]);
   async function refreshActivity(){setActivityLoading(true);setAccountError('');try{const [activity,account]=await Promise.all([api(`/api/account/activity?category=${encodeURIComponent(activityFilter)}`),api('/api/account')]);setEvents(activity.events);setActiveSessions(account.sessions);}catch(error){setAccountError((error as Error).message);}finally{setActivityLoading(false);}}
   async function saveProfile(){try{await api('/api/account/profile','PATCH',{firstName,lastName,username});setProfileSaved(true);setAccountError('');router.refresh();}catch(error){setAccountError((error as Error).message);}}
@@ -221,8 +221,8 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
       {accountError && <p role="alert">{accountError}</p>}
       <dialog ref={signOutAllDialog} className={styles.sessionDialog} aria-labelledby="all-devices-title" onCancel={event=>{if(sessionBusy)event.preventDefault();}}><h2 id="all-devices-title">Sign out all devices?</h2><p>This signs out every session on your account, including this device. You will need to sign in again.</p>{accountError&&<p role="alert">{accountError}</p>}<footer><button className={styles.secondaryBtn} disabled={!!sessionBusy} onClick={()=>signOutAllDialog.current?.close()}>Cancel</button><button className={styles.dangerBtn} disabled={!!sessionBusy} onClick={()=>void signOutDevice(undefined,true)}>{sessionBusy==='all'?'Signing out…':'Sign out all devices'}</button></footer></dialog>
       <aside
-        className={`${workspaceStyles.sidebar} ${sidebarExpanded ? workspaceStyles.sidebarExpanded : ""}`}
-        aria-label="Cluster navigation"
+        className={`${workspaceStyles.sidebar} ${(sidebarBehavior === "Open" || (sidebarBehavior === "Expand on hover" && sidebarExpanded)) ? workspaceStyles.sidebarExpanded : ""}`}
+        aria-label="Cluster navigation" data-sidebar-behavior={sidebarBehavior}
         onPointerEnter={(event) => { if (event.pointerType === "mouse") setSidebarExpanded(true); }}
         onPointerLeave={(event) => { if (event.pointerType === "mouse") setSidebarExpanded(false); }}
         onFocus={(event) => { if (event.target.matches(":focus-visible")) setSidebarExpanded(true); }}
@@ -332,34 +332,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                 </div>
               </section>
 
-              <section className={styles.section}>
-                <div className={styles.pageHeader}>
-                  <h2 className={styles.sectionTitle}>Connections</h2>
-                  <p className={styles.pageSubtitle}>Connect your Pollybase account with other services.</p>
-                </div>
-
-                <div className={styles.card}>
-                  <div className={styles.connectionRow}>
-                    <div className={styles.connectionLeft}>
-                      <div className={styles.connectionIcon}>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                          <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
-                        </svg>
-                      </div>
-                      <div className={styles.fieldMeta}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <span className={styles.fieldLabel}>GitHub</span>
-                          {githubConnected && <span className={styles.connectedBadge}>Connected</span>}
-                        </div>
-                        <p className={styles.fieldHint}>Sync repos to Pollybase clusters for schema &amp; migration workflows</p>
-                      </div>
-                    </div>
-                    <button type="button" className={styles.secondaryBtn} onClick={() => setGithubConnected(!githubConnected)}>
-                      <span>{githubConnected ? "Disconnect" : "Connect"}</span>
-                    </button>
-                  </div>
-                </div>
-              </section>
+              <AccountGithub placement="preferences"/>
 
               <section className={styles.section}>
                 <div className={styles.pageHeader}>
@@ -376,7 +349,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                     <div className={styles.themeGrid}>
                       <button
                         type="button"
-                        onClick={() => setThemePreference("system")}
+                        onClick={() => updatePreferences({theme:"system"})}
                         className={`${styles.themeCard} ${preference === "system" ? styles.themeCardSelected : ""}`}
                       >
                         <div className={styles.themePreview}>
@@ -445,7 +418,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
 
                       <button
                         type="button"
-                        onClick={() => setThemePreference("dark")}
+                        onClick={() => updatePreferences({theme:"dark"})}
                         className={`${styles.themeCard} ${preference === "dark" ? styles.themeCardSelected : ""}`}
                       >
                         <div className={styles.themePreview}>
@@ -482,7 +455,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
 
                       <button
                         type="button"
-                        onClick={() => setThemePreference("light")}
+                        onClick={() => updatePreferences({theme:"light"})}
                         className={`${styles.themeCard} ${preference === "light" ? styles.themeCardSelected : ""}`}
                       >
                         <div className={styles.themePreview}>
@@ -522,7 +495,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                   <div className={`${styles.cardRow} ${styles.cardRowTheme}`}>
                     <div className={styles.fieldMeta}>
                       <span className={styles.fieldLabel}>Theme colors</span>
-                      <p className={styles.fieldHint}>Appearance preferences are saved to your account.</p>
+                      <p role="status" className={styles.fieldHint}>{preferencesStatus || 'Appearance preferences are saved to your account.'}</p>
                     </div>
                     <div className={styles.sliders}>
                       <div className={styles.sliderItem}>
@@ -568,11 +541,11 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                       <label htmlFor="sidebar-behavior" className={styles.fieldLabel}>Sidebar behavior</label>
                       <p className={styles.fieldHint}>Choose your preferred sidebar behavior: open, closed, or expand on hover.</p>
                     </div>
-                    <select id="sidebar-behavior" value={sidebarBehavior} onChange={(e) => setSidebarBehavior(e.target.value)} className={styles.select}>
+                    <RoundedSelect id="sidebar-behavior" value={sidebarBehavior} onChange={(e) => setSidebarBehavior(e.target.value as Preferences["sidebar"])} className={styles.select}>
                       <option value="Expand on hover">Expand on hover</option>
                       <option value="Open">Open</option>
                       <option value="Closed">Closed</option>
-                    </select>
+                    </RoundedSelect>
                   </div>
                 </div>
               </section>
@@ -592,7 +565,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                         <button
                           type="button"
                           role="switch"
-                          aria-checked={enabledShortcuts[shortcut.id]}
+                          aria-checked={enabledShortcuts[shortcut.id] !== false}
                           aria-label={shortcut.label}
                           onClick={() => toggleShortcut(shortcut.id)}
                           className={styles.switch}
@@ -639,7 +612,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                 </div>
               </section>
 
-              <AccountMfa />
+              <AccountMfa /><AccountGithub/>
 
               <section className={styles.section}>
                 <div className={styles.pageHeaderRow}>

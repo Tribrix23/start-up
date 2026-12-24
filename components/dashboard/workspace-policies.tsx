@@ -2,13 +2,17 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {Toaster,toast} from "sonner";
 import runtimeStyles from "./sharding-runtime-panel.module.css";
 import { ArrowsClockwise, CaretDown, Columns, Path, ShieldCheck } from "@phosphor-icons/react";
 import { type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import { compatibleAdapters, type TopologyGraph } from "@/lib/clusters/topology";
+import ResiliencePanel from "./resilience-panel";
 import PolicySkeleton from './policy-skeleton';
 import ShardingRuntimePanel, { type ShardingRuntimeState } from "./sharding-runtime-panel";
+import ReplicationRuntimePanel from "./replication-runtime-panel";
+import {replicationPolicyState,type ReplicationSnapshot} from "@/lib/clusters/replication";
 import DatabaseProviderIcon from "./database-provider-icon";
 import TopologyIcon from "./topology-icon";
 import {MigrationSpinner,type MigrationSnapshot} from "./migration-progress";
@@ -16,8 +20,8 @@ import styles from "./workspace-policies.module.css";
 
 const categories = [
   { id: "sharding", label: "Sharding", Icon: Columns, description: "Define how records will be partitioned between compatible databases." },
-  { id: "replication", label: "Replication", Icon: ArrowsClockwise, description: "Define a source, destination, and intended replication mode." },
-  { id: "routing", label: "Routing", Icon: Path, description: "Define the intended query routing and read distribution strategy." },
+  { id: "replication", label: "Replication", Icon: ArrowsClockwise, description: "Connect a source and its destinations in Topology, then return here to replicate tables." },
+  { id: "routing", label: "Routing", Icon: Path, description: "Gateway reads automatically use eligible replicas." },
   { id: "resilience", label: "Resilience", Icon: ShieldCheck, description: "Define health checks and intended failover safeguards." },
 ] as const;
 
@@ -26,9 +30,34 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
   useEffect(()=>()=>{for(const notice of toast.getToasts()){if(String(notice.id).startsWith(`${noticeToaster}-`))toast.dismiss(notice.id);}},[noticeToaster]);
   const [live,setLive]=useState<Record<string,{state:ShardingRuntimeState;progress?:MigrationSnapshot|null}>>({});
   const onRuntime=useCallback((policy:string,state:ShardingRuntimeState,progress?:MigrationSnapshot|null)=>setLive(current=>JSON.stringify(current[policy])===JSON.stringify({state,progress})?current:{...current,[policy]:{state,progress}}),[]);
+  const [replication,setReplication]=useState<ReplicationSnapshot|null>(null);
+  const [replicationError,setReplicationError]=useState('');
+  const refreshReplication=useCallback(async()=>{
+    try{const response=await fetch('/api/clusters/'+clusterId+'/replication',{cache:'no-store',signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load replication status.');setReplication(result);setReplicationError('')}catch(e){setReplicationError((e as Error).message)}
+  },[clusterId]);
   const [graph, setGraph] = useState<TopologyGraph | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [selected, setSelected] = useState(0);
+  const option = useSearchParams().get("option");
+  const selected = Math.max(0, categories.findIndex(category => category.id === option));
+  function setSelected(index: number) {
+    const url = new URL(window.location.href);
+    const next = categories[index].id;
+    if (url.searchParams.get("option") === next) return;
+    url.searchParams.set("option", next);
+    window.history.pushState(null, "", url);
+  }
+  useEffect(()=>{
+    if(selected===0)return;
+    const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined,running=false;
+    function refresh(){
+      if(controller.signal.aborted||running)return;
+      if(document.hidden){timer=setTimeout(refresh,60000);return}
+      if(timer)clearTimeout(timer);running=true;let delay=60000;
+      fetch('/api/clusters/'+clusterId+'/replication',{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])}).then(async response=>{const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load replication status.');if(!controller.signal.aborted){setReplication(result);setReplicationError('');if(result.jobs.some((job:{state:string})=>['queued','copying','stopping'].includes(job.state)))delay=5000}}).catch(error=>{if(!controller.signal.aborted)setReplicationError(error.message)}).finally(()=>{running=false;if(!controller.signal.aborted)timer=setTimeout(refresh,delay)});
+    }
+    refresh();window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);
+    return()=>{controller.abort();if(timer)clearTimeout(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)};
+  },[clusterId,selected]);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   const nodes = databases ?? [];
@@ -45,7 +74,7 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
   useEffect(() => {
     const controller=new AbortController();let running=false;
     async function refresh(){if(running||controller.signal.aborted||document.hidden)return;running=true;try{await load(controller.signal);}finally{running=false;}}
-    void refresh();const timer=setInterval(()=>void refresh(),5000),resume=()=>void refresh();
+    void refresh();const timer=setInterval(()=>void refresh(),30000),resume=()=>void refresh();
     window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);
     return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);};
   }, [load]);
@@ -53,7 +82,7 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
   return <div className={styles.policies}>
     <Toaster id={noticeToaster} position="top-right" className={runtimeStyles.initializationToaster} duration={4500} visibleToasts={1} closeButton swipeDirections={[]} toastOptions={{unstyled:true,classNames:{toast:runtimeStyles.initializationToast,title:runtimeStyles.initializationToastTitle,description:runtimeStyles.initializationToastDescription,closeButton:runtimeStyles.initializationToastClose}}}/>
     <header className={styles.header}>
-      <div><h1>Policies</h1><p>View policies created in Topology and manage table sharding. Other policy types remain configuration only.</p></div>
+      <div><h1>Policies</h1><p>Manage database policy connections and table deployments.</p></div>
       <div className={styles.actions}><Link className={styles.edit} href={topologyHref}><TopologyIcon />Edit in Topology</Link></div>
     </header>
     <div className={styles.tabs} role="tablist" aria-label="Policy categories">
@@ -71,14 +100,30 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
     {loadError && <div className={styles.error} role="alert">{loadError} <button onClick={() => void load()}>Reload policies</button></div>}
     {!ready ? !loadError && <PolicySkeleton/> : categories.map(({ id: categoryId, Icon, label, description }, index) => {
       const policies = graph.edges.filter(edge => edge.type === categoryId);
-      return <section key={categoryId} role="tabpanel" id={`${id}-panel-${categoryId}`} aria-labelledby={`${id}-tab-${categoryId}`} tabIndex={0} hidden={selected !== index} className={policies.length ? styles.list : styles.panel}>
+      return <section key={categoryId} role="tabpanel" id={`${id}-panel-${categoryId}`} aria-labelledby={`${id}-tab-${categoryId}`} tabIndex={0} hidden={selected !== index} className={policies.length || (categoryId==='routing'||categoryId==='resilience') ? styles.list : styles.panel}>
+        {categoryId==='resilience'&&<ResiliencePanel clusterId={clusterId} snapshot={replication} error={replicationError} refresh={refreshReplication} openReplication={()=>setSelected(1)}/>}
+        {categoryId==='routing'&&<article className={styles.draft}>
+          <h2>Automatic read routing</h2>
+          <p>Send a SELECT query to the source database through the gateway. Pollybase chooses a replica for that table using response time, current load and replication lag. Joins and strong reads stay on the source.</p>
+          {replicationError?<p role="alert">{replicationError}</p>:!replication?<p>Checking replication…</p>:<>
+            <dl className={styles.settings}>
+              <div><dt>Streaming tables</dt><dd>{replication.jobs.filter(job=>job.desired==="active"&&["streaming","awaiting-config"].includes(job.state)).length}</dd></div>
+              <div><dt>Maximum WAL backlog</dt><dd>1 MiB</dd></div>
+              <div><dt>Fallback</dt><dd>Source database</dd></div>
+            </dl>
+            {!replication.jobs.some(job=>job.desired==="active"&&["streaming","awaiting-config"].includes(job.state))&&<p>Reads currently use the source. To distribute reads, create a replication policy in Topology and start a table under Replication.</p>}
+          </>}
+          <p>For the latest committed data, send <code>{"\"consistency\": \"strong\""}</code> with the source database ID. Replica reads may lag behind writes.</p>
+          <Link href={topologyHref}>Customize routing in Topology</Link>
+        </article>}
         {policies.length ? policies.map(edge => <details key={edge.id} className={styles.draft}>
-          <summary className={styles.draftHeader}><span className={styles.icon} data-busy={['importing','rebalancing'].includes(live[edge.id]?.state??'')}><span className={styles.iconGlyph}><Icon size={20}/></span><span className={styles.iconSpinner}><MigrationSpinner size={20}/></span></span><span className={styles.policyTitle}><span>{edge.name}</span>{<span className={styles.badge}>{edge.draft||edge.type!=="sharding"?"Draft · Not deployed":live[edge.id]===undefined?"Checking runtime…":({none:"Draft · Not deployed",importing:"Preparing table…","needs-review":"Needs attention",rebalancing:"Live · Rebalancing",ready:"Legacy document collection","table-ready":"Active · Table sharding"})[live[edge.id].state]}</span>}</span><CaretDown aria-hidden="true" size={16} className={styles.caret}/></summary>
+          <summary className={styles.draftHeader}><span className={styles.icon} data-busy={['importing','rebalancing'].includes(live[edge.id]?.state??'')}><span className={styles.iconGlyph}><Icon size={20}/></span><span className={styles.iconSpinner}><MigrationSpinner size={20}/></span></span><span className={styles.policyTitle}><span>{edge.name}</span>{<span className={styles.badge}>{edge.type==="replication"?(replication?replicationPolicyState(replication.jobs,edge.id):"Loading replication…"):edge.type==="routing"&&!edge.draft?(policies.filter(p=>!p.draft&&p.source===edge.source).length>1?"Conflicting overrides · Source only":"Routing override"):edge.draft||edge.type!=="sharding"?"Draft · Not deployed":live[edge.id]===undefined?"Checking runtime…":({none:"Draft · Not deployed",importing:"Preparing table…","needs-review":"Needs attention",rebalancing:"Live · Rebalancing",ready:"Legacy document collection","table-ready":"Active · Table sharding"})[live[edge.id].state]}</span>}</span><CaretDown aria-hidden="true" size={16} className={styles.caret}/></summary>
           <div className={styles.endpoints}>{[...new Set([edge.source, edge.target,...edge.targets??[]])].map((nodeId, i) => { const node = nodes.find(item => item.id === nodeId); return <div key={nodeId}>{edge.type!=="sharding"&&i === 1 && <span aria-hidden="true">→</span>}<DatabaseProviderIcon adapter={node?.adapter ?? ""} size={18} /><strong>{node?.name ?? "Disconnected database"}</strong><small>{edge.type==="sharding"?"Member":i === 0 ? "Source" : "Target"}</small></div>; })}</div>
           {edge.description && <p>{edge.description}</p>}
           <dl className={styles.settings}>{Object.entries(edge.settings ?? {}).map(([key, value]) => <div key={key}><dt>{{ strategy: "Strategy", key: "Shard key", shards: "Planned databases", mode: "Mode", intervalSeconds: "Check interval (seconds)", failureThreshold: "Failure threshold", readWeight: "Read weight (%)" }[key] ?? key}</dt><dd>{String(value)}</dd></div>)}</dl>
+          {edge.type==="replication"&&!edge.draft&&<ReplicationRuntimePanel clusterId={clusterId} policy={edge} databases={nodes} snapshot={replication} error={replicationError} onRefresh={refreshReplication}/>}
           {edge.type==="sharding"&&!edge.draft&&<ShardingRuntimePanel clusterId={clusterId} policyId={edge.id} policyName={edge.name} policyNodes={[...new Set([edge.source,edge.target,...edge.targets??[]])]} strategy={edge.settings?.strategy??"hash"} databases={nodes} onStatus={onRuntime}/>}
-        </details>) : <><span className={styles.icon}><Icon size={20} /></span><div><h2>No {label.toLowerCase()} policies yet</h2><p>{description}</p></div>{compatiblePair ? <Link className={styles.primary} href={topologyHref}>Create in Topology</Link> : <><p>Connect two compatible database instances to create a policy.</p><Link className={styles.primary} href={databasesHref}>Connect database</Link></>}</>}
+        </details>) : (categoryId==="routing"||categoryId==="resilience")?null:<><span className={styles.icon}><Icon size={20} /></span><div><h2>No {label.toLowerCase()} policies yet</h2><p>{description}</p></div>{(categoryId==='replication'?nodes.filter(node=>!['mongo','pollybase'].includes(node.adapter)).length>=2:compatiblePair) ? <Link className={styles.primary} href={topologyHref}>Create in Topology</Link> : <><p>Connect two compatible database instances to create a policy.</p><Link className={styles.primary} href={databasesHref}>Connect database</Link></>}</>}
       </section>;
     })}
 

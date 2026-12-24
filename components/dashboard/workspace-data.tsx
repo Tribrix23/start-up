@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowsClockwise, CaretDown, Database, MagnifyingGlass, Trash, Plus } from "@phosphor-icons/react";
+import PollybaseRecords from "./pollybase-records";
 import DatabaseProviderIcon from "./database-provider-icon";
 import {databaseProviderLabels, type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import useExplorerSelection from "./use-explorer-selection";
@@ -238,6 +239,9 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection}:{notify
   const {rows,next,more}=mergePage(result?.items??[],group,sort,positions);
   const count=rows.length;
   const managed=result?.items.some(item=>item.value.managed);
+  const builtIn=group.sources.some(source=>source.adapter==="pollybase");
+  const [recordsOpen,setRecordsOpen]=useState(false);
+  const nativeSources=group.sources.filter(source=>source.adapter==="pollybase");
   const selectable=group.schema==="public"&&rows.every(r=>r.token);
   function change(target:number){
     select([]);
@@ -247,8 +251,9 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection}:{notify
   return <>
     <div className={styles.rowToolbar}>
     <FilterBar group={group} filters={filters} loading={!result} apply={next=>setQuery({page:0,filters:next,sort})}/>
-    <InsertMenu selectedCount={selected.length} onDelete={()=>show("delete")} databases={databases} selection={selection} managed={!!managed} group={group} cluster={cluster} addColumn={()=>show("add")} done={message=>{notify(message);setQuery({...query,page:0})}}/>
+    {builtIn?<button type="button" className={base.edit} aria-expanded={recordsOpen} onClick={()=>setRecordsOpen(open=>!open)}>{recordsOpen?"Close records":"Manage records"}</button>:<InsertMenu selectedCount={selected.length} onDelete={()=>show("delete")} databases={databases} selection={selection} managed={!!managed} group={group} cluster={cluster} addColumn={()=>show("add")} done={message=>{notify(message);setQuery({...query,page:0})}}/>}
     </div>
+    {recordsOpen&&nativeSources.map(source=><PollybaseRecords key={source.id} clusterId={cluster} databaseId={source.id} name={source.name} onChange={async()=>{setQuery({...query,page:0});refresh()}}/>)}
     {popup==="delete"&&<DeleteRows rows={selected.map(i=>rows[i])} group={group} cluster={cluster} close={()=>show(null)} done={message=>{
       show(null);notify(message);setQuery({...query,page:0});
     }}/>}
@@ -264,10 +269,10 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection}:{notify
           checked={count>0&&selected.length===count} onChange={e=>select(e.target.checked?rows.map((_,i)=>i):[])}/></th>
         <th>Database</th>{order.map(({c})=><th key={c.name} className={frozen===c.name?styles.frozen:undefined}>
           <ColumnMenu column={c} frozen={frozen===c.name} onFreeze={()=>{freeze(frozen===c.name?null:c.name);scroller.current?.scrollTo({left:0})}}
-            canEdit={group.schema==="public"&&!c.primary} onEdit={setEdit}
+            canEdit={!builtIn&&group.schema==="public"&&!c.primary} onEdit={setEdit}
             sort={sort} onSort={next=>setQuery({filters,page:0,sort:next})}/>
         </th>)}
-        <th className={styles.addCell}><button className={styles.plus} title={group.schema==="public"?"Add column":"Only public tables support column changes"} aria-label="Add column" disabled={!result||group.schema!=="public"} onClick={()=>show("add")}>+</button></th>
+        <th className={styles.addCell}><button className={styles.plus} title={group.schema==="public"?"Add column":"Only public tables support column changes"} aria-label="Add column" disabled={builtIn||!result||group.schema!=="public"} onClick={()=>show("add")}>+</button></th>
       </tr></thead><tbody>
         {rows.map(({source,row},i)=><tr key={source.id+":"+i} data-selected={selected.includes(i)}>
           <td className={styles.selectCell}><input type="checkbox" disabled={!selectable} aria-label={"Select row "+(i+1)+" from "+source.name} checked={selected.includes(i)} onChange={e=>select(e.target.checked?[...selected,i]:selected.filter(n=>n!==i))}/></td>
