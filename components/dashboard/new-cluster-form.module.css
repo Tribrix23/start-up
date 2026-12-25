@@ -44,3 +44,7 @@
 
 .row .passwordNotice { color: #92400e; background: #fffbeb; border-left: 2px solid #d97706; border-radius: 4px; padding: 8px 10px; }
 .passwordNotice code { font-family: var(--font-geist-mono), monospace; font-size: inherit; }
+
+.regionOption {display:flex;align-items:center;gap:9px;min-width:0;flex:1;}
+.regionOption img {display:block;flex-shrink:0;border-radius:2px;box-shadow:0 0 0 1px #0f172a1a;object-fit:cover;}
+.regionOption>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}

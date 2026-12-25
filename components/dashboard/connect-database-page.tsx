@@ -7,6 +7,7 @@ import { ArrowLeft, Eye, EyeSlash, Info, Network } from "@phosphor-icons/react";
 import styles from "./connect-database-page.module.css";
 import ManagedDatabaseForm from "./managed-database-form";
 import DatabaseProviderIcon from "./database-provider-icon";
+import { detectDatabaseRegion } from "@/lib/clusters/database-region";
 import { databaseProviderError } from "@/lib/clusters/database-provider";
 
 const adapters = [
@@ -28,10 +29,19 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
   const form = useRef<HTMLFormElement>(null);
   const uri = useRef<HTMLInputElement>(null);
   const password = useRef<HTMLInputElement>(null);
+  const host = useRef<HTMLInputElement>(null);
+  const [detectedRegion,setDetectedRegion]=useState<string|null>(null);
+  const [manualRegion,setManualRegion]=useState<string|null>(null);
+  function detectRegion(value:string,inputMode:number){
+    try{setDetectedRegion(detectDatabaseRegion(adapters[adapter].id,inputMode===0?new URL(value).hostname:value))}
+    catch{setDetectedRegion(null)}
+  }
+  function syncRegion(inputMode:number){detectRegion(inputMode===0?uri.current?.value??'':host.current?.value??'',inputMode)}
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   function selectAdapter(index: number) {
-    setAdapter(index); setStatus("");
+    setAdapter(index); setStatus("");setDetectedRegion(null);setManualRegion(null);
+    if(host.current)host.current.value="";
     setUriVisible(false); setPasswordVisible(false);
     if (uri.current) { uri.current.value = ""; uri.current.setCustomValidity(""); }
     if (password.current) password.current.value = "";
@@ -58,7 +68,7 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
       if (providerError) { setFailed(true); setStatus(providerError); return; }
     } catch { setFailed(true); setStatus('Enter a valid database hostname.'); return; }
     setBusy(true);setFailed(false);setStatus(action==='test'?'Testing authentication and certificate-verified TLS…':'Verifying and saving database…');
-    try{const response=await fetch(`/api/clusters/${clusterId}/databases${action==='test'?'/test':''}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not connect database.');setStatus(action==='test'?`Connection verified · ${result.version} · ${result.latencyMs} ms. Credentials have not been saved.`:'Database verified and securely saved.');if(action==='save'){if(uri.current)uri.current.value='';if(password.current)password.current.value='';router.push(databasesHref);router.refresh();}}
+    try{const response=await fetch(`/api/clusters/${clusterId}/databases${action==='test'?'/test':''}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not connect database.');if(manualRegion===null&&typeof result.region==='string')setDetectedRegion(result.region||null);setStatus(action==='test'?`Connection verified · ${result.version} · ${result.latencyMs} ms. Credentials have not been saved.`:'Database verified and securely saved.');if(action==='save'){if(uri.current)uri.current.value='';if(password.current)password.current.value='';router.push(databasesHref);router.refresh();}}
     catch(error){setFailed(true);setStatus((error as Error).message);}finally{setBusy(false);}
 
   }
@@ -70,24 +80,24 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
       <section className={styles.details} aria-labelledby={`${id}-details`}>
         <div className={styles.fields}>
           <h2 id={`${id}-details`}>2. Connection details</h2>
-          <div className={styles.identity}><label>Display name<input name="name" disabled={busy} required maxLength={63} placeholder="e.g. orders-primary-us-east" autoComplete="off" /></label><label>Region (optional)<input name="region" disabled={busy} maxLength={80} placeholder="e.g. us-east-1" autoComplete="off" /></label></div>
-          <div className={styles.tabs} role="tablist" aria-label="Connection input mode">{["Connection string", "Host & credentials"].map((label, index) => <button key={label} type="button" disabled={busy} role="tab" aria-selected={mode === index} tabIndex={mode === index ? 0 : -1} id={`${id}-tab-${index}`} aria-controls={`${id}-mode-${index}`} ref={node => { tabs.current[index] = node; }} onClick={() => { setMode(index); setUriVisible(false); setPasswordVisible(false); setStatus(""); }} onKeyDown={event => {
+          <div className={styles.identity}><label>Display name<input name="name" disabled={busy} required maxLength={63} placeholder="e.g. orders-primary-us-east" autoComplete="off" /></label><div className={styles.regionField}><label htmlFor={`${id}-region`}>Region (auto-detect)</label><input id={`${id}-region`} name="region" disabled={busy} maxLength={80} value={manualRegion??detectedRegion??''} onChange={event=>setManualRegion(event.target.value||null)} placeholder="Detected when available" autoComplete="off" aria-describedby={`${id}-region-help`}/><span id={`${id}-region-help`} className={styles.regionHint}>{manualRegion!==null?<>Using your region. <button type="button" disabled={busy} onClick={()=>setManualRegion(null)}>Use auto</button></>:detectedRegion?'Detected from hostname · editable':adapter===3?'Enter the Atlas region if known.':'Auto-filled when the endpoint identifies its region.'}</span></div></div>
+          <div className={styles.tabs} role="tablist" aria-label="Connection input mode">{["Connection string", "Host & credentials"].map((label, index) => <button key={label} type="button" disabled={busy} role="tab" aria-selected={mode === index} tabIndex={mode === index ? 0 : -1} id={`${id}-tab-${index}`} aria-controls={`${id}-mode-${index}`} ref={node => { tabs.current[index] = node; }} onClick={() => { setMode(index); syncRegion(index); setUriVisible(false); setPasswordVisible(false); setStatus(""); }} onKeyDown={event => {
             let next = index;
             if (event.key === "ArrowLeft" || event.key === "ArrowRight") next = 1 - index;
             else if (event.key === "Home") next = 0;
             else if (event.key === "End") next = 1;
             else return;
-            event.preventDefault(); setMode(next); setUriVisible(false); setPasswordVisible(false); setStatus(""); tabs.current[next]?.focus();
+            event.preventDefault(); setMode(next); syncRegion(next); setUriVisible(false); setPasswordVisible(false); setStatus(""); tabs.current[next]?.focus();
           }}>{label}</button>)}</div>
           <fieldset className={styles.mode} role="tabpanel" id={`${id}-mode-0`} aria-labelledby={`${id}-tab-0`} disabled={busy||mode !== 0} hidden={mode !== 0}>
             <label htmlFor={`${id}-uri`}>Connection URI</label>
             <div className={styles.secretField}>
-              <input ref={uri} id={`${id}-uri`} name="uri" type={uriVisible ? "text" : "password"} required maxLength={4096} autoComplete="off" spellCheck={false} placeholder={adapters[adapter].placeholder} onInput={event => event.currentTarget.setCustomValidity("")} />
+              <input ref={uri} id={`${id}-uri`} name="uri" type={uriVisible ? "text" : "password"} required maxLength={4096} autoComplete="off" spellCheck={false} placeholder={adapters[adapter].placeholder} onInput={event => {event.currentTarget.setCustomValidity("");detectRegion(event.currentTarget.value,0);}} />
               <button type="button" aria-label={uriVisible ? "Hide connection URI" : "Show connection URI"} aria-pressed={uriVisible} aria-controls={`${id}-uri`} onClick={() => setUriVisible(visible => !visible)}>{uriVisible ? <EyeSlash size={18} /> : <Eye size={18} />}</button>
             </div>
           </fieldset>
           <fieldset className={`${styles.mode} ${styles.parameters}`} role="tabpanel" id={`${id}-mode-1`} aria-labelledby={`${id}-tab-1`} disabled={busy||mode !== 1} hidden={mode !== 1}>
-            <label className={styles.host}>Host<input name="host" required maxLength={253} placeholder="db.internal.example.net" autoComplete="off" spellCheck={false} /></label>
+            <label className={styles.host}>Host<input ref={host} onInput={event=>detectRegion(event.currentTarget.value,1)} name="host" required maxLength={253} placeholder="db.internal.example.net" autoComplete="off" spellCheck={false} /></label>
             <label className={styles.port}>Port<input key={adapter} name="port" type="number" required min={1} max={65535} defaultValue={adapter === 3 ? 27017 : 5432} /></label>
             <label>Database<input name="database" required maxLength={128} placeholder={adapter === 3 ? "dbname" : "postgres"} autoComplete="off" /></label>
             <label>Username<input name="username" required maxLength={128} placeholder="pollybase_agent" autoComplete="off" /></label>

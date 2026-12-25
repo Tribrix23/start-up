@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CaretDown, Eye, EyeSlash } from "@phosphor-icons/react";
 import { useDashboard } from "./dashboard-shell";
@@ -11,6 +12,11 @@ import BlueprintPreview from "./blueprint-preview";
 import { ClusterBlueprints } from "./cluster-dashboard";
 import RoundedSelect from './rounded-select';
 import styles from "./new-cluster-form.module.css";
+
+const regionFlags:Record<string,string>={
+  'ap-northeast-1':'jp','ap-northeast-2':'kr','ap-southeast-1':'sg','ap-southeast-2':'au',
+  'us-east-1':'us','us-west-2':'us','eu-west-1':'ie','eu-central-1':'de'
+};
 
 export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint }) {
   const { userId, addDraft } = useDashboard();
@@ -57,7 +63,7 @@ export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint })
       {blueprint && <BlueprintPreview blueprint={blueprint} />}
       <div className={styles.row}><label htmlFor="new-cluster-name">Name</label><div><input id="new-cluster-name" name="name" defaultValue={blueprint?.defaultName ?? "prod-core-infra"} required minLength={2} maxLength={63} pattern="[a-zA-Z0-9][a-zA-Z0-9 _\-]{1,62}" autoComplete="off" aria-describedby="cluster-name-help" /><p id="cluster-name-help">What’s the name of your cluster or team? You can change this later.</p></div></div>
       <div className={styles.row}><label htmlFor="new-cluster-plan">Plan</label><div><select id="new-cluster-plan" name="plan" defaultValue="Developer" aria-describedby="cluster-plan-help">{clusterPlans.map(plan => <option key={plan.value} value={plan.value}>{plan.label}</option>)}</select><p id="cluster-plan-help">Developer is active for free. Paid selections are saved as requests until billing is available. <Link href="/pricing" scroll={false}>Learn more</Link>.</p></div></div>
-      <div className={styles.row}><label htmlFor="new-cluster-region">Region</label><div><RoundedSelect id="new-cluster-region" aria-label="Cluster region" value={region} onChange={event=>setRegion(event.target.value)} disabled={!regionData?.defaultRegion}><option value="auto">Auto</option>{regionData?.regions.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</RoundedSelect><p>{regionError||'PollyDB partitions inherit this cluster region. Only deployed regions are available.'}</p></div></div>
+      <div className={styles.row}><label htmlFor="new-cluster-region">Region</label><div><RoundedSelect renderOption={(value,label)=><span className={styles.regionOption}><Image src={`/flags/${regionFlags[value]??'auto'}.svg`} width={20} height={14} alt="" aria-hidden="true"/><span>{label}</span></span>} id="new-cluster-region" aria-label="Cluster region" value={region} onChange={event=>setRegion(event.target.value)} disabled={!regionData?.defaultRegion}><option value="auto">Auto</option>{regionData?.regions.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</RoundedSelect><p>{regionError||'PollyDB partitions inherit this cluster region. Only deployed regions are available.'}</p></div></div>
       <div className={styles.row}><label htmlFor="new-cluster-password">Password</label><div><div className={styles.password}><input ref={password} id="new-cluster-password" type={visible ? "text" : "password"} placeholder="Enter a strong cluster password" autoComplete="new-password" minLength={12} maxLength={128} required onInput={event => setHasSpecialCharacters(/[^a-zA-Z0-9]/.test(event.currentTarget.value))} aria-describedby={hasSpecialCharacters ? "cluster-password-help cluster-password-special" : "cluster-password-help"} /><button type="button" aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeSlash size={18} /> : <Eye size={18} />}</button></div><p id="cluster-password-help">Used to authenticate control-plane connections and VPC agents.</p>{hasSpecialCharacters && <p id="cluster-password-special" className={styles.passwordNotice} role="status">Special characters such as <code>{"'@'"}</code> and <code>{"'/'"}</code> need URL encoding when used in a connection URI. Keep your original password for authentication.</p>}</div></div>
       <section className={styles.optional}><button type="button" className={styles.disclosure} aria-expanded={expanded} aria-controls="cluster-context" onClick={() => setExpanded(!expanded)}>HELP IMPROVE POLLYBASE<CaretDown size={14} className={expanded ? styles.rotated : ""} /></button><p>Optional questions to tailor topology defaults and onboarding</p>
         <div id="cluster-context" hidden={!expanded} className={styles.context}>

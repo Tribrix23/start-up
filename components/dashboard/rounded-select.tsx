@@ -13,7 +13,7 @@ function flatten(children:ReactNode,group?:string):Option[]{
     return flatten(el.props.children,el.type==='optgroup'?el.props.label:group);
   });
 }
-export default function RoundedSelect({children,value,defaultValue,name,onChange,disabled,id,"aria-label":ariaLabel,"aria-labelledby":ariaLabelledby}:SelectHTMLAttributes<HTMLSelectElement>){
+export default function RoundedSelect({children,value,defaultValue,name,onChange,disabled,id,"aria-label":ariaLabel,"aria-labelledby":ariaLabelledby,renderOption}:SelectHTMLAttributes<HTMLSelectElement>&{renderOption?:(value:string,label:ReactNode)=>ReactNode}){
   const menuId=useId();
   const options=flatten(children);
   const [local,setLocal]=useState(String(defaultValue??options[0]?.value??""));
@@ -58,7 +58,7 @@ export default function RoundedSelect({children,value,defaultValue,name,onChange
         position();
         p.showPopover();p.querySelector<HTMLElement>('[aria-selected="true"]:not(:disabled),button:not(:disabled)')?.focus({preventScroll:true});
       }}>
-      <span>{options.find(o=>o.value===current)?.label??"Choose an option"}</span><CaretDown size={14}/>
+      <span>{renderOption?renderOption(current,options.find(o=>o.value===current)?.label??"Choose an option"):options.find(o=>o.value===current)?.label??"Choose an option"}</span><CaretDown size={14}/>
     </button>
     <div ref={pop} id={menuId} aria-label={ariaLabel} aria-labelledby={ariaLabelledby} popover="auto" role="listbox" className={styles.selectMenu} onToggle={e=>setOpen(e.currentTarget.matches(":popover-open"))}
       onKeyDown={e=>{
@@ -68,7 +68,7 @@ export default function RoundedSelect({children,value,defaultValue,name,onChange
         if(e.key==="Home"){e.preventDefault();items[0]?.focus()}
         if(e.key==="End"){e.preventDefault();items.at(-1)?.focus()}
       }}>
-      {options.map((o,i)=><Fragment key={o.value+":"+i}>{o.group&&o.group!==options[i-1]?.group&&<span role="presentation" className={styles.selectGroup}>{o.group}</span>}<button type="button" role="option" aria-selected={o.value===current} disabled={o.disabled} onClick={()=>choose(o.value)}>{o.label}{o.value===current&&<Check size={14}/>}</button></Fragment>)}
+      {options.map((o,i)=><Fragment key={o.value+":"+i}>{o.group&&o.group!==options[i-1]?.group&&<span role="presentation" className={styles.selectGroup}>{o.group}</span>}<button type="button" role="option" aria-selected={o.value===current} disabled={o.disabled} onClick={()=>choose(o.value)}>{renderOption?renderOption(o.value,o.label):o.label}{o.value===current&&<Check size={14}/>}</button></Fragment>)}
     </div>
   </span>;
 }
