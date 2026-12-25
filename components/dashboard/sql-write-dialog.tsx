@@ -10,7 +10,7 @@ import RoundedSelect from "./rounded-select";
 import base from "./workspace-policies.module.css";
 import styles from "./explorer-actions.module.css";
 
-type Preview={plan:{Action:string;Schema:string;Table:string;Column:string};managed:boolean;policy:string};
+type Preview={plan:{Action:string;Schema:string;Table:string;Column:string;Object?:string};managed:boolean;policy:string};
 export default function SQLWriteDialog({sql,cluster,selected,databases,close,done}:{sql:string;cluster:string;selected:Source[];databases:Source[];close:()=>void;done:(summary:string)=>void}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [preview,setPreview]=useState<Preview|null>(null),[graph,setGraph]=useState<TopologyGraph|null>(null);
@@ -35,7 +35,8 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
   return ()=>ctrl.abort();
  },[sql,cluster,selected]);
  const creating=preview?.plan.Action==="create";
- const targets=graph?(creating?createTableTargets(graph,selected):schemaTargets(graph,selected,databases)):[];
+ const setup=!!preview&&['index','function','trigger'].includes(preview.plan.Action);
+ const targets=graph?(setup?createTableTargets(graph,selected).filter(t=>!t.policy):creating?createTableTargets(graph,selected):schemaTargets(graph,selected,databases)):[];
  const chosen=targets.find(t=>t.id===scope)??(targets.length===1?targets[0]:undefined);
  const members=chosen?.members??[];
  const schemaChange=!!preview&&["create","add","drop","rename"].includes(preview.plan.Action);
@@ -65,7 +66,7 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
     <pre className={styles.sqlPreview}><SQLCode sql={sql}/></pre>
     {!preview&&!error&&<p role="status">Checking statement and targets…</p>}
     {preview&&<>
-      <strong>{preview.plan.Action.toUpperCase()} · {preview.plan.Schema}.{preview.plan.Table}</strong>
+      <strong>{preview.plan.Action.toUpperCase()} · {preview.plan.Schema}.{preview.plan.Table||preview.plan.Object}</strong>
       <label>Apply to<RoundedSelect value={chosen?.id??""} onChange={e=>{setScope(e.target.value);setDatabase("");confirm("");setError("")}}>
        <option value="" disabled>Choose policy or database</option>
        {targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}

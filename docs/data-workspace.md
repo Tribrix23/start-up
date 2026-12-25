@@ -43,9 +43,14 @@ are selected and executed individually.
 path as New table. Choose one selected database or a complete available policy.
 Definitions support up to 32 columns, inline primary/unique/not-null constraints,
 the supported Explorer types plus `varchar(n)`, literal defaults, `now()` and
-`gen_random_uuid()`. Arbitrary expressions, table-level constraints, references,
+`gen_random_uuid()`. Inline `CHECK (column IN ('value', ...))` accepts up to 100
+string values. Inline `REFERENCES public.table(column)` supports ON DELETE and
+ON UPDATE actions; the referenced table must exist on each target, or reference
+the new table itself. References to policy-managed tables must be added through
+Explorer's coordinated foreign-key flow after creation.
+Arbitrary expressions, table-level constraints,
 `CREATE TABLE AS`, and extension installation are not accepted by this grammar.
-Add foreign keys through Explorer after creation. Run `CREATE EXTENSION` in the
+Run `CREATE EXTENSION` in the
 provider's SQL console; PostgreSQL 13+ includes `gen_random_uuid()` without
 requiring pgcrypto.
 
@@ -53,3 +58,17 @@ Confirmation requires typing RUN and is bound to the exact reviewed SQL.
 `IF NOT EXISTS` skips existing tables without changing or validating their
 structure. A multi-database interruption can leave some targets completed;
 refresh each target before retrying. Deploy the updated API alongside the UI.
+
+Standalone database setup also supports named `CREATE [UNIQUE] INDEX [IF NOT
+EXISTS] ... ON public.table(column, ...)`, and `INSERT ... VALUES ... ON CONFLICT
+(column, ...) DO NOTHING`. Conflict inserts report the number actually inserted.
+These operations retain ownership, confirmation, timeout and transaction checks.
+
+For automatic timestamps, the SQL editor accepts a zero-argument public PL/pgSQL
+trigger function whose body sets `NEW.updated_at = now()` and returns `NEW`, plus
+`CREATE TRIGGER ... BEFORE UPDATE ON public.table FOR EACH ROW EXECUTE FUNCTION
+public.function()`. The server rebuilds the function with invoker permissions and
+a fixed search path, and verifies its body before attaching a trigger. Arbitrary
+function bodies, security-definer functions, index expressions and other trigger
+events are not supported by this setup path. Setup targets one database; table
+operations on sharded data continue through coordinated policy operations.
