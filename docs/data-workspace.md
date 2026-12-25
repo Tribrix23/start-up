@@ -1,5 +1,12 @@
 # Data Workspace selection and table creation
 
+The schema picker loads accessible schema names independently of the table list.
+An empty `public` schema remains selectable and shows a zero table count; selecting
+it does not jump to a populated system schema. Schema discovery respects the
+connection role's USAGE permissions and excludes PostgreSQL and Pollybase internal
+schemas. This lists existing schemas; it does not create schemas or grant access.
+Built-in PollyDB exposes its owner-scoped virtual `public` catalog only.
+
 Explorer remembers the selected schema/table in browser storage per cluster.
 The preference also records its schema signature to distinguish same-name table
 variants, but schema/name remains the fallback identity after column changes.

@@ -168,3 +168,7 @@
 .editorDialog .primary:disabled{opacity:.5;cursor:not-allowed;}
 
 .viewport {cursor:url("/cursors/canvas-pointer.svg") 4 3,default;}
+
+.saveToast[data-type=error] {background:#b91c1c;border-color:#991b1b;box-shadow:0 5px 18px #7f1d1d24;align-items:flex-start;}
+.saveToast[data-type=error] .saveToastDescription {white-space:normal;overflow:visible;overflow-wrap:anywhere;}
+.saveToast[data-type=error] [data-button] {color:#fff;background:#ffffff20;border:1px solid #ffffff60;border-radius:5px;padding:5px 8px;font-size:12px;cursor:pointer;}

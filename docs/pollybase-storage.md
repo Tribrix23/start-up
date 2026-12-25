@@ -2,6 +2,12 @@
 
 Choose **Pollybase** on Connect database to allocate built-in storage in the same PollyDB service used by private backups. No additional hosting provider or connection string is needed.
 
+With [isolated PollyDB storage](isolated-pollydb.md), each partition uses its own
+PostgreSQL database and restricted role on the existing RDS instance. Ready
+isolated partitions can shard real public tables together with external PostgreSQL.
+Legacy shared partitions remain undeployed plans until an operator migrates them.
+No control-plane credentials are used as customer database credentials.
+
 The allowance is shared across the entire account, including all clusters:
 
 `available = plan storage − private backup bytes − Pollybase database allocations`
@@ -20,7 +26,7 @@ Custom tables have generated physical names in a private schema. The owner-scope
 
 Row triggers count serialized row bytes against the existing partition allocation, including all custom tables and built-in records. Column changes recalculate logical row usage in the same transaction; shrinking a partition cannot go below this combined usage. Each partition currently permits up to 100 custom tables, with 1–32 columns per table and 100 rows per insert request. Deleting a partition or account drops its physical custom tables transactionally. Deployment requires a backend restart to apply the embedded schema migration, followed by the matching frontend release.
 
-Custom tables currently use the Explorer operations above, not arbitrary SQL DDL or SQL writes. Cross-partition foreign keys, external replication/sharding policies and direct PostgreSQL connections remain unavailable. The existing PollyDB backup format covers the built-in records table; it does not yet back up custom tables. Run `node scripts/managed-tables-http.cjs` for disposable local integration coverage of creation, CRUD, SQL reads, schema changes, storage limits, isolation and physical cleanup.
+Legacy shared partitions use the Explorer operations above. Ready isolated partitions also use the PostgreSQL table gateway and sharding runtime. Direct database credentials are not exposed to clients. Portable partition backups include records and supported custom tables; partitions containing shard-runtime data require full RDS recovery and refuse partial partition snapshots. Run `node scripts/managed-tables-http.cjs` for disposable local integration coverage of creation, CRUD, SQL reads, schema changes, storage limits, isolation and physical cleanup.
 
 No account/session database credentials are copied into customer connections or exposed to clients. Internal connections use the `pollybase` adapter; external database dialers reject it. Queries compile against the virtual records table and execute through a tenant-filtered CTE, with a statement timeout and result limits. Service tables are never part of the customer's SQL catalog. Writes use dedicated parameterized APIs.
 
@@ -64,7 +70,7 @@ The local HTTP regression test is `node scripts/pollydb-backup-http.cjs`. It use
 
 ## Isolation verification
 
-`node scripts/managed-tables-http.cjs` uses two disposable users and separate partitions. It verifies that another user's authenticated session receives 404 for both Explorer and the records API, a sibling partition cannot see the first partition's rows, service-table SQL is rejected by the tenant catalog, and a PostgreSQL role without ownership sees no rows under RLS. Custom tables have separate generated physical relations; metadata and records remain owner scoped. This is logical isolation in the shared service database, not a separate PostgreSQL instance per account. These local checks do not establish the security of an independently deployed version or its infrastructure configuration.
+`node scripts/managed-tables-http.cjs` uses two disposable users and separate partitions. It verifies that another user's authenticated session receives 404 for both Explorer and the records API, a sibling partition cannot see the first partition's rows, service-table SQL is rejected by the tenant catalog, and a PostgreSQL role without ownership sees no rows under RLS. Custom tables have separate generated physical relations; metadata and records remain owner scoped. Legacy storage uses logical isolation in the shared service database. The isolated storage adapter uses a separate database and restricted role per partition on the same RDS instance. These local checks do not establish the security of an independently deployed version or its infrastructure configuration.
 
 ## Regional stores
 

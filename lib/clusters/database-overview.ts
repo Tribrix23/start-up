@@ -2,6 +2,7 @@ export type RegisteredDatabase = {
   id: string;
   name: string;
   adapter: string;
+  pollydbIsolation?: "shared" | "queued" | "failed" | "ready";
   region: string;
   host: string;
   database: string;

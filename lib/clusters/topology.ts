@@ -1,8 +1,8 @@
 export type TopologyPoint = { x: number; y: number };
-export type PolicySettings = { strategy?: string; key?: string; shards?: number; mode?: string; intervalSeconds?: number; failureThreshold?: number; readWeight?: number; rangeBoundaries?: string; timeInterval?: string };
+export type PolicySettings = { strategy?: string; key?: string; keyMode?: 'auto'; shards?: number; mode?: string; intervalSeconds?: number; failureThreshold?: number; readWeight?: number; rangeBoundaries?: string; timeInterval?: string };
 export function defaultPolicySettings(type: string): PolicySettings {
   switch(type) {
-    case 'sharding': return {strategy:'hash',key:'id',shards:2};
+    case 'sharding': return {strategy:'hash',keyMode:'auto',shards:2};
     case 'replication': return {mode:'asynchronous'};
     case 'routing': return {strategy:'read-preferred',readWeight:100};
     case 'resilience': return {mode:'manual',intervalSeconds:30,failureThreshold:3};
@@ -28,7 +28,9 @@ export function policyConfigurationSignature(edge:TopologyEdge):string {
   const members=policyDatabaseIDs(edge).sort();
   const settings={...defaultPolicySettings(edge.type),...edge.settings};
   if(edge.type==='sharding'){
-    settings.strategy??='hash';settings.key=settings.key?.trim()||'id';settings.shards=Math.max(2,members.length);
+    settings.strategy??='hash';settings.shards=Math.max(2,members.length);
+    if(edge.settings?.keyMode==='auto'){settings.keyMode='auto';delete settings.key;}
+    else{delete settings.keyMode;settings.key=edge.settings?.key?.trim()||'id';}
     if(settings.strategy!=='range')delete settings.rangeBoundaries;
     else settings.rangeBoundaries=settings.rangeBoundaries?.split(',').map(value=>value.trim()).join(',');
     if(settings.strategy!=='time')delete settings.timeInterval;

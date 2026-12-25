@@ -378,7 +378,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
               <div className="dialog-icon"><GridFour size={24} /></div>
               <h2>{selection?.plan ?? "Enterprise"} inquiries</h2>
               <p>Paid plans are not available for activation yet. Contact us about {selection?.plan ?? "Enterprise"}{selection?.billing ? ` with ${selection.billing} billing` : ""}, or return to pricing and start free with Developer.</p>
-              <a className="button button-primary" href={`mailto:${legalDocuments.terms.contactEmail}?subject=${encodeURIComponent(`Pollybase ${selection?.plan ?? "Enterprise"} inquiry`)}`}>Contact sales <ArrowRight size={15} /></a>
+              <a className="button button-primary" href={`mailto:${legalDocuments.terms.contactEmail}?subject=${encodeURIComponent(`Pollybase ${selection?.plan ?? "Enterprise"} inquiry`)}`}>Contact us <ArrowRight size={15} /></a>
               <button className="button" onClick={() => dialog.current?.close()}>Back to plans</button>
             </>
           ) : (

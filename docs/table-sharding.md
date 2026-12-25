@@ -9,10 +9,18 @@ Relational rows are not stored in `pollybase_shards.records`.
 ## Setup and migration
 
 1. Connect at least two independent PostgreSQL databases to a saved sharding
-   policy. Set the policy's shard key to an actual NOT NULL table column.
+   policy. New policies use Pollybase-managed routing: hash sharding automatically
+   detects the selected table's real primary key, regardless of its column name.
+   Pollybase does not add or rename a column. Existing policies retain their saved
+   routing field; live routing cannot be changed in place.
 2. Choose the source database and table in **Set up table sharding**. Choose one
    copy to distribute rows without a mirror, or multiple copies for mirroring.
    With two members and two copies, both members store every row.
+   For range or time policies, choose an existing routing column from the table
+   dropdown: a NOT NULL integer/numeric column for ranges, or a NOT NULL date or
+   timestamp-with-timezone column for time. The server validates it before migration.
+   Hash policies need no manual routing-column entry. Applications still supply the
+   actual primary-key value when creating records; this does not generate row IDs.
 3. Confirm a maintenance window and application cutover. The worker validates
    destinations, freezes source writes using a statement trigger, preserves the original, and
    publishes fenced same-named tables before copying typed rows into them.
@@ -180,3 +188,13 @@ When another database is connected to a policy but is absent from the selected t
 A move copies and verifies the destination before switching the bucket's owners. A durable cleanup queue then removes that bucket's rows and applied markers from retired **public** tables promptly. It refuses to delete from an active owner and serializes with writers through the bucket lock. Only private immutable history waits for the one-hour grace, allowing reads that began before cutover to finish. Failed cleanup retries leave progress visible. With one copy, completed public cleanup leaves each live key on exactly one current shard; multiple configured copies intentionally mirror rows. Original migration backups remain separate frozen private relations.
 
 Progress is presented once per policy. ETA is always labeled: a dash means an estimate is not yet supported by enough samples, while a numeric estimate is retained between polls. Initial copying uses measured row throughput; rebalance uses changed-bucket throughput rather than a fabricated time.
+
+## PollyDB members
+
+Ready [isolated PollyDB partitions](isolated-pollydb.md) can participate alongside external PostgreSQL. Legacy shared partitions must be migrated first. Isolation creates a database and restricted role on the existing RDS instance; it does not allocate dedicated compute or another RDS instance. Migration copies, retained originals, and typed history count toward each partition’s allocation.
+
+## Table allowance
+
+Developer accounts can shard up to **2 tables**, Pro **5**, Business Basic **7**, and Business Pro **9**. Enterprise includes **10 tables by default**, with a private subscription override for negotiated limits; contact us for Enterprise pricing. This account allowance is shared across clusters and policies, including existing collection reservations and native SQL sharding jobs. Concurrent creation is checked under the account lock. Existing tables remain manageable when the allowance is full.
+
+Use **Add table** in the sharded tables section, then select a source database, table, and copy count. Table buttons switch the displayed runtime without changing other tables. The usage indicator comes from the backend and updates after creation. Initializing an existing table on changed connections does not consume another table slot.

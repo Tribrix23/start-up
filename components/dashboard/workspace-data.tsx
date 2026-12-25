@@ -121,7 +121,7 @@ export default function WorkspaceData({clusterId, databases, databasesHref}: Pro
 }
 
 function Explorer({notify,refresh,revision,selection,cluster,empty,databases,databasesHref}:Omit<Props,"clusterId">&{notify:(message:string)=>void;refresh:()=>void;revision:number;selection:string;cluster:string;empty:React.ReactNode}) {
-  const [loaded,setCatalog]=useState<{revision:number;selection:string;groups:Group[]; errors:string[]}|null>(null);
+  const [loaded,setCatalog]=useState<{revision:number;selection:string;groups:Group[];schemas:string[];errors:string[]}|null>(null);
   const catalog=loaded?.revision===revision&&loaded.selection===selection?loaded:null;
   const [filter,setFilter]=useState("");
   const [remembered,remember,tableSelectionReady]=useExplorerSelection('pollybase:explorer:table:'+cluster,[],false);
@@ -158,29 +158,29 @@ function Explorer({notify,refresh,revision,selection,cluster,empty,databases,dat
   useEffect(()=>{
     const controller=new AbortController();
     const sources: Source[]=JSON.parse(selection);
-    void collect(sources, db=>read<Table[]>(cluster,db.id,{},controller.signal),controller.signal).then(({items,errors})=>{
-      if(!controller.signal.aborted) setCatalog({revision,selection,groups:groupTables(items.map(({source,value})=>({source,tables:value}))),errors});
+    void collect(sources, db=>read<{tables:Table[];schemas:string[]}>(cluster,db.id,{catalog:true},controller.signal),controller.signal).then(({items,errors})=>{
+      if(!controller.signal.aborted) setCatalog({revision,selection,groups:groupTables(items.map(({source,value})=>({source,tables:value.tables}))),schemas:[...new Set(items.flatMap(({value})=>value.schemas))],errors});
     });
     return ()=>controller.abort();
   },[cluster,selection,revision]);
 
   const groups=catalog?.groups??[];
   const pending=pendingTables.filter(item=>item.selection===selection&&item.revision===revision);
-  const schemas=[...new Set([...groups.map(t=>t.schema),...pending.map(t=>t.schema)])];
-  const table=tableSelectionReady?resolveExplorerTable(groups,remembered,!!catalog&&!catalog.errors.length):undefined;
+  const schemas=[...new Set([...(catalog?.schemas??[]),...groups.map(t=>t.schema),...pending.map(t=>t.schema)])].sort((a,b)=>a==='public'?-1:b==='public'?1:a.localeCompare(b));
+  const table=tableSelectionReady?resolveExplorerTable(groups,remembered,!!catalog&&!catalog.errors.length,schemas):undefined;
   const current=table?.schema??(schemas.includes(remembered[0])?remembered[0]:schemas.includes("public")?"public":schemas[0]);
   const rememberedValue=JSON.stringify(remembered);
   useEffect(()=>{if(!tableSelectionReady||!catalog||catalog.errors.length||selection==='[]')return;
-    const next=table?[table.schema,table.name,table.key]:[];
+    const next=table?[table.schema,table.name,table.key]:current?[current,'','']:[];
     if(JSON.stringify(next)!==rememberedValue)remember(next);
-  },[tableSelectionReady,catalog,table,remember,rememberedValue,selection]);
+  },[tableSelectionReady,catalog,table,current,remember,rememberedValue,selection]);
   const visible=groups.filter(t=>t.schema===current && (t.schema+"."+t.name+" "+t.sources.map(s=>s.name).join(" ")).toLowerCase().includes(filter.trim().toLowerCase()));
   const entries=[...visible.map(table=>({name:table.name,table,pending:undefined as PendingTable|undefined})),...pending.filter(item=>item.schema===current&&item.name.toLowerCase().includes(filter.trim().toLowerCase())).map(item=>({name:item.name,table:undefined as Group|undefined,pending:item}))].sort((a,b)=>a.name.localeCompare(b.name));
 
-  const placeholder=remembered[1]&&catalog?.errors.length&&!table?"Could not verify the selected table. Retry loading tables.":selection==="[]"?empty:!groups.length?(catalog?.errors.length?"Could not load tables from the selected databases.":"No readable tables found."):"No matching tables.";
+  const placeholder=remembered[1]&&catalog?.errors.length&&!table?"Could not verify the selected table. Retry loading tables.":selection==="[]"?empty:catalog?.errors.length&&!groups.length?"Could not load tables from the selected databases.":current&&!groups.some(group=>group.schema===current)?`No readable tables in ${current} yet. Create a table or check this connection’s permissions.`:!groups.length?"No readable tables found.":"No matching tables.";
   const panel=(view:string)=> <div className={styles.body}>
     {!!catalog?.errors.length&&<div role="alert" className={styles.warning}>{catalog.errors.join(" · ")}</div>}
-    {groups.length>0||pending.length>0?<div className={styles.layout}>
+    {schemas.length>0||groups.length>0||pending.length>0?<div className={styles.layout}>
       <aside>
         <div className={styles.schemaTools}><SchemaPicker schemas={schemas} current={current} groups={groups} onChange={name=>{remember([name,"",""]);setFilter("")}}/><button type="button" className={styles.newTableButton+" "+motion.trigger} aria-label="New table" title="New table" onClick={()=>setCreating(true)}><span className={styles.newTableGlyph}><NavigationIcon name="data" size={18}/><Plus size={10}/></span></button></div>
         <label><MagnifyingGlass size={15}/><input type="search" aria-label="Filter tables" placeholder="Filter tables…" value={filter} onChange={e=>setFilter(e.target.value)}/></label>

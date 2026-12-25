@@ -41,7 +41,7 @@ export default function PricingPage({ onboarding = false, onStartFree, pending =
             </div>
             <p className={styles.description}>{plan.description}</p>
             <div className={styles.price} aria-live="polite">
-              <strong>{plan.price ? `$${plan.price[billing]}` : "Custom"}</strong>
+              <strong>{plan.price ? `$${plan.price[billing]}` : "Contact us"}</strong>
               {billing === "annual" && plan.price && plan.price.monthly > plan.price.annual && (
                 <s className={styles.originalPrice}>${plan.price.monthly}</s>
               )}

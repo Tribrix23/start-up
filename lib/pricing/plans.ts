@@ -4,32 +4,32 @@ export type BusinessTier = "basic" | "pro";
 export const developer = {
   name: "Developer", description: "For solo engineers testing multi-provider clusters.",
   price: { monthly: 0, annual: 0 }, action: "Start free",
-  features: ["2 clusters · 2 connected databases", "1 sharded table · 1 active topology", "2 active automations", "1.5 GB shared database & backup storage · 1 retained backup", "Migrations not included", "Community support"],
+  features: ["2 clusters · 2 connected databases", "2 sharded tables · 1 active topology", "2 active automations", "1.5 GB shared database & backup storage · 1 retained backup", "Migrations not included", "Community support"],
 };
 
 export const pro = {
   name: "Pro", description: "Everything in Developer, plus migrations and production scale.",
   price: { monthly: 22, annual: 20 }, action: "Start 7-day trial",
-  features: ["Everything in Developer, plus", "4 clusters · 15 connected databases", "3 sharded tables · 5 active topologies", "2 tables per migration · 1 retained backup · 3 GB storage", "4 active automations", "Sync replication & lag alerts"],
+  features: ["Everything in Developer, plus", "4 clusters · 15 connected databases", "5 sharded tables · 5 active topologies", "2 tables per migration · 1 retained backup · 3 GB storage", "4 active automations", "Sync replication & lag alerts"],
 };
 
 export const business = {
   basic: {
     name: "Business Basic", description: "Everything in Pro, with faster sharding and account sharing.",
     price: { monthly: 49, annual: 44 }, action: "Choose Business Basic",
-    features: ["Everything in Pro, plus", "8 clusters · 30 connected databases", "6 sharded tables · 10 active topologies", "4 tables per migration · 2 retained backups · 6 GB storage", "8 active automations · faster sharding", "Share with 1 account (+ paid seats)"],
+    features: ["Everything in Pro, plus", "8 clusters · 30 connected databases", "7 sharded tables · 10 active topologies", "4 tables per migration · 2 retained backups · 6 GB storage", "8 active automations · faster sharding", "Share with 1 account (+ paid seats)"],
   },
   pro: {
     name: "Business Pro", description: "More capacity for growing teams, with priority support during business hours.",
     price: { monthly: 200, annual: 180 }, action: "Choose Business Pro",
-    features: ["16 clusters · 60 connected databases", "12 sharded tables · 20 active topologies", "8 tables per migration · 4 retained backups · 12 GB storage", "16 active automations", "AI integration with higher token limits", "Priority business-hours support · 2 free team seats"],
+    features: ["16 clusters · 60 connected databases", "9 sharded tables · 20 active topologies", "8 tables per migration · 4 retained backups · 12 GB storage", "16 active automations", "AI integration with higher token limits", "Priority business-hours support · 2 free team seats"],
   },
 } satisfies Record<BusinessTier, typeof pro>;
 
 export const enterprise = {
   name: "Enterprise", description: "For regulated teams needing VPC isolation and SLAs.",
-  price: null, action: "Contact sales",
-  features: ["Custom cluster & database limits", "Custom sharding, migration & backup limits", "Custom automation capacity", "Private VPC & mTLS enforcement", "99.99% uptime SLA", "Dedicated DBRE channel"],
+  price: null, action: "Contact us",
+  features: ["Custom cluster & database limits", "10 sharded tables by default · custom limits available", "Custom automation capacity", "Private VPC & mTLS enforcement", "99.99% uptime SLA", "Dedicated DBRE channel"],
 };
 
 export const comparison = [
@@ -37,7 +37,7 @@ export const comparison = [
     ["Clusters", "2", "4", "8", "16", "Custom"],
     ["Connected databases", "2", "15", "30", "60", "Custom"],
     ["Active topologies", "1", "5", "10", "20", "Custom"],
-    ["Sharded tables", "1 table", "3 tables", "6 tables", "12 tables", "Custom"],
+    ["Sharded tables", "2 tables", "5 tables", "7 tables", "9 tables", "10 by default · Contact us"],
     ["Sharding & placement", "Included", "Included", "Faster sharding", "Faster sharding", "Dedicated"],
     ["Multi-provider federation", "—", "Included", "Included", "Included", "Included"],
   ] },

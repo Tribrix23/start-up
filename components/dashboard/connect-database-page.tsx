@@ -7,6 +7,7 @@ import { ArrowLeft, Eye, EyeSlash, Info, Network } from "@phosphor-icons/react";
 import styles from "./connect-database-page.module.css";
 import ManagedDatabaseForm from "./managed-database-form";
 import DatabaseProviderIcon from "./database-provider-icon";
+import { databaseProviderError } from "@/lib/clusters/database-provider";
 
 const adapters = [
   { id: "postgres", name: "PostgreSQL / AWS RDS", detail: "PostgreSQL · Verified TLS", placeholder: "postgresql://user:password@rds-host:5432/dbname?sslmode=require" },
@@ -44,11 +45,18 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
         if(adapter===3){if(!/^mongodb(?:\+srv)?:\/\/[^/]+\/[^?]+/.test(uri.current.value))throw new Error("invalid");}
         else{const parsed=new URL(uri.current.value);if(!["postgres:","postgresql:"].includes(parsed.protocol)||!parsed.hostname)throw new Error("invalid");}
       } catch {
-        uri.current.setCustomValidity(adapter === 3 ? "Enter a MongoDB connection URI with a valid host." : "Enter a PostgreSQL connection URI with a valid host.");
+        uri.current.setCustomValidity("Enter a valid database URI. Percent-encode special characters in its credentials, or use Host & credentials with the original password.");
         uri.current.reportValidity(); return;
       }
     }
     const data=new FormData(form.current!);const body={name:String(data.get('name')??''),region:String(data.get('region')??''),adapter:adapters[adapter].id,mode:mode===0?'uri':'parameters',tls:data.get('tls')==='on',...(mode===0?{uri:String(data.get('uri')??'')}:{host:String(data.get('host')??''),port:Number(data.get('port')),database:String(data.get('database')??''),username:String(data.get('username')??''),password:String(data.get('password')??'')})};
+    try {
+      const hosts = mode === 0 && adapter === 3
+        ? String(data.get('uri')).split('://')[1].split('/')[0].split('@').pop()!.split(',').map(host => new URL('https://' + host).hostname)
+        : [mode === 0 ? new URL(String(data.get('uri'))).hostname : String(data.get('host') ?? '')];
+      const providerError = hosts.map(host => databaseProviderError(adapters[adapter].id, host)).find(Boolean);
+      if (providerError) { setFailed(true); setStatus(providerError); return; }
+    } catch { setFailed(true); setStatus('Enter a valid database hostname.'); return; }
     setBusy(true);setFailed(false);setStatus(action==='test'?'Testing authentication and certificate-verified TLS…':'Verifying and saving database…');
     try{const response=await fetch(`/api/clusters/${clusterId}/databases${action==='test'?'/test':''}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not connect database.');setStatus(action==='test'?`Connection verified · ${result.version} · ${result.latencyMs} ms. Credentials have not been saved.`:'Database verified and securely saved.');if(action==='save'){if(uri.current)uri.current.value='';if(password.current)password.current.value='';router.push(databasesHref);router.refresh();}}
     catch(error){setFailed(true);setStatus((error as Error).message);}finally{setBusy(false);}
