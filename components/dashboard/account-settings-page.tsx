@@ -7,6 +7,7 @@ import AccountMfa from "./account-mfa";
 import RoundedSelect from "./rounded-select";
 import type { Preferences } from "@/lib/dashboard/appearance";
 import AccountGithub from "./account-github";
+import AccountGoogle from "./account-google";
 import SessionActions from "./session-actions";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowsClockwise, CheckCircle, CreditCard, Lock, Password, Plus, Question, } from "@phosphor-icons/react";
@@ -332,7 +333,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                 </div>
               </section>
 
-              <AccountGithub placement="preferences"/>
+              <AccountGithub placement="preferences"/><AccountGoogle placement="preferences"/>
 
               <section className={styles.section}>
                 <div className={styles.pageHeader}>
@@ -612,7 +613,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                 </div>
               </section>
 
-              <AccountMfa /><AccountGithub/>
+              <AccountMfa /><AccountGithub/><AccountGoogle/>
 
               <section className={styles.section}>
                 <div className={styles.pageHeaderRow}>

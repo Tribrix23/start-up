@@ -4,7 +4,7 @@ import { ViewTransition, useEffect, useRef, useState, type FormEvent } from "rea
 import Image from "next/image";
 import LoginFactor from "./login-factor";
 import Link from "next/link";
-import { Eye, EyeSlash, Key, ShieldCheck } from "@phosphor-icons/react";
+import { Eye, EyeSlash, ShieldCheck } from "@phosphor-icons/react";
 import PhilippinesNetwork from "./philippines-network";
 import DatabaseNetwork from "./database-network";
 import EmailVerification from "./email-verification";
@@ -32,6 +32,7 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(initialMessage);
   const [githubBusy,setGithubBusy]=useState(false);
+  const [googleBusy,setGoogleBusy]=useState(false);
   const [emailConflict, setEmailConflict] = useState(false);
   const [emailShaking, setEmailShaking] = useState(false);
   const [retrySeconds, setRetrySeconds] = useState(0);
@@ -74,7 +75,7 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
   }
 
   async function signInGithub(){
-    if(githubBusy||sending)return;setGithubBusy(true);setSendError('');
+    if(githubBusy||googleBusy||sending)return;setGithubBusy(true);setSendError('');
     try{
       const response=await fetch('/api/auth/github',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:register?'register':'login',returnTo}),signal:AbortSignal.timeout(15000)});
       const result=await response.json();if(!response.ok)throw Error(result.error||'Could not connect to GitHub.');
@@ -82,12 +83,23 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
     }catch(error){setSendError((error as Error).message);setGithubBusy(false)}
   }
 
+  async function signInGoogle(){
+    if(googleBusy||githubBusy||sending)return;
+    setGoogleBusy(true);setSendError('');
+    try{
+      const response=await fetch('/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:register?'register':'login',returnTo}),signal:AbortSignal.timeout(15000)});
+      const result=await response.json();
+      if(!response.ok)throw Error(result.error||'Could not start Google sign-in.');
+      window.location.assign(result.redirect??result.url);
+    }catch(error){setSendError(error instanceof Error?error.message:'Could not start Google sign-in.');setGoogleBusy(false);}
+  }
+
   async function submit(event?: FormEvent<HTMLFormElement>) {
-    if (!event) { setSendError("SSO is not configured yet. Use your email and password to continue."); return; }
+    if (!event) return;
     event.preventDefault();
     if(factorPending||factorLeaving)return;
     if (register) validatePasswords();
-    if (!event.currentTarget.reportValidity() || sending || retrySeconds > 0) return;
+    if (!event.currentTarget.reportValidity() || sending || googleBusy || githubBusy || retrySeconds > 0) return;
     const form = event.currentTarget;
     const email = (form.elements.namedItem("email") as HTMLInputElement).value.trim();
     const password = passwordInput.current!.value;
@@ -131,12 +143,12 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
           </div>
           <>
             <div className={`${styles.sso} ${register ? styles.registerSso : ""}`}>
-              <button type="button" className="button" disabled={githubBusy||sending} onClick={()=>void signInGithub()}><Image src="/providers/github.svg" alt="" width={18} height={18} />{githubBusy?"Connecting to GitHub…":register?"GitHub":"Continue with GitHub"}</button>
-              <button className="button" onClick={() => void submit()}><Key size={18} />{register ? "SAML SSO" : "Continue with SAML SSO"}</button>
+              <button type="button" className="button" disabled={githubBusy||googleBusy||sending} onClick={()=>void signInGithub()}><Image src="/providers/github.svg" alt="" width={18} height={18} />{githubBusy?"Connecting to GitHub…":register?"GitHub":"Continue with GitHub"}</button>
+              <button type="button" className="button" disabled={googleBusy||githubBusy||sending} onClick={() => void signInGoogle()}><Image src="/providers/google.svg" alt="" width={18} height={18} />{googleBusy ? "Connecting to Google…" : register ? "Google" : "Continue with Google"}</button>
             </div>
             <div className={styles.divider}><span />or<span /></div>
           </>
-          <form onSubmit={submit} aria-busy={sending||githubBusy} inert={sending||githubBusy}>
+          <form onSubmit={submit} aria-busy={sending||githubBusy||googleBusy} inert={sending||githubBusy||googleBusy}>
             {register && <div className={styles.nameFields}>
               <div><label htmlFor="register-first-name">First name</label><input id="register-first-name" name="firstName" autoComplete="given-name" placeholder="Alex" maxLength={100} required /></div>
               <div><label htmlFor="register-last-name">Last name</label><input id="register-last-name" name="lastName" autoComplete="family-name" placeholder="Morgan" maxLength={100} required /></div>

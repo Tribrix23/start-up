@@ -1,7 +1,7 @@
 # GitHub sign-in
 
-Both GitHub buttons use a server-side authorization-code flow. Email/password and
-SAML buttons retain their existing behavior. GitHub sign-in needs a GitHub OAuth
+Both GitHub buttons use a server-side authorization-code flow. Google has its own
+[sign-in integration](google-sign-in.md); email/password remains available. GitHub sign-in needs a GitHub OAuth
 App registered by the project owner; no app credentials are committed.
 
 ## Local setup
