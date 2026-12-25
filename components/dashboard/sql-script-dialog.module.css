@@ -1,0 +1,12 @@
+.dialog.dialog[open]{display:flex;flex-direction:column;width:min(740px,calc(100vw - 28px));height:min(760px,calc(100dvh - 40px));max-height:calc(100dvh - 40px);overflow:hidden}
+.dialog.dialog>header,.dialog.dialog>footer{position:static;flex:0 0 auto;min-width:0;background:var(--paper,#fff)}
+.body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;display:flex;flex-direction:column;gap:16px;padding:22px;font-size:13px}
+.body p{margin:0;font-size:12px;line-height:1.6;color:var(--muted,#64748b)}
+.body details{flex:none;border:1px solid var(--line,#e2e8f0);border-radius:8px;padding:12px;min-width:0}
+.body summary{cursor:pointer;font-size:12px;line-height:1.6}
+.body pre{max-height:none;overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0}
+.body [role=alert]{color:#b4232b}
+.dialog.dialog>footer{flex-wrap:wrap;gap:12px;justify-content:flex-end}
+.confirmation{display:grid;gap:6px;margin-right:auto;min-width:180px;font-size:11px}
+.confirmation input{padding:8px 10px;min-width:0;border:1px solid var(--line,#dce0e9);border-radius:6px;background:var(--paper,#fff);color:inherit;font:12px ui-monospace,monospace}
+@media(max-width:520px){.dialog.dialog[open]{height:calc(100dvh - 24px);max-height:calc(100dvh - 24px)}.confirmation{width:100%}.body{padding:16px}}

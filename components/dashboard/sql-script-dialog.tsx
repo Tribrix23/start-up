@@ -5,6 +5,7 @@ import {executeSQLScript,type ScriptEntry} from '@/lib/clusters/sql-script';
 import {SQLCode} from './sql-editor';
 import styles from './explorer-actions.module.css';
 import base from './workspace-policies.module.css';
+import layout from './sql-script-dialog.module.css';
 
 export default function SQLScriptDialog({statements,source,cluster,close,done}:{statements:string[];source:Source;cluster:string;close:()=>void;done:(summary:string)=>void}){
  const ref=useRef<HTMLDialogElement>(null),controller=useRef<AbortController|null>(null);
@@ -38,17 +39,17 @@ export default function SQLScriptDialog({statements,source,cluster,close,done}:{
   setBusy(false);setFinished(true);
   if(result.failed)setError(`Stopped at statement ${result.failed}. ${result.completed} earlier statement(s) completed and remain committed. Later statements were not run. If the failure was a timeout or connection loss, verify its outcome before retrying.`);
  }
- return <dialog ref={ref} className={styles.popup+' '+styles.insertDialog} aria-labelledby="run-all-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
+ return <dialog ref={ref} className={styles.popup+' '+layout.dialog} aria-labelledby="run-all-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
   <header><h2 id="run-all-title">Run all · {statements.length} statements</h2><button type="button" aria-label="Close script" disabled={busy} onClick={close}>×</button></header>
-  <div className={styles.fields}>
+  <div className={layout.body}>
    <strong>Database: {source.name}</strong>
    <p>Statements run in order, each in its own transaction. Execution stops at the first error. Earlier successful changes remain committed.</p>
    <p>Write syntax is checked before execution. PostgreSQL checks table dependencies and permissions when each statement runs. Unsupported write syntax is reported before any writes begin. SELECT syntax is checked when its statement runs.</p>
    {checking&&<p role="status">Checking script syntax…</p>}
    {statements.map((sql,i)=><details key={i}><summary>Statement {i+1} · {entries[i]?.status??(busy&&entries.length===i?'running':'pending')}</summary><pre className={styles.sqlPreview}><SQLCode sql={sql}/></pre>{entries[i]?.error&&<p role="alert">{entries[i].error}</p>}{entries[i]?.result!==undefined&&<pre className={styles.sqlPreview}>{JSON.stringify(entries[i].result,null,2)?.slice(0,12000)}</pre>}</details>)}
    {error&&<p role="alert">{error}</p>}
-   {!finished&&!checking&&!error&&<label>Type RUN ALL to confirm<input autoComplete="off" disabled={busy} value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label>}
+
   </div>
-  <footer><button className={base.edit} disabled={busy} onClick={()=>{if(finished)done(`${entries.filter(e=>e.status==='completed').length} of ${statements.length} statements completed.`);else close()}}>{finished?'Done':'Cancel'}</button>{!finished&&<button className={base.primary} disabled={busy||checking||!!error||confirmation!=='RUN ALL'} onClick={()=>void run()}>{busy?`Running ${entries.length+1} of ${statements.length}…`:'Run all statements'}</button>}</footer>
+  <footer>{!finished&&!checking&&!error&&<label className={layout.confirmation}>Type RUN ALL to confirm<input autoComplete="off" disabled={busy} value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label>}<button className={base.edit} disabled={busy} onClick={()=>{if(finished)done(`${entries.filter(e=>e.status==='completed').length} of ${statements.length} statements completed.`);else close()}}>{finished?'Done':'Cancel'}</button>{!finished&&<button className={base.primary} disabled={busy||checking||!!error||confirmation!=='RUN ALL'} onClick={()=>void run()}>{busy?`Running ${entries.length+1} of ${statements.length}…`:'Run all statements'}</button>}</footer>
  </dialog>;
 }

@@ -81,6 +81,18 @@ setup also accepts DROP TRIGGER [IF EXISTS] on a public unmanaged table and the
 allowlisted CREATE EXTENSION [IF NOT EXISTS] pgcrypto operation. Extension
 installation requires the connection role's PostgreSQL permissions.
 
+The Run all dialog has one scrollable body; its confirmation and action footer
+remain visible. Expanded SQL previews wrap and grow with the body.
+
+Direct-table INSERT VALUES rows can contain scalar lookups of the form
+`(SELECT id FROM public.categories WHERE name = 'Design')`, optionally with
+`LIMIT 1`. Values are bound through the source column's PostgreSQL type. A missing
+match produces NULL; multiple matches fail unless LIMIT 1 was explicit. All
+lookups and inserts share the insert transaction, so a failed lookup commits no
+rows. Lookup sources and targets cannot be policy-managed tables; use explicit
+keys and the routed API for sharded data. Arbitrary nested queries remain outside
+this lookup grammar.
+
 Standalone database setup also supports named `CREATE [UNIQUE] INDEX [IF NOT
 EXISTS] ... ON public.table(column, ...)`, and `INSERT ... VALUES ... ON CONFLICT
 (column, ...) DO NOTHING`. Conflict inserts report the number actually inserted.
