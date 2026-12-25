@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Je databases. Eén beheerlaag.</strong></p>
 <p align="center">Verbind de databases die je al gebruikt. Bouw met PollyDB. Breng je gegevens en beheer samen in één werkruimte.</p>
 
@@ -51,27 +49,10 @@ Pollybase verbindt PostgreSQL- en MongoDB-databases en biedt ingebouwde opslag v
 
 ## Hoe Pollybase samenwerkt
 
-```mermaid
-flowchart TB
-    workspace["Werkruimte"] --> web["Next.js-applicatie"]
-    app["Applicatieserver"] -->|"Cluster API"| web
-    web --> engine["Go-service"]
-    web --> control["PostgreSQL voor de beheerlaag"]
-    engine --> control
-    engine --> postgres["Verbonden PostgreSQL"]
-    engine --> mongodb["Verbonden MongoDB"]
-    engine --> storage["PollyDB-opslag"]
+![Pollybase — Hoe Pollybase samenwerkt](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Werkruimte.** De Next.js-interface brengt gegevensverkenning, clusterconfiguratie en accounttoegang samen.
-- **Gegevensservice.** De Go-service verbindt databaseadapters, toegang tot cluster-API’s en beleidswerkstromen.
+- **Pollybase Console.** Verken gegevens, configureer clusters en beheer accounttoegang vanuit één werkruimte.
+- **Pollybase Data Engine.** Verbind databaseadapters, verwerk cluster-API-verzoeken en pas topologiebeleid toe.
 - **Opslag.** PostgreSQL bewaart de gegevens van de beheerlaag en de PollyDB-opslag; verbonden databases blijven bij hun eigen aanbieders.
 
 ## Zie wat er gebeurt
@@ -97,10 +78,6 @@ Volg opslagquota, beheer PollyDB-partities en stel limieten in voor de verbindin
 ![Pollybase — Bekijk opslag en infrastructuur](../assets/infrastructure.png)
 
 </details>
-
-### Gebouwd met
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Lees in je eigen taal
 

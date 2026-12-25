@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Deine Datenbanken. Eine Steuerungsebene.</strong></p>
 <p align="center">Verbinde die Datenbanken, die du bereits nutzt. Entwickle mit PollyDB. Verwalte Daten und Abläufe in einem gemeinsamen Arbeitsbereich.</p>
 
@@ -51,27 +49,10 @@ Pollybase verbindet PostgreSQL- und MongoDB-Datenbanken und bietet integrierten 
 
 ## So ist Pollybase aufgebaut
 
-```mermaid
-flowchart TB
-    workspace["Arbeitsbereich"] --> web["Next.js-Anwendung"]
-    app["Anwendungsserver"] -->|"Cluster API"| web
-    web --> engine["Go-Dienst"]
-    web --> control["PostgreSQL der Steuerungsebene"]
-    engine --> control
-    engine --> postgres["Verbundenes PostgreSQL"]
-    engine --> mongodb["Verbundenes MongoDB"]
-    engine --> storage["PollyDB-Speicher"]
+![Pollybase — So ist Pollybase aufgebaut](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Arbeitsbereich.** Die Next.js-Oberfläche vereint Datenexploration, Cluster-Konfiguration und Kontozugriff.
-- **Datendienst.** Der Go-Dienst verbindet Datenbankadapter, Cluster-API-Zugriff und Richtlinienabläufe.
+- **Pollybase Console.** Erkunde Daten, konfiguriere Cluster und verwalte den Kontozugriff in einem Arbeitsbereich.
+- **Pollybase Data Engine.** Verbinde Datenbankadapter, verarbeite Cluster-API-Anfragen und wende Topologierichtlinien an.
 - **Speicher.** PostgreSQL speichert die Daten der Steuerungsebene und PollyDB-Daten; verbundene Datenbanken verbleiben bei ihren Anbietern.
 
 ## Behalte den Überblick
@@ -97,10 +78,6 @@ Behalte Speicherkontingente im Blick, verwalte PollyDB-Partitionen und konfiguri
 ![Pollybase — Speicher und Infrastruktur ansehen](../assets/infrastructure.png)
 
 </details>
-
-### Entwickelt mit
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### In deiner Sprache lesen
 

@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="docs/assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Your databases. One control plane.</strong></p>
 <p align="center">Connect the databases you already run. Build with PollyDB. Bring your data and operations into one workspace.</p>
 
@@ -51,27 +49,10 @@ Pollybase connects PostgreSQL and MongoDB databases with built-in storage for yo
 
 ## How Pollybase fits together
 
-```mermaid
-flowchart TB
-    workspace["Workspace"] --> web["Next.js application"]
-    app["Application server"] -->|"Cluster API"| web
-    web --> engine["Go service"]
-    web --> control["Control-plane PostgreSQL"]
-    engine --> control
-    engine --> postgres["Connected PostgreSQL"]
-    engine --> mongodb["Connected MongoDB"]
-    engine --> storage["PollyDB storage"]
+![Pollybase — How Pollybase fits together](docs/assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Workspace.** The Next.js interface brings data exploration, cluster configuration, and account access together.
-- **Data service.** The Go service connects database adapters, cluster API access, and policy workflows.
+- **Pollybase Console.** Explore data, configure clusters, and manage account access from one workspace.
+- **Pollybase Data Engine.** Connect database adapters, serve cluster API requests, and apply topology policies.
 - **Storage.** PostgreSQL holds control-plane data and PollyDB storage; connected databases remain with their providers.
 
 ## Know what is happening
@@ -97,10 +78,6 @@ Track storage allowances, manage PollyDB partitions, and configure gateway conne
 ![Pollybase — Explore storage and infrastructure](docs/assets/infrastructure.png)
 
 </details>
-
-### Built with
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Read in your language
 

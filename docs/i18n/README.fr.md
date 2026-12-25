@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Vos bases de données. Un seul plan de contrôle.</strong></p>
 <p align="center">Connectez les bases que vous utilisez déjà. Créez avec PollyDB. Réunissez vos données et vos opérations dans un même espace de travail.</p>
 
@@ -51,27 +49,10 @@ Pollybase connecte les bases PostgreSQL et MongoDB et propose un stockage intég
 
 ## Comment Pollybase s'articule
 
-```mermaid
-flowchart TB
-    workspace["Espace de travail"] --> web["Application Next.js"]
-    app["Serveur applicatif"] -->|"Cluster API"| web
-    web --> engine["Service Go"]
-    web --> control["PostgreSQL du plan de contrôle"]
-    engine --> control
-    engine --> postgres["PostgreSQL connecté"]
-    engine --> mongodb["MongoDB connecté"]
-    engine --> storage["Stockage PollyDB"]
+![Pollybase — Comment Pollybase s'articule](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Espace de travail.** L’interface Next.js réunit l’exploration des données, la configuration des clusters et l’accès au compte.
-- **Service de données.** Le service Go relie les adaptateurs de bases de données, les accès aux API de cluster et les processus de gestion des politiques.
+- **Pollybase Console.** Explorez les données, configurez les clusters et gérez l’accès au compte depuis un seul espace de travail.
+- **Pollybase Data Engine.** Reliez les adaptateurs de bases, traitez les requêtes des API de cluster et appliquez les politiques de topologie.
 - **Stockage.** PostgreSQL héberge les données du plan de contrôle et le stockage PollyDB ; les bases connectées restent chez leurs fournisseurs.
 
 ## Comprenez ce qui se passe
@@ -97,10 +78,6 @@ Suivez les quotas de stockage, gérez les partitions PollyDB et configurez les l
 ![Pollybase — Voir le stockage et l’infrastructure](../assets/infrastructure.png)
 
 </details>
-
-### Développé avec
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Lire dans votre langue
 

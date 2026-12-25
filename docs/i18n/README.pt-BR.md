@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Seus bancos de dados. Um só plano de controle.</strong></p>
 <p align="center">Conecte os bancos de dados que você já usa. Desenvolva com PollyDB. Reúna dados e operações em um único espaço de trabalho.</p>
 
@@ -51,27 +49,10 @@ O Pollybase conecta bancos PostgreSQL e MongoDB e oferece armazenamento integrad
 
 ## Como o Pollybase se conecta
 
-```mermaid
-flowchart TB
-    workspace["Espaço de trabalho"] --> web["Aplicação Next.js"]
-    app["Servidor da aplicação"] -->|"Cluster API"| web
-    web --> engine["Serviço Go"]
-    web --> control["PostgreSQL do plano de controle"]
-    engine --> control
-    engine --> postgres["PostgreSQL conectado"]
-    engine --> mongodb["MongoDB conectado"]
-    engine --> storage["Armazenamento PollyDB"]
+![Pollybase — Como o Pollybase se conecta](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Espaço de trabalho.** A interface Next.js reúne exploração de dados, configuração de clusters e acesso à conta.
-- **Serviço de dados.** O serviço Go conecta adaptadores de bancos, acesso às APIs de cluster e fluxos de políticas.
+- **Pollybase Console.** Explore dados, configure clusters e gerencie o acesso à conta em um único espaço de trabalho.
+- **Pollybase Data Engine.** Conecte adaptadores de bancos, atenda às solicitações das APIs de cluster e aplique políticas de topologia.
 - **Armazenamento.** O PostgreSQL mantém os dados do plano de controle e o armazenamento PollyDB; os bancos conectados continuam nos seus provedores.
 
 ## Saiba o que está acontecendo
@@ -97,10 +78,6 @@ Acompanhe as cotas de armazenamento, gerencie partições PollyDB e configure li
 ![Pollybase — Explorar armazenamento e infraestrutura](../assets/infrastructure.png)
 
 </details>
-
-### Desenvolvido com
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Leia no seu idioma
 

@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>ฐานข้อมูลของคุณ บนระนาบควบคุมเดียว</strong></p>
 <p align="center">เชื่อมต่อฐานข้อมูลที่ใช้อยู่ สร้างแอปด้วย PollyDB และรวมข้อมูลกับงานดูแลระบบไว้ในพื้นที่ทำงานเดียว</p>
 
@@ -51,27 +49,10 @@ Pollybase เชื่อมต่อฐานข้อมูล PostgreSQL แ�
 
 ## องค์ประกอบของ Pollybase ทำงานร่วมกันอย่างไร
 
-```mermaid
-flowchart TB
-    workspace["พื้นที่ทำงาน"] --> web["แอปพลิเคชัน Next.js"]
-    app["เซิร์ฟเวอร์แอปพลิเคชัน"] -->|"Cluster API"| web
-    web --> engine["บริการ Go"]
-    web --> control["PostgreSQL ระนาบควบคุม"]
-    engine --> control
-    engine --> postgres["PostgreSQL ที่เชื่อมต่อ"]
-    engine --> mongodb["MongoDB ที่เชื่อมต่อ"]
-    engine --> storage["พื้นที่จัดเก็บ PollyDB"]
+![Pollybase — องค์ประกอบของ Pollybase ทำงานร่วมกันอย่างไร](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **พื้นที่ทำงาน.** อินเทอร์เฟซ Next.js รวมการสำรวจข้อมูล การตั้งค่าคลัสเตอร์ และการเข้าถึงบัญชีไว้ด้วยกัน
-- **บริการข้อมูล.** บริการ Go เชื่อมอะแดปเตอร์ฐานข้อมูล การเข้าถึง API ของคลัสเตอร์ และเวิร์กโฟลว์นโยบาย
+- **Pollybase Console.** สำรวจข้อมูล ตั้งค่าคลัสเตอร์ และจัดการการเข้าถึงบัญชีจากพื้นที่ทำงานเดียว
+- **Pollybase Data Engine.** เชื่อมต่ออะแดปเตอร์ฐานข้อมูล ประมวลผลคำขอ API ของคลัสเตอร์ และใช้นโยบายโทโพโลยี
 - **พื้นที่จัดเก็บ.** PostgreSQL เก็บข้อมูลของระนาบควบคุมและข้อมูล PollyDB ส่วนฐานข้อมูลที่เชื่อมต่อยังอยู่กับผู้ให้บริการเดิม
 
 ## ติดตามสิ่งที่เกิดขึ้น
@@ -97,10 +78,6 @@ flowchart TB
 ![Pollybase — ดูพื้นที่จัดเก็บและโครงสร้างพื้นฐาน](../assets/infrastructure.png)
 
 </details>
-
-### พัฒนาด้วย
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### อ่านในภาษาของคุณ
 

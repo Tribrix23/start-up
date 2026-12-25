@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Ваши базы данных. Единая плоскость управления.</strong></p>
 <p align="center">Подключайте базы данных, которыми уже пользуетесь. Разрабатывайте с PollyDB. Объедините данные и операции в одном рабочем пространстве.</p>
 
@@ -51,27 +49,10 @@ Pollybase подключает базы PostgreSQL и MongoDB и предост�
 
 ## Как устроен Pollybase
 
-```mermaid
-flowchart TB
-    workspace["Рабочее пространство"] --> web["Приложение Next.js"]
-    app["Сервер приложения"] -->|"Cluster API"| web
-    web --> engine["Служба Go"]
-    web --> control["PostgreSQL плоскости управления"]
-    engine --> control
-    engine --> postgres["Подключённый PostgreSQL"]
-    engine --> mongodb["Подключённый MongoDB"]
-    engine --> storage["Хранилище PollyDB"]
+![Pollybase — Как устроен Pollybase](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Рабочее пространство.** Интерфейс Next.js объединяет просмотр данных, настройку кластеров и доступ к учётной записи.
-- **Служба данных.** Служба Go объединяет адаптеры баз данных, доступ к API кластеров и процессы применения политик.
+- **Pollybase Console.** Исследуйте данные, настраивайте кластеры и управляйте доступом к учётной записи в одном рабочем пространстве.
+- **Pollybase Data Engine.** Подключайте адаптеры баз данных, обрабатывайте запросы к API кластеров и применяйте политики топологии.
 - **Хранилище.** PostgreSQL хранит данные плоскости управления и PollyDB; подключённые базы остаются у своих провайдеров.
 
 ## Будьте в курсе происходящего
@@ -97,10 +78,6 @@ flowchart TB
 ![Pollybase — Посмотреть хранилище и инфраструктуру](../assets/infrastructure.png)
 
 </details>
-
-### Используемые технологии
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Читайте на своём языке
 

@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>データベースを、ひとつのコントロールプレーンに。</strong></p>
 <p align="center">既存のデータベースを接続し、PollyDBで開発。データと運用をひとつのワークスペースにまとめます。</p>
 
@@ -51,27 +49,10 @@ PollybaseはPostgreSQLとMongoDBに接続し、アプリケーション向けの
 
 ## Pollybaseの構成
 
-```mermaid
-flowchart TB
-    workspace["ワークスペース"] --> web["Next.jsアプリケーション"]
-    app["アプリケーションサーバー"] -->|"Cluster API"| web
-    web --> engine["Goサービス"]
-    web --> control["管理用PostgreSQL"]
-    engine --> control
-    engine --> postgres["接続先PostgreSQL"]
-    engine --> mongodb["接続先MongoDB"]
-    engine --> storage["PollyDBストレージ"]
+![Pollybase — Pollybaseの構成](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **ワークスペース.** Next.jsの画面でデータ探索、クラスター設定、アカウントへのアクセスをまとめて扱います。
-- **データサービス.** Goサービスがデータベースアダプター、クラスターAPIへのアクセス、ポリシーの処理を担います。
+- **Pollybase Console.** ひとつのワークスペースでデータを探索し、クラスターを設定してアカウントへのアクセスを管理します。
+- **Pollybase Data Engine.** データベースアダプターを接続し、クラスターAPIのリクエストを処理してトポロジーポリシーを適用します。
 - **ストレージ.** PostgreSQLが管理データとPollyDBのデータを保持します。接続先のデータベースは各プロバイダーに残ります。
 
 ## 稼働状況をひと目で把握
@@ -97,10 +78,6 @@ APIの動作を検索し、発生元、時刻、重要度でイベントを絞�
 ![Pollybase — ストレージとインフラを見る](../assets/infrastructure.png)
 
 </details>
-
-### 使用技術
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### 言語を選ぶ
 

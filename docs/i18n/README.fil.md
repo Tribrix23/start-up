@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Ang iyong mga database. Iisang control plane.</strong></p>
 <p align="center">Ikonekta ang mga database na ginagamit mo na. Bumuo gamit ang PollyDB. Pagsamahin ang data at mga operasyon sa iisang workspace.</p>
 
@@ -51,27 +49,10 @@ Pinag-uugnay ng Pollybase ang mga PostgreSQL at MongoDB database at may kasama i
 
 ## Paano magkakaugnay ang Pollybase
 
-```mermaid
-flowchart TB
-    workspace["Workspace"] --> web["Next.js application"]
-    app["Application server"] -->|"Cluster API"| web
-    web --> engine["Go service"]
-    web --> control["Control-plane PostgreSQL"]
-    engine --> control
-    engine --> postgres["Konektadong PostgreSQL"]
-    engine --> mongodb["Konektadong MongoDB"]
-    engine --> storage["PollyDB storage"]
+![Pollybase — Paano magkakaugnay ang Pollybase](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Workspace.** Pinagsasama ng Next.js interface ang pagtingin sa data, pag-configure ng cluster, at access sa account.
-- **Data service.** Pinag-uugnay ng Go service ang mga database adapter, access sa cluster API, at mga proseso ng patakaran.
+- **Pollybase Console.** Tingnan ang data, i-configure ang mga cluster, at pamahalaan ang access sa account sa iisang workspace.
+- **Pollybase Data Engine.** Ikonekta ang mga database adapter, iproseso ang mga cluster API request, at ilapat ang mga patakaran ng topology.
 - **Storage.** Nasa PostgreSQL ang control-plane data at PollyDB storage; nananatili sa kani-kanilang provider ang mga konektadong database.
 
 ## Alamin ang nangyayari
@@ -97,10 +78,6 @@ Subaybayan ang storage allowance, pamahalaan ang mga PollyDB partition, at itakd
 ![Pollybase — Tingnan ang storage at imprastraktura](../assets/infrastructure.png)
 
 </details>
-
-### Ginawa gamit ang
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Basahin sa iyong wika
 

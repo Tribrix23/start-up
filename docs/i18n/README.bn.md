@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>আপনার ডেটাবেস। একটি কন্ট্রোল প্লেন।</strong></p>
 <p align="center">আগে থেকে ব্যবহার করা ডেটাবেস সংযুক্ত করুন। PollyDB দিয়ে তৈরি করুন। ডেটা ও পরিচালনার কাজ এক ওয়ার্কস্পেসে আনুন।</p>
 
@@ -51,27 +49,10 @@ Pollybase, PostgreSQL ও MongoDB ডেটাবেস সংযুক্ত �
 
 ## Pollybase-এর অংশগুলো যেভাবে যুক্ত
 
-```mermaid
-flowchart TB
-    workspace["ওয়ার্কস্পেস"] --> web["Next.js অ্যাপ্লিকেশন"]
-    app["অ্যাপ্লিকেশন সার্ভার"] -->|"Cluster API"| web
-    web --> engine["Go সেবা"]
-    web --> control["কন্ট্রোল প্লেন PostgreSQL"]
-    engine --> control
-    engine --> postgres["সংযুক্ত PostgreSQL"]
-    engine --> mongodb["সংযুক্ত MongoDB"]
-    engine --> storage["PollyDB স্টোরেজ"]
+![Pollybase — Pollybase-এর অংশগুলো যেভাবে যুক্ত](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **ওয়ার্কস্পেস.** Next.js ইন্টারফেসে ডেটা দেখা, ক্লাস্টার কনফিগারেশন ও অ্যাকাউন্ট অ্যাক্সেস একসঙ্গে থাকে।
-- **ডেটা সেবা.** Go সেবা ডেটাবেস অ্যাডাপ্টার, ক্লাস্টার API অ্যাক্সেস ও নীতির ওয়ার্কফ্লো যুক্ত করে।
+- **Pollybase Console.** এক ওয়ার্কস্পেস থেকে ডেটা দেখুন, ক্লাস্টার কনফিগার করুন এবং অ্যাকাউন্ট অ্যাক্সেস পরিচালনা করুন।
+- **Pollybase Data Engine.** ডেটাবেস অ্যাডাপ্টার সংযুক্ত করুন, ক্লাস্টার API অনুরোধ প্রক্রিয়া করুন এবং টপোলজি নীতি প্রয়োগ করুন।
 - **স্টোরেজ.** PostgreSQL কন্ট্রোল প্লেনের ডেটা ও PollyDB স্টোরেজ ধরে রাখে; সংযুক্ত ডেটাবেস নিজ নিজ সেবাদাতার কাছেই থাকে।
 
 ## কী ঘটছে জানুন
@@ -97,10 +78,6 @@ API কার্যকলাপ খুঁজুন এবং উৎস, সম�
 ![Pollybase — স্টোরেজ ও অবকাঠামো দেখুন](../assets/infrastructure.png)
 
 </details>
-
-### ব্যবহৃত প্রযুক্তি
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### নিজের ভাষায় পড়ুন
 

@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>आपके डेटाबेस। एक कंट्रोल प्लेन।</strong></p>
 <p align="center">पहले से इस्तेमाल कर रहे डेटाबेस कनेक्ट करें। PollyDB के साथ बनाएँ। अपने डेटा और संचालन को एक वर्कस्पेस में लाएँ।</p>
 
@@ -51,27 +49,10 @@ Pollybase, PostgreSQL और MongoDB डेटाबेस को जोड़�
 
 ## Pollybase के हिस्से कैसे जुड़ते हैं
 
-```mermaid
-flowchart TB
-    workspace["वर्कस्पेस"] --> web["Next.js एप्लिकेशन"]
-    app["एप्लिकेशन सर्वर"] -->|"Cluster API"| web
-    web --> engine["Go सेवा"]
-    web --> control["कंट्रोल प्लेन PostgreSQL"]
-    engine --> control
-    engine --> postgres["कनेक्टेड PostgreSQL"]
-    engine --> mongodb["कनेक्टेड MongoDB"]
-    engine --> storage["PollyDB स्टोरेज"]
+![Pollybase — Pollybase के हिस्से कैसे जुड़ते हैं](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **वर्कस्पेस.** Next.js इंटरफ़ेस डेटा एक्सप्लोरेशन, क्लस्टर कॉन्फ़िगरेशन और अकाउंट एक्सेस को एक साथ लाता है।
-- **डेटा सेवा.** Go सेवा डेटाबेस अडैप्टर, क्लस्टर API एक्सेस और नीति वर्कफ़्लो को जोड़ती है।
+- **Pollybase Console.** एक वर्कस्पेस से डेटा देखें, क्लस्टर कॉन्फ़िगर करें और अकाउंट एक्सेस सँभालें।
+- **Pollybase Data Engine.** डेटाबेस अडैप्टर जोड़ें, क्लस्टर API अनुरोधों को प्रोसेस करें और टोपोलॉजी नीतियाँ लागू करें।
 - **स्टोरेज.** PostgreSQL में कंट्रोल प्लेन का डेटा और PollyDB स्टोरेज रहता है; कनेक्ट किए गए डेटाबेस अपने प्रदाताओं के पास ही रहते हैं।
 
 ## जानें कि क्या हो रहा है
@@ -97,10 +78,6 @@ API गतिविधि खोजें और स्रोत, समय त�
 ![Pollybase — स्टोरेज और इन्फ्रास्ट्रक्चर देखें](../assets/infrastructure.png)
 
 </details>
-
-### इन तकनीकों से निर्मित
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### अपनी भाषा में पढ़ें
 

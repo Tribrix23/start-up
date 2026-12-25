@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Twoje bazy danych. Jedna warstwa zarządzania.</strong></p>
 <p align="center">Połącz bazy danych, których już używasz. Twórz z PollyDB. Zbierz dane i operacje w jednym obszarze roboczym.</p>
 
@@ -51,27 +49,10 @@ Pollybase łączy bazy PostgreSQL i MongoDB oraz oferuje wbudowaną przestrzeń 
 
 ## Jak współpracują elementy Pollybase
 
-```mermaid
-flowchart TB
-    workspace["Obszar roboczy"] --> web["Aplikacja Next.js"]
-    app["Serwer aplikacji"] -->|"Cluster API"| web
-    web --> engine["Usługa Go"]
-    web --> control["PostgreSQL warstwy zarządzania"]
-    engine --> control
-    engine --> postgres["Połączony PostgreSQL"]
-    engine --> mongodb["Połączony MongoDB"]
-    engine --> storage["Pamięć PollyDB"]
+![Pollybase — Jak współpracują elementy Pollybase](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Obszar roboczy.** Interfejs Next.js łączy przeglądanie danych, konfigurację klastrów i dostęp do konta.
-- **Usługa danych.** Usługa Go łączy adaptery baz danych, dostęp do API klastrów i przepływy zasad.
+- **Pollybase Console.** Przeglądaj dane, konfiguruj klastry i zarządzaj dostępem do konta w jednym obszarze roboczym.
+- **Pollybase Data Engine.** Łącz adaptery baz danych, obsługuj żądania API klastrów i stosuj zasady topologii.
 - **Przechowywanie.** PostgreSQL przechowuje dane warstwy zarządzania i dane PollyDB; połączone bazy pozostają u swoich dostawców.
 
 ## Sprawdź, co się dzieje
@@ -97,10 +78,6 @@ Wyszukuj aktywność API i filtruj zdarzenia według źródła, czasu i poziomu 
 ![Pollybase — Przeglądaj pamięć i infrastrukturę](../assets/infrastructure.png)
 
 </details>
-
-### Zbudowano przy użyciu
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Czytaj w swoim języku
 

@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Database Anda. Satu bidang kendali.</strong></p>
 <p align="center">Hubungkan database yang sudah Anda gunakan. Bangun dengan PollyDB. Satukan data dan operasional dalam satu ruang kerja.</p>
 
@@ -51,27 +49,10 @@ Pollybase menghubungkan database PostgreSQL dan MongoDB serta menyediakan penyim
 
 ## Cara komponen Pollybase terhubung
 
-```mermaid
-flowchart TB
-    workspace["Ruang kerja"] --> web["Aplikasi Next.js"]
-    app["Server aplikasi"] -->|"Cluster API"| web
-    web --> engine["Layanan Go"]
-    web --> control["PostgreSQL bidang kendali"]
-    engine --> control
-    engine --> postgres["PostgreSQL terhubung"]
-    engine --> mongodb["MongoDB terhubung"]
-    engine --> storage["Penyimpanan PollyDB"]
+![Pollybase — Cara komponen Pollybase terhubung](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Ruang kerja.** Antarmuka Next.js menyatukan penjelajahan data, konfigurasi klaster, dan akses akun.
-- **Layanan data.** Layanan Go menghubungkan adaptor database, akses API klaster, dan alur kerja kebijakan.
+- **Pollybase Console.** Jelajahi data, konfigurasikan klaster, dan kelola akses akun dari satu ruang kerja.
+- **Pollybase Data Engine.** Hubungkan adaptor database, proses permintaan API klaster, dan terapkan kebijakan topologi.
 - **Penyimpanan.** PostgreSQL menyimpan data bidang kendali dan penyimpanan PollyDB; database yang terhubung tetap berada di penyedia masing-masing.
 
 ## Ketahui apa yang terjadi
@@ -97,10 +78,6 @@ Pantau kuota penyimpanan, kelola partisi PollyDB, dan atur batas kumpulan koneks
 ![Pollybase — Jelajahi penyimpanan dan infrastruktur](../assets/infrastructure.png)
 
 </details>
-
-### Dibangun dengan
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Baca dalam bahasa Anda
 

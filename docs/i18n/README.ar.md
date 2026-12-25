@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>قواعد بياناتك. مستوى تحكم واحد.</strong></p>
 <p align="center" dir="rtl">اربط قواعد البيانات التي تستخدمها بالفعل، وطوّر باستخدام PollyDB، واجمع بياناتك وعملياتك في مساحة عمل واحدة.</p>
 
@@ -51,27 +49,10 @@
 
 ## كيف تتكامل مكونات Pollybase
 
-```mermaid
-flowchart TB
-    workspace["مساحة العمل"] --> web["تطبيق Next.js"]
-    app["خادم التطبيق"] -->|"Cluster API"| web
-    web --> engine["خدمة Go"]
-    web --> control["PostgreSQL لمستوى التحكم"]
-    engine --> control
-    engine --> postgres["PostgreSQL متصل"]
-    engine --> mongodb["MongoDB متصل"]
-    engine --> storage["تخزين PollyDB"]
+![Pollybase — كيف تتكامل مكونات Pollybase](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **مساحة العمل.** تجمع واجهة Next.js استكشاف البيانات وإعداد العناقيد والوصول إلى الحساب.
-- **خدمة البيانات.** تربط خدمة Go موصلات قواعد البيانات والوصول إلى واجهات API للعناقيد ومسارات عمل السياسات.
+- **Pollybase Console.** استكشف البيانات واضبط العناقيد وأدر الوصول إلى الحساب من مساحة عمل واحدة.
+- **Pollybase Data Engine.** اربط موصلات قواعد البيانات وعالج طلبات API للعناقيد وطبّق سياسات الطوبولوجيا.
 - **التخزين.** يحتفظ PostgreSQL ببيانات مستوى التحكم وبيانات PollyDB، بينما تبقى قواعد البيانات المتصلة لدى مزوديها.
 
 ## تابع ما يحدث
@@ -97,10 +78,6 @@ flowchart TB
 ![Pollybase — استكشف التخزين والبنية التحتية](../assets/infrastructure.png)
 
 </details>
-
-### بُني باستخدام
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### اقرأ بلغتك
 

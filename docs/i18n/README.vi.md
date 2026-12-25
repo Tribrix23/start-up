@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Các cơ sở dữ liệu của bạn. Một mặt phẳng điều khiển.</strong></p>
 <p align="center">Kết nối các cơ sở dữ liệu bạn đang dùng. Xây dựng với PollyDB. Tập hợp dữ liệu và hoạt động vận hành trong một không gian làm việc.</p>
 
@@ -51,27 +49,10 @@ Pollybase kết nối PostgreSQL và MongoDB, đồng thời cung cấp bộ nh�
 
 ## Cách các thành phần Pollybase kết nối
 
-```mermaid
-flowchart TB
-    workspace["Không gian làm việc"] --> web["Ứng dụng Next.js"]
-    app["Máy chủ ứng dụng"] -->|"Cluster API"| web
-    web --> engine["Dịch vụ Go"]
-    web --> control["PostgreSQL mặt phẳng điều khiển"]
-    engine --> control
-    engine --> postgres["PostgreSQL đã kết nối"]
-    engine --> mongodb["MongoDB đã kết nối"]
-    engine --> storage["Lưu trữ PollyDB"]
+![Pollybase — Cách các thành phần Pollybase kết nối](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Không gian làm việc.** Giao diện Next.js kết hợp khám phá dữ liệu, cấu hình cụm và truy cập tài khoản.
-- **Dịch vụ dữ liệu.** Dịch vụ Go kết nối các bộ điều hợp cơ sở dữ liệu, quyền truy cập API cụm và quy trình chính sách.
+- **Pollybase Console.** Khám phá dữ liệu, cấu hình cụm và quản lý quyền truy cập tài khoản từ một không gian làm việc.
+- **Pollybase Data Engine.** Kết nối các bộ điều hợp cơ sở dữ liệu, xử lý yêu cầu API cụm và áp dụng chính sách cấu trúc liên kết.
 - **Lưu trữ.** PostgreSQL lưu dữ liệu mặt phẳng điều khiển và dữ liệu PollyDB; các cơ sở dữ liệu được kết nối vẫn nằm tại nhà cung cấp của chúng.
 
 ## Nắm rõ hoạt động đang diễn ra
@@ -97,10 +78,6 @@ Theo dõi hạn mức lưu trữ, quản lý phân vùng PollyDB và cấu hình
 ![Pollybase — Xem lưu trữ và hạ tầng](../assets/infrastructure.png)
 
 </details>
-
-### Được xây dựng bằng
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Đọc bằng ngôn ngữ của bạn
 

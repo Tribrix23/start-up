@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>连接你的数据库，统一管理。</strong></p>
 <p align="center">连接已有数据库，使用PollyDB构建应用，在同一个工作区管理数据与运维。</p>
 
@@ -51,27 +49,10 @@ Pollybase连接PostgreSQL和MongoDB数据库，并为应用提供内置存储。
 
 ## Pollybase如何连接各个部分
 
-```mermaid
-flowchart TB
-    workspace["工作区"] --> web["Next.js应用"]
-    app["应用服务器"] -->|"Cluster API"| web
-    web --> engine["Go服务"]
-    web --> control["控制平面PostgreSQL"]
-    engine --> control
-    engine --> postgres["外部PostgreSQL"]
-    engine --> mongodb["外部MongoDB"]
-    engine --> storage["PollyDB存储"]
+![Pollybase — Pollybase如何连接各个部分](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **工作区.** Next.js界面整合数据浏览、集群配置和账户访问。
-- **数据服务.** Go服务连接数据库适配器、集群API访问和策略工作流。
+- **Pollybase Console.** 在同一个工作区浏览数据、配置集群并管理账户访问。
+- **Pollybase Data Engine.** 连接数据库适配器、处理集群API请求并应用拓扑策略。
 - **存储.** PostgreSQL保存控制平面数据和PollyDB数据；已连接的数据库仍位于各自的服务商处。
 
 ## 了解数据库的运行情况
@@ -97,10 +78,6 @@ flowchart TB
 ![Pollybase — 查看存储与基础设施](../assets/infrastructure.png)
 
 </details>
-
-### 技术栈
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### 选择语言
 

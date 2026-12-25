@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Ваші бази даних. Єдина площина керування.</strong></p>
 <p align="center">Підключайте бази даних, якими вже користуєтеся. Розробляйте з PollyDB. Об’єднайте дані й операції в одному робочому просторі.</p>
 
@@ -51,27 +49,10 @@ Pollybase підключає бази PostgreSQL і MongoDB та надає вб
 
 ## Як влаштовано Pollybase
 
-```mermaid
-flowchart TB
-    workspace["Робочий простір"] --> web["Застосунок Next.js"]
-    app["Сервер застосунку"] -->|"Cluster API"| web
-    web --> engine["Служба Go"]
-    web --> control["PostgreSQL площини керування"]
-    engine --> control
-    engine --> postgres["Підключений PostgreSQL"]
-    engine --> mongodb["Підключений MongoDB"]
-    engine --> storage["Сховище PollyDB"]
+![Pollybase — Як влаштовано Pollybase](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Робочий простір.** Інтерфейс Next.js об’єднує перегляд даних, налаштування кластерів і доступ до облікового запису.
-- **Служба даних.** Служба Go поєднує адаптери баз даних, доступ до API кластерів і робочі процеси політик.
+- **Pollybase Console.** Досліджуйте дані, налаштовуйте кластери та керуйте доступом до облікового запису в одному робочому просторі.
+- **Pollybase Data Engine.** Підключайте адаптери баз даних, обробляйте запити до API кластерів і застосовуйте політики топології.
 - **Сховище.** PostgreSQL зберігає дані площини керування та PollyDB; підключені бази залишаються у своїх постачальників.
 
 ## Знайте, що відбувається
@@ -97,10 +78,6 @@ flowchart TB
 ![Pollybase — Переглянути сховище та інфраструктуру](../assets/infrastructure.png)
 
 </details>
-
-### Використані технології
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Читайте своєю мовою
 

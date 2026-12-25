@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../../public/pollybase-symbol-transparent.png" alt="Pollybase" width="112" height="112" /></a>
+  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
-
-<h1 align="center">Pollybase</h1>
 <p align="center"><strong>Veritabanlarınız. Tek bir kontrol düzlemi.</strong></p>
 <p align="center">Zaten kullandığınız veritabanlarını bağlayın. PollyDB ile geliştirin. Verilerinizi ve işlemlerinizi tek bir çalışma alanında bir araya getirin.</p>
 
@@ -51,27 +49,10 @@ Pollybase, PostgreSQL ve MongoDB veritabanlarını bağlar ve uygulamanız için
 
 ## Pollybase bileşenleri nasıl çalışır?
 
-```mermaid
-flowchart TB
-    workspace["Çalışma alanı"] --> web["Next.js uygulaması"]
-    app["Uygulama sunucusu"] -->|"Cluster API"| web
-    web --> engine["Go hizmeti"]
-    web --> control["Kontrol düzlemi PostgreSQL"]
-    engine --> control
-    engine --> postgres["Bağlı PostgreSQL"]
-    engine --> mongodb["Bağlı MongoDB"]
-    engine --> storage["PollyDB depolaması"]
+![Pollybase — Pollybase bileşenleri nasıl çalışır?](../assets/pollybase-architecture.png)
 
-    classDef entry fill:#f4f1ff,stroke:#b4a6f5,color:#302452
-    classDef core fill:#5941d9,stroke:#5941d9,color:#ffffff
-    classDef data fill:#f8f9fc,stroke:#cbd1e0,color:#24324a
-    class workspace,app entry
-    class web,engine core
-    class control,postgres,mongodb,storage data
-```
-
-- **Çalışma alanı.** Next.js arayüzü veri inceleme, küme yapılandırması ve hesap erişimini birleştirir.
-- **Veri hizmeti.** Go hizmeti veritabanı bağdaştırıcılarını, küme API erişimini ve politika iş akışlarını birbirine bağlar.
+- **Pollybase Console.** Tek bir çalışma alanından verileri inceleyin, kümeleri yapılandırın ve hesap erişimini yönetin.
+- **Pollybase Data Engine.** Veritabanı bağdaştırıcılarını bağlayın, küme API isteklerini işleyin ve topoloji politikalarını uygulayın.
 - **Depolama.** PostgreSQL, kontrol düzlemi verilerini ve PollyDB depolamasını tutar; bağlı veritabanları kendi sağlayıcılarında kalır.
 
 ## Neler olduğunu görün
@@ -97,10 +78,6 @@ Depolama kotalarını izleyin, PollyDB bölümlerini yönetin ve ağ geçidi ba�
 ![Pollybase — Depolama ve altyapıyı inceleyin](../assets/infrastructure.png)
 
 </details>
-
-### Kullanılan teknolojiler
-
-**Next.js · React · TypeScript · Go · PostgreSQL**
 
 ### Kendi dilinizde okuyun
 
