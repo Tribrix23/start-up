@@ -10,7 +10,7 @@ import {database} from '@/lib/db';
 import {emailRequest,emailError} from '@/lib/auth/email-api';
 import {VerificationError} from '@/lib/auth/errors';
 import {verifyPassword} from '@/lib/auth/passwords';
-import {createSession,findSession,sessionCookie,sessionCookieOptions,tokenHash,userDestination,revokeSession} from '@/lib/auth/sessions';
+import {createSession,findSession,sessionCookie,sessionCookieOptions,sessionLifetimeSeconds,tokenHash,userDestination,revokeSession} from '@/lib/auth/sessions';
 import {recordLogin} from '@/lib/auth/login-activity';
 import {ensureAuthSchema} from '@/lib/auth/schema';
 import {challenge,takeChallenge,securityCookie,securityCookieOptions,factorRequired,otp,recovery,seal,unseal,totp,requireRecentFactor,markVerified,securityLimit} from '@/lib/auth/mfa';
@@ -56,7 +56,7 @@ export async function POST(request:Request){try{await ensureAuthSchema();const b
    if(!consumed.rowCount)throw new VerificationError('Verification has already been used.',401);
    const updated=await client.query('UPDATE pollybase_passkeys SET counter=$3 WHERE id=$1 AND counter=$2 RETURNING id',[key.id,key.counter,result.authenticationInfo.newCounter]);
    if(!updated.rowCount)throw new VerificationError('Passkey changed. Please try again.',401);
-   const session=await client.query("UPDATE pollybase_sessions SET mfa_verified_at=now() WHERE token_hash=$1 AND user_id=$2 AND expires_at>now() AND created_at>now()-interval '7 days' AND last_seen_at>now()-interval '30 minutes' RETURNING user_id",[tokenHash(token),user.id]);
+   const session=await client.query("UPDATE pollybase_sessions SET mfa_verified_at=now() WHERE token_hash=$1 AND user_id=$2 AND expires_at>now() AND created_at>now()-$3 * interval '1 second' RETURNING user_id",[tokenHash(token),user.id,sessionLifetimeSeconds]);
    if(!session.rowCount)throw new VerificationError('Sign in again to continue.',401);
    await client.query('COMMIT');
   }catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}

@@ -3,7 +3,7 @@
 Dashboard requests validate an opaque session against PostgreSQL in the Next.js
 proxy before rendering or the opening animation. Server layouts and workspace
 pages repeat the authentication / ownership boundary. Missing, invalid, revoked,
-idle or expired sessions receive a direct login redirect and an expired cookie.
+or expired sessions receive a direct login redirect and an expired cookie.
 Authentication service errors fail closed with 503.
 
 The login URL preserves only a validated local dashboard path in `next`.
@@ -23,22 +23,23 @@ The prior browser session is revoked when its replacement session is issued.
 Session tokens remain random 32-byte opaque values; PostgreSQL stores only their
 SHA-256 hashes. Tokens are never accepted from a dashboard URL or stored in client
 storage. Cookies are HttpOnly, SameSite=Lax, Path=/, high priority and have a
-seven-day maximum age. Production cookies use Secure and the __Host- prefix with
+30-day maximum age. Production cookies use Secure and the __Host- prefix with
 no Domain. Plain localhost development uses the development cookie name.
 Ambiguous duplicate session cookies and malformed tokens are rejected.
 
-Both Next.js and Go enforce seven days from creation, the stored expiration and
-30 minutes since last recorded activity. Activity updates are limited to once per
-five minutes, so idle expiry can occur between 25 and 30 minutes after the last
-request. Existing 100-day cookies cannot bypass the new server-side limits.
+Both Next.js and Go enforce 30 days from creation and the stored expiration.
+Inactivity does not expire a session. Activity timestamps are still updated at most
+once per five minutes for account visibility. Existing sessions keep their original
+stored expiration and cookie lifetime; signing in again creates a 30-day session.
+Cookies cannot bypass the server-side maximum lifetime or stored expiration.
 Go accepts only the production cookie when configured for HTTPS/production.
 Existing per-resource ownership checks, CSRF checks, CSP and other headers remain
 in force. Authenticated pages and redirects are served without shared caching.
 
 Verification includes anonymous, malformed, duplicate, wrong-account and rightful
-sessions; post-login return to a foreign account; expired, idle and revoked
+sessions; post-login return to a foreign account; expired and revoked
 sessions; session replacement; direct cluster API ownership; CSRF rejection; and
-safe redirect validation. Live tests use disposable fixture accounts, not existing
+safe redirect validation, plus continued access after inactivity. Live tests use disposable fixture accounts, not existing
 users. These checks establish the specified boundaries, not immunity to every
 possible attack.
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { frontend, readApi } from "../server-bridge.ts";
-import {sessionCookie} from "./session-policy.ts";
+import {sessionCookie,sessionLifetimeSeconds} from "./session-policy.ts";
 import type { PoolClient } from "pg";
 import { database } from "../db.ts";
 import { ensureAuthSchema } from "./schema.ts";
@@ -19,7 +19,7 @@ export function userDestination(user: AuthenticatedUser) {
 
 export async function createSession(client: Pick<PoolClient, "query">, userId: string) {
   const token = randomBytes(32).toString("hex");
-  const result = await client.query("INSERT INTO pollybase_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '7 days') RETURNING expires_at", [tokenHash(token), userId]);
+  const result = await client.query("INSERT INTO pollybase_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + $3 * interval '1 second') RETURNING expires_at", [tokenHash(token), userId, sessionLifetimeSeconds]);
   await client.query("DELETE FROM pollybase_sessions WHERE expires_at < now()");
   return { token, expiresAt: result.rows[0].expires_at as Date };
 }
@@ -30,7 +30,7 @@ export async function findSession(token: string | undefined): Promise<Authentica
   await ensureAuthSchema();
   const result = await database().query(`WITH valid_session AS (
       SELECT user_id FROM pollybase_sessions WHERE token_hash=$1 AND expires_at>now()
-      AND created_at>now()-interval '7 days' AND last_seen_at>now()-interval '30 minutes'
+      AND created_at>now()-$2 * interval '1 second'
     ), touch AS (
       UPDATE pollybase_sessions SET last_seen_at=now() WHERE token_hash=$1
       AND last_seen_at<now()-interval '5 minutes' AND EXISTS(SELECT FROM valid_session) RETURNING user_id
@@ -41,7 +41,7 @@ export async function findSession(token: string | undefined): Promise<Authentica
     LEFT JOIN pollybase_onboarding_goals g ON g.user_id = u.id
     LEFT JOIN pollybase_onboarding_sources r ON r.user_id = u.id
     LEFT JOIN pollybase_user_plans pl ON pl.user_id = u.id
-    `, [tokenHash(token)]);
+    `, [tokenHash(token),sessionLifetimeSeconds]);
   return result.rows[0] ?? null;
 }
 

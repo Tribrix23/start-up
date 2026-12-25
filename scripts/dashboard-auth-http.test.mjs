@@ -35,18 +35,20 @@ test('dashboard sessions enforce login, account ownership, return paths, expiry 
   for(const [token,status] of [[undefined,401],[tokens[1],404],[tokens[0],200]])assert.equal((await request(`/api/clusters/${cluster}/events`,token)).status,status);
   const login=await request('/api/auth/login',tokens[1],{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({email:owners[1]+'@example.invalid',password,returnTo:target})});
   assert.equal(login.status,200);assert.equal((await login.json()).redirect,target);
-  const nextCookie=login.headers.getSetCookie().find(value=>value.startsWith('pollybase_session='));assert.ok(nextCookie);assert.match(nextCookie,/HttpOnly/i);assert.match(nextCookie,/Max-Age=604800/i);
+  const nextCookie=login.headers.getSetCookie().find(value=>value.startsWith('pollybase_session='));assert.ok(nextCookie);assert.match(nextCookie,/HttpOnly/i);assert.match(nextCookie,/Max-Age=2592000/i);
   const newToken=nextCookie.split(';')[0].split('=')[1];assert.notEqual(newToken,tokens[1]);
   assert.equal((await request('/api/auth/session',tokens[1])).status,401);
   const afterLogin=await request(target,newToken);assert.equal(afterLogin.status,307);assert.match(afterLogin.headers.get('location'),/\/access-denied$/);
   const duplicate=await request(target,undefined,{headers:{cookie:`pollybase_session=${tokens[0]}; pollybase_session=${newToken}`}});assert.equal(duplicate.status,307);assert.match(duplicate.headers.get('location'),/\/authenticate\/login/);
-  await db.query("UPDATE pollybase_sessions SET last_seen_at=now()-interval '31 minutes' WHERE token_hash=$1",[hash(tokens[0])]);
-  assert.equal((await request('/api/auth/session',tokens[0])).status,401);assert.equal((await request(`/api/clusters/${cluster}/events`,tokens[0])).status,401);assert.equal((await request(target,tokens[0])).status,307);
-  await db.query("UPDATE pollybase_sessions SET last_seen_at=now(),created_at=now()-interval '8 days',expires_at=now()+interval '90 days' WHERE token_hash=$1",[hash(tokens[0])]);
+  await db.query("UPDATE pollybase_sessions SET last_seen_at=now()-interval '14 days',created_at=now()-interval '20 days',expires_at=now()+interval '10 days' WHERE token_hash=$1",[hash(tokens[0])]);
+  assert.equal((await request('/api/auth/session',tokens[0])).status,200);assert.equal((await request(`/api/clusters/${cluster}/events`,tokens[0])).status,200);assert.equal((await request(target,tokens[0])).status,200);
+  await db.query("UPDATE pollybase_sessions SET last_seen_at=now(),created_at=now()-interval '31 days',expires_at=now()+interval '90 days' WHERE token_hash=$1",[hash(tokens[0])]);
+  assert.equal((await request('/api/auth/session',tokens[0])).status,401);assert.equal((await request(`/api/clusters/${cluster}/events`,tokens[0])).status,401);
+  await db.query("UPDATE pollybase_sessions SET created_at=now(),expires_at=now()-interval '1 second' WHERE token_hash=$1",[hash(tokens[0])]);
   assert.equal((await request('/api/auth/session',tokens[0])).status,401);assert.equal((await request(`/api/clusters/${cluster}/events`,tokens[0])).status,401);
   await db.query('DELETE FROM pollybase_sessions WHERE token_hash=$1',[hash(newToken)]);assert.equal((await request('/api/auth/session',newToken)).status,401);
   const csrf=await request('/api/auth/login',undefined,{method:'POST',headers:{origin:'https://other.invalid','content-type':'application/json'},body:'{}'});assert.equal(csrf.status,403);
-  console.log('Verified anonymous, wrong-account, correct-account, post-login return, cookie ambiguity, fixation rotation, idle expiry, absolute expiry, revocation, API ownership and CSRF flows.');
+  console.log('Verified anonymous, wrong-account, correct-account, post-login return, cookie ambiguity, fixation rotation, inactive session persistence, 30-day absolute expiry, stored expiry, revocation, API ownership and CSRF flows.');
  }finally{
   await db.query('DELETE FROM pollybase_clusters WHERE id=$1',[cluster]);
   await db.query('DELETE FROM pollybase_users WHERE id=ANY($1::uuid[])',[owners]);

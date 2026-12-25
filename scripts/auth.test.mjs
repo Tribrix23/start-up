@@ -15,7 +15,7 @@ test("password hashes use individual salts and reject incorrect passwords", asyn
   assert.equal(await verifyPassword(password, "invalid-format"), false);
 });
 
-test("registration, seven-day sessions, onboarding foreign keys, login, expiry, and logout", { skip: !process.env.TEST_DATABASE_URL }, async t => {
+test("registration, 30-day sessions without idle expiry, onboarding foreign keys, login, expiry, and logout", { skip: !process.env.TEST_DATABASE_URL }, async t => {
   const admin = new Pool({ connectionString: process.env.TEST_DATABASE_URL, connectionTimeoutMillis: 5000 });
   const schema = `pollybase_test_${randomBytes(8).toString("hex")}`;
   assert.match(schema, /^pollybase_test_[a-f0-9]{16}$/);
@@ -53,12 +53,17 @@ test("registration, seven-day sessions, onboarding foreign keys, login, expiry, 
     const pending = await database().query("SELECT password_hash, user_id FROM pollybase_email_challenges WHERE user_id = $1", [user.id]);
     assert.equal(pending.rows[0].password_hash, null);
     assert.equal(pending.rows[0].user_id, user.id);
-    assert.equal(sessionLifetimeSeconds, 604800);
-    assert.equal(sessionCookieOptions.maxAge, 604800);
+    assert.equal(sessionLifetimeSeconds, 2592000);
+    assert.equal(sessionCookieOptions.maxAge, 2592000);
     assert.equal(sessionCookieOptions.httpOnly, true);
     assert.equal(sessionCookieOptions.sameSite, "lax");
     const expiry = new Date(session.expiresAt).getTime() - Date.now();
-    assert.ok(Math.abs(expiry - 100 * 6048000) < 10000);
+    assert.ok(Math.abs(expiry - sessionLifetimeSeconds * 1000) < 10000);
+    await database().query("UPDATE pollybase_sessions SET last_seen_at=now()-interval '14 days',created_at=now()-interval '20 days' WHERE token_hash=$1", [tokenHash(session.token)]);
+    assert.equal((await findSession(session.token))?.id, user.id);
+    await database().query("UPDATE pollybase_sessions SET created_at=now()-interval '31 days' WHERE token_hash=$1", [tokenHash(session.token)]);
+    assert.equal(await findSession(session.token), null);
+    await database().query("UPDATE pollybase_sessions SET created_at=now() WHERE token_hash=$1", [tokenHash(session.token)]);
     const persisted = await admin.query(`SELECT user_id, token_hash FROM "${schema}".pollybase_sessions`);
     assert.equal(persisted.rows[0].user_id, user.id);
     assert.notEqual(persisted.rows[0].token_hash, session.token);

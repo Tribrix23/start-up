@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {dashboardReturnTo,dashboardLoginURL} from '../lib/auth/navigation.ts';
-import {sessionCookie,sessionCookieOptions,sessionLifetimeSeconds,sessionIdleSeconds,sessionTokenFromHeader} from '../lib/auth/session-policy.ts';
+import {sessionCookie,sessionCookieOptions,sessionLifetimeSeconds,sessionTokenFromHeader} from '../lib/auth/session-policy.ts';
 
 test('login returns only to local dashboard paths',()=>{
  const target='/dashboard/00000000-0000-0000-0000-000000000001/david/workspace?=events&option=alerts';
@@ -14,7 +14,7 @@ test('session cookies reject malformed and ambiguous token values',()=>{
  assert.equal(sessionTokenFromHeader(`theme=dark; ${sessionCookie}=${token}; other=1`),token);
  for(const value of [null,'',`${sessionCookie}=short`,`${sessionCookie}=${'z'.repeat(64)}`,`${sessionCookie}=${token}; ${sessionCookie}=${token}`,`${sessionCookie}=${token}; ${sessionCookie}=${'b'.repeat(64)}`])assert.equal(sessionTokenFromHeader(value),undefined);
  assert.equal(sessionCookieOptions.httpOnly,true);assert.equal(sessionCookieOptions.sameSite,'lax');assert.equal(sessionCookieOptions.path,'/');
- assert.equal(sessionLifetimeSeconds,604800);assert.equal(sessionIdleSeconds,1800);
+ assert.equal(sessionLifetimeSeconds,2592000);assert.equal(sessionCookieOptions.maxAge,sessionLifetimeSeconds);
 });
 
 test('CLI approval survives GitHub/email sign-in only with an exact local code destination',()=>{
