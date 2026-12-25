@@ -198,3 +198,37 @@ Ready [isolated PollyDB partitions](isolated-pollydb.md) can participate alongsi
 Developer accounts can shard up to **2 tables**, Pro **5**, Business Basic **7**, and Business Pro **9**. Enterprise includes **10 tables by default**, with a private subscription override for negotiated limits; contact us for Enterprise pricing. This account allowance is shared across clusters and policies, including existing collection reservations and native SQL sharding jobs. Concurrent creation is checked under the account lock. Existing tables remain manageable when the allowance is full.
 
 Use **Add table** in the sharded tables section, then select a source database, table, and copy count. Table buttons switch the displayed runtime without changing other tables. The usage indicator comes from the backend and updates after creation. Initializing an existing table on changed connections does not consume another table slot.
+
+The source-table dropdown is a checkbox list. New hash-sharded tables can be
+selected together up to the remaining account allowance; blocked tables and
+extra unchecked choices at the limit are disabled. Each table keeps its own
+primary key. An existing collection or a table requiring a custom routing column
+is configured individually. Starting several tables sends sequential requests;
+the first failure stops the batch, and earlier successful starts remain active.
+The server still enforces the account limit if concurrent requests consume slots.
+The setup dialog has a scrolling body and fixed actions, without an inner card.
+
+Relational table discovery checks sharding compatibility separately from generic
+JSON imports. Tables with incoming/outgoing foreign keys, CHECK/exclusion
+constraints, custom triggers, RLS, dependent views or unsupported column features
+are disabled with reasons before migration. Migration rechecks the catalog to
+catch changes after discovery. Existing protections are never removed to make a
+table eligible. These tables remain usable as direct connected databases; full
+automatic migration of those features is not currently supported.
+
+## Global table reads
+
+The updated SDK table-select gateway supports typed column sorting and range,
+LIKE/ILIKE, inequality and null filters on ready typed collections. Results come
+from digest-verified committed history, deduplicated across mirrors, and are
+filtered and sorted globally before paging. The primary key breaks sort ties;
+text uses C collation and NULLs sort last. Bigint and numeric values remain strings
+in responses to preserve precision.
+
+This bounded engine scans up to 10,000 live rows and 16 MiB of row payload per
+request under the existing 15-second deadline. It stages temporary rows only on a
+customer shard connection, requires TEMP permission, and rolls them back after
+the query. Each page repeats the scan; there is no snapshot across pages. A budget
+or committed-version availability failure returns an error, never partial success.
+`from().explain()` reports these limits. Equality-only default reads keep the
+existing streaming path; the lower-level collection query API is unchanged.

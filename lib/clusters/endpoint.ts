@@ -9,7 +9,12 @@ export function endpointDomain() {
 export function endpointURL(reference: string, appURL: string) {
   if (!endpointReferencePattern.test(reference)) throw new Error('Invalid endpoint reference');
   const domain = endpointDomain();
-  return domain === 'localhost' ? `http://${reference}.localhost:${new URL(appURL).port || '3000'}` : `https://${reference}.${domain}`;
+  // A configured custom domain can have wildcard routing provisioned by its
+  // owner. App-hosting domains and local development use the existing route.
+  if (!process.env.CLUSTER_ENDPOINT_DOMAIN || domain === 'localhost' || domain === 'vercel.app' || domain.endsWith('.vercel.app')) {
+    return `${new URL(appURL).origin}/api/gateway/${reference}`;
+  }
+  return `https://${reference}.${domain}`;
 }
 export function endpointHostReference(host: string) {
   const hostname = host.toLowerCase().replace(/:\d+$/, '');

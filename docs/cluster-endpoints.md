@@ -2,7 +2,12 @@
 
 Every cluster has a stable `endpoint_ref` stored in PostgreSQL. The generated value is based on its immutable UUID, survives renames, and is backfilled for existing clusters by the backend migration. It is an address, not an access credential.
 
-Development uses `http://pb-<reference>.localhost:3000`. Production defaults to `https://pb-<reference>.pollybase.com`. Set `CLUSTER_ENDPOINT_DOMAIN` on the Next.js service to override the base domain. Restart the backend to apply the schema migration and restart Next.js after changing environment variables.
+Generated endpoints default to `<application-origin>/api/gateway/<endpoint_ref>`.
+Local development and Vercel-hosted domains use this path and do not require
+wildcard DNS. Setting `CLUSTER_ENDPOINT_DOMAIN` to an owned custom domain opts
+into `https://<endpoint_ref>.<domain>`; configure its wildcard DNS and TLS first.
+Restart Next.js after changing environment variables. Endpoint references are
+unchanged, and existing configured subdomain routes remain supported.
 
 For production, configure wildcard DNS `*.pollybase.com` to your hosting provider and attach a wildcard TLS certificate/domain to the deployment. Preserve the original Host header through your reverse proxy. DNS and TLS must be configured outside this repository. Existing apex, `www`, and other application subdomains do not match the reserved `pb-` endpoint reference format.
 

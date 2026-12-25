@@ -1,0 +1,21 @@
+.dialog.dialog[open]{display:flex;flex-direction:column;width:min(680px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:0;overflow:hidden}
+.dialog.dialog>header{padding:24px;flex:none}
+.dialog.dialog>form{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent}
+.dialog.dialog>form>.body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 24px 20px;margin:0;border:0;border-radius:0;box-shadow:none;min-width:0}
+.dialog.dialog>form>div:last-child{flex:none;position:static;margin:0;padding:16px 24px;border-top:1px solid var(--dashboard-border,#e2e8f0);background:var(--dashboard-surface,#fff)}
+.tableField{display:grid;gap:8px;font-size:12px;margin:16px 0}
+.tableField>small{font-size:11px;color:var(--dashboard-muted,#64748b);line-height:1.6}
+.checklist{border:1px solid var(--dashboard-border,#dce0e9);border-radius:7px;background:var(--dashboard-surface,#fff)}
+.checklist summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;cursor:pointer;font-size:12px;list-style:none}
+.checklist summary::after{content:'⌄';color:var(--dashboard-muted,#64748b)}
+.checklist summary>span{margin-left:auto;color:var(--dashboard-muted,#64748b);font-size:11px}
+.options{max-height:220px;overflow:auto;padding:5px;border-top:1px solid var(--dashboard-border,#e2e8f0)}
+.dialog .options label{display:flex;align-items:flex-start;gap:10px;padding:10px 8px;margin:0;border-radius:4px;cursor:pointer}
+.dialog .options label:hover{background:var(--dashboard-subtle,#f8fafc)}
+.dialog .options input[type=checkbox]{width:15px;height:15px;flex:none;margin:1px 0 0;padding:0;accent-color:#6450ff}
+.options label:has(input:disabled){opacity:.5;cursor:not-allowed}
+.options label>span{min-width:0;overflow-wrap:anywhere}
+.options small{display:block;margin-top:4px;color:var(--dashboard-muted,#64748b);font-size:11px}
+@media(max-width:520px){.dialog.dialog>header{padding:20px}.dialog.dialog>form>.body{padding:0 20px 20px}.dialog.dialog>form>div:last-child{padding:14px 20px}}
+
+.dialog.dialog .body>fieldset{border:0;padding:0;margin:0;min-width:0}
