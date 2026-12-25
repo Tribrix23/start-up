@@ -49,15 +49,37 @@ ON UPDATE actions; the referenced table must exist on each target, or reference
 the new table itself. References to policy-managed tables must be added through
 Explorer's coordinated foreign-key flow after creation.
 Arbitrary expressions, table-level constraints,
-`CREATE TABLE AS`, and extension installation are not accepted by this grammar.
-Run `CREATE EXTENSION` in the
-provider's SQL console; PostgreSQL 13+ includes `gen_random_uuid()` without
+`CREATE TABLE AS`, and extension installation other than the allowlisted
+pgcrypto operation are not accepted by this grammar. Use the provider's SQL
+console for other extensions. PostgreSQL 13+ includes `gen_random_uuid()` without
 requiring pgcrypto.
 
 Confirmation requires typing RUN and is bound to the exact reviewed SQL.
 `IF NOT EXISTS` skips existing tables without changing or validating their
 structure. A multi-database interruption can leave some targets completed;
 refresh each target before retrying. Deploy the updated API alongside the UI.
+
+### Run all
+
+The SQL toolbar includes Run all when exactly one PostgreSQL/PollyDB database is
+selected. It supports up to 50 statements and understands quoted strings,
+comments and dollar-quoted function bodies. Write syntax is checked for the full
+script before confirmation. Unsupported writes or policy-managed tables stop
+preflight without executing any statements. Read syntax, dependencies, database
+permissions and object existence are checked during execution.
+
+After typing RUN ALL, statements execute sequentially in separate transactions.
+The first error stops execution; earlier successful statements remain committed.
+The dialog shows statement status and results (long result previews are truncated).
+It never retries writes automatically. On a timeout or lost connection, inspect
+the database before retrying because the failed request may have committed.
+Run all does not expand the editor into a complete PostgreSQL console: arbitrary
+stored code and advanced SQL outside the validated grammar remain unsupported.
+
+Index columns may specify ASC or DESC, including mixed directions. Standalone
+setup also accepts DROP TRIGGER [IF EXISTS] on a public unmanaged table and the
+allowlisted CREATE EXTENSION [IF NOT EXISTS] pgcrypto operation. Extension
+installation requires the connection role's PostgreSQL permissions.
 
 Standalone database setup also supports named `CREATE [UNIQUE] INDEX [IF NOT
 EXISTS] ... ON public.table(column, ...)`, and `INSERT ... VALUES ... ON CONFLICT

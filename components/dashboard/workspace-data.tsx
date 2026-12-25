@@ -16,6 +16,7 @@ import ActionNotice from "./action-notice";
 import CreateTableDialog from "./create-table-dialog";
 import SchemaDiagram from "./schema-diagram";
 import SQLWriteDialog from "./sql-write-dialog";
+import SQLScriptDialog from "./sql-script-dialog";
 import SQLEditor,{SQLCode} from "./sql-editor";
 import {sqlStatements,sqlQueryName,nextQueryName} from "@/lib/clusters/sql-statements";
 import actionStyles from "./explorer-actions.module.css";
@@ -323,6 +324,7 @@ function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Prop
   type QueryResult=Awaited<ReturnType<typeof collect<Page>>> & {summary?:string};
   const [pendingWrite,setPendingWrite]=useState<{sql:string;sources:Source[]}|null>(null);
   const [statements,chooseStatement]=useState<string[]|null>(null);
+  const [script,setScript]=useState<string[]|null>(null);
   const [queries,setQueries]=useState<{id:number;sql:string|null;result?:QueryResult|null;savedId?:string;name?:string;savedSQL?:string}[]>([{id:1,sql:null}]);
   const [activeQuery,setActiveQuery]=useState(1);
   const nextQuery=useRef(2);
@@ -386,6 +388,7 @@ function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Prop
     setBusy(false);
     setResult(null);
   }
+  function runAll(){if(busy||included.length!==1)return;try{const parts=sqlStatements(sql);if(parts.length)setScript(parts)}catch(e){setResult({items:[],errors:[(e as Error).message]})}}
   function run(){
     if(!sql.trim()||!included.length||busy)return;
     try{
@@ -412,6 +415,7 @@ function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Prop
     if(!controller.signal.aborted){setResult(data);if(data.items.length)renameAfterRun(statement);setBusy(false);}
   }
   return <div className={styles.body+" "+styles.sqlBody}>
+    {script&&<SQLScriptDialog statements={script} source={included[0]} cluster={cluster} close={()=>setScript(null)} done={summary=>{setScript(null);notify(summary);setResult({items:[],errors:[],summary})}}/>}
     {statements&&<StatementPicker statements={statements} close={()=>chooseStatement(null)} choose={statement=>{chooseStatement(null);void execute(statement)}}/>}
     {deleting!==null&&<DeleteQueryDialog busy={saving} close={()=>setDeleting(null)} remove={()=>void deleteQuery()}/>}
     {pendingWrite&&<SQLWriteDialog sql={pendingWrite.sql} selected={pendingWrite.sources} databases={databases??[]} cluster={cluster} close={()=>setPendingWrite(null)} done={summary=>{notify(summary);renameAfterRun(pendingWrite.sql);setResult({items:[],errors:[],summary});setPendingWrite(null)}}/>}
@@ -447,7 +451,7 @@ function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Prop
         <header className={styles.runnerBar}>
           <strong>{currentQuery.name??"Query "+(queries.indexOf(currentQuery)+1)}</strong><span role="status" className={styles.saveStatus}>{saveStatus}</span><button className={base.edit} disabled={saving||!loadedQueries||!sql.trim()} onClick={()=>void saveQuery()}>{saving?"Saving…":"Save"}</button>
           <Picker pending={!targetsReady} sql databases={databases} databasesHref={databasesHref} selected={targets} setSelected={ids=>{reset();setTargets(ids)}}/>
-          <button className={base.primary} disabled={busy||!included.length||!sql.trim()} onClick={run}>{busy?"Running…":"Run query"}</button>
+          <button className={base.edit} title={included.length!==1?"Select one database to run a script":"Run every statement in order"} disabled={busy||included.length!==1||!sql.trim()} onClick={runAll}>Run all</button><button className={base.primary} disabled={busy||!included.length||!sql.trim()} onClick={run}>{busy?"Running…":"Run query"}</button>
         </header>
         <SQLEditor className={styles.editor} aria-label="SQL query" spellCheck={false} maxLength={16384} value={sql}
           onChange={e=>{reset();setDraft(e.target.value)}} placeholder="SELECT * FROM public.users LIMIT 25;"

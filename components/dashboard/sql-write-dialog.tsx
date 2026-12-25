@@ -35,7 +35,7 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
   return ()=>ctrl.abort();
  },[sql,cluster,selected]);
  const creating=preview?.plan.Action==="create";
- const setup=!!preview&&['index','function','trigger'].includes(preview.plan.Action);
+ const setup=!!preview&&['index','function','trigger','drop-trigger','extension'].includes(preview.plan.Action);
  const targets=graph?(setup?createTableTargets(graph,selected).filter(t=>!t.policy):creating?createTableTargets(graph,selected):schemaTargets(graph,selected,databases)):[];
  const chosen=targets.find(t=>t.id===scope)??(targets.length===1?targets[0]:undefined);
  const members=chosen?.members??[];
