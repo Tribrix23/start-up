@@ -16,6 +16,7 @@ import ActionNotice from "./action-notice";
 import CreateTableDialog from "./create-table-dialog";
 import SchemaDiagram from "./schema-diagram";
 import SQLWriteDialog from "./sql-write-dialog";
+import SQLEditor,{SQLCode} from "./sql-editor";
 import {sqlStatements,sqlQueryName,nextQueryName} from "@/lib/clusters/sql-statements";
 import actionStyles from "./explorer-actions.module.css";
 import InsertMenu from "./explorer-insert";
@@ -36,8 +37,8 @@ function StatementPicker({statements,choose,close}:{statements:string[];choose:(
   return <dialog ref={ref} className={actionStyles.popup} aria-labelledby={title} onCancel={e=>{e.preventDefault();close()}}>
     <header><h2 id={title}>Choose a statement</h2><button type="button" aria-label="Close" onClick={close}>×</button></header>
     <div className={styles.statementList}>
-      <p>Your editor contains {statements.length} statements. Choose one to run. Changes open policy confirmation before execution.</p>
-      {statements.map((sql,i)=><button type="button" key={i} onClick={()=>choose(sql)}><strong>Statement {i+1} · {sql.match(/^\w+/)?.[0].toUpperCase()??"SQL"}</strong><code>{sql}</code></button>)}
+      <p>Your editor contains {statements.length} statements. Choose one to run. Changes require confirmation before execution.</p>
+      {statements.map((sql,i)=><button type="button" key={i} onClick={()=>choose(sql)}><strong>Statement {i+1} · {sql.match(/^\w+/)?.[0].toUpperCase()??"SQL"}</strong><code><SQLCode sql={sql}/></code></button>)}
     </div>
     <footer><button className={base.edit} onClick={close}>Cancel</button></footer>
   </dialog>;
@@ -448,10 +449,10 @@ function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Prop
           <Picker pending={!targetsReady} sql databases={databases} databasesHref={databasesHref} selected={targets} setSelected={ids=>{reset();setTargets(ids)}}/>
           <button className={base.primary} disabled={busy||!included.length||!sql.trim()} onClick={run}>{busy?"Running…":"Run query"}</button>
         </header>
-        <textarea className={styles.editor} aria-label="SQL query" spellCheck={false} maxLength={16384} value={sql}
+        <SQLEditor className={styles.editor} aria-label="SQL query" spellCheck={false} maxLength={16384} value={sql}
           onChange={e=>{reset();setDraft(e.target.value)}} placeholder="SELECT * FROM public.users LIMIT 25;"
           onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();void saveQuery();return}if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void run()}}}/>
-        <header><strong>Results</strong><span>SELECT runs directly · Writes require policy confirmation · 100 SELECT rows by default, 500 maximum per database</span></header>
+        <header><strong>Results</strong><span>SELECT runs directly · Changes require confirmation · 100 SELECT rows by default, 500 maximum per database</span></header>
         <div className={styles.scroll}>
           {busy?<Skeleton rowsOnly/>:!result?<div className={styles.message}>{included.length?"Run a query to see results here.":"Choose databases in the SQL editor to run a query."}</div>:<>
             {result.summary&&<div className={styles.message} role="status">{result.summary}</div>}

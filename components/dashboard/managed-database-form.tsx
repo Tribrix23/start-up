@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {ArrowsClockwise} from '@phosphor-icons/react';
 import styles from './connect-database-page.module.css';
+import {rememberDatabaseNotice} from '@/lib/clusters/database-notice';
 
 type Storage={region?:string;regionLabel?:string;configured:boolean;limitBytes:number;backupUsedBytes:number;databaseAllocatedBytes:number;availableBytes:number;minimumBytes:number;};
 const megabyte=1_000_000;
@@ -35,6 +36,7 @@ export default function ManagedDatabaseForm({clusterId,databasesHref}:{clusterId
   try{
    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,capacityBytes:allocationMB*megabyte})});
    const result=await response.json();if(!response.ok)throw Error(result.error??'Could not request your database.');
+   rememberDatabaseNotice(clusterId,result.state==='provisioning'?'provisioning':'created',name);
    router.push(databasesHref);router.refresh();
   }catch(e){setError((e as Error).message);try{await load()}catch{/* Preserve the action error. */}}finally{setBusy(false)}
  }

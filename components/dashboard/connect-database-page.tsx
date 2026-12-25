@@ -9,6 +9,7 @@ import { ArrowLeft, Eye, EyeSlash, Info, Network } from "@phosphor-icons/react";
 import styles from "./connect-database-page.module.css";
 import ManagedDatabaseForm from "./managed-database-form";
 import DatabaseProviderIcon from "./database-provider-icon";
+import { rememberDatabaseNotice } from "@/lib/clusters/database-notice";
 import { detectDatabaseRegion } from "@/lib/clusters/database-region";
 import { databaseProviderError } from "@/lib/clusters/database-provider";
 
@@ -69,7 +70,7 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
       if (providerError) { setFailed(true); setStatus(providerError); return; }
     } catch { setFailed(true); setStatus('Enter a valid database hostname.'); return; }
     setBusy(true);setFailed(false);setStatus(action==='test'?'Testing authentication and certificate-verified TLS…':'Verifying and saving database…');
-    try{const response=await fetch(`/api/clusters/${clusterId}/databases${action==='test'?'/test':''}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not connect database.');if(typeof result.region==='string')setDetectedRegion(result.region||null);setStatus(action==='test'?`Connection verified · ${result.version} · ${result.latencyMs} ms. Credentials have not been saved.`:'Database verified and securely saved.');if(action==='save'){if(uri.current)uri.current.value='';if(password.current)password.current.value='';router.push(databasesHref);router.refresh();}}
+    try{const response=await fetch(`/api/clusters/${clusterId}/databases${action==='test'?'/test':''}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not connect database.');if(typeof result.region==='string')setDetectedRegion(result.region||null);setStatus(action==='test'?`Connection verified · ${result.version} · ${result.latencyMs} ms. Credentials have not been saved.`:'Database verified and securely saved.');if(action==='save'){rememberDatabaseNotice(clusterId,'connected',body.name);if(uri.current)uri.current.value='';if(password.current)password.current.value='';router.push(databasesHref);router.refresh();}}
     catch(error){setFailed(true);setStatus((error as Error).message);}finally{setBusy(false);}
 
   }

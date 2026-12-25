@@ -32,3 +32,24 @@ policy. It does not relax mutation checks for existing managed tables. The
 server verifies ownership and rejects a name already managed by a policy;
 remote preflight prevents overwriting any existing table. SQL/column/row
 mutation dialogs retain their own policy validation rules.
+
+## SQL editor
+
+SQL keywords, types, functions, strings, numbers and comments have syntax colors
+in the editor, statement picker and confirmation preview. Multiple statements
+are selected and executed individually.
+
+`CREATE TABLE [IF NOT EXISTS] public.name (...)` uses the same validated creation
+path as New table. Choose one selected database or a complete available policy.
+Definitions support up to 32 columns, inline primary/unique/not-null constraints,
+the supported Explorer types plus `varchar(n)`, literal defaults, `now()` and
+`gen_random_uuid()`. Arbitrary expressions, table-level constraints, references,
+`CREATE TABLE AS`, and extension installation are not accepted by this grammar.
+Add foreign keys through Explorer after creation. Run `CREATE EXTENSION` in the
+provider's SQL console; PostgreSQL 13+ includes `gen_random_uuid()` without
+requiring pgcrypto.
+
+Confirmation requires typing RUN and is bound to the exact reviewed SQL.
+`IF NOT EXISTS` skips existing tables without changing or validating their
+structure. A multi-database interruption can leave some targets completed;
+refresh each target before retrying. Deploy the updated API alongside the UI.

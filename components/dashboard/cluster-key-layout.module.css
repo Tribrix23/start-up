@@ -1,0 +1,23 @@
+.reveal .revealBody{display:grid;gap:16px;padding:28px;min-width:0}
+.ready{display:flex;align-items:center;gap:8px;color:var(--dashboard-text,#17213a);font-size:13px;font-weight:600}
+.ready svg{color:#15803d;flex-shrink:0}
+.reveal .revealBody h2{font-size:18px;font-weight:600;margin:0}
+.reveal .revealBody p{margin:0;line-height:1.7}
+.secretRow{min-width:0;border:1px solid var(--dashboard-border,#dce0e9);border-radius:8px;background:var(--dashboard-subtle,#f8fafc)}
+.secret{display:block;max-width:100%;overflow-x:auto;white-space:nowrap;padding:16px;font:12px/1.7 ui-monospace,monospace;color:var(--dashboard-text,#17213a);user-select:all;scrollbar-width:thin}
+.secret:focus-visible{outline:2px solid var(--dashboard-accent,#6450ff);outline-offset:2px}
+.reveal .actions{display:flex;justify-content:flex-end;gap:10px;border-top:1px solid var(--dashboard-border,#e2e8f0);padding-top:20px;margin-top:4px}
+.reveal .actions>button,.reveal .actions>a{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:auto;min-width:96px;min-height:36px;padding:8px 16px;text-align:center}
+.keyTable.keyTable table{min-width:740px;table-layout:auto}
+.keyTable.keyTable th{padding:11px 12px;text-align:left;font-size:11px}
+.keyTable.keyTable td{padding:18px 12px;text-align:left;vertical-align:middle;color:var(--dashboard-text,#27364b);border-bottom:1px solid var(--dashboard-border,#e2e8f0);line-height:1.6}
+.keyTable.keyTable tbody tr:last-child td{border-bottom:0}
+.keyTable.keyTable th:first-child,.keyTable.keyTable td:first-child{padding-left:24px}
+.keyTable.keyTable th:last-child,.keyTable.keyTable td:last-child{padding-right:24px;text-align:right}
+.keyTable.keyTable td[colspan]{text-align:center;padding:30px 24px;color:var(--dashboard-muted,#64748b)}
+.keyName{font-weight:500;display:block;min-width:70px;max-width:150px;overflow-wrap:anywhere}
+.prefix{font:11px/1.7 ui-monospace,monospace;white-space:nowrap;color:var(--dashboard-muted,#64748b)}
+.scopeBadge{display:table;font:10px/1.7 ui-monospace,monospace;margin:3px 0;padding:2px 6px;background:var(--dashboard-subtle,#f8fafc);border:1px solid var(--dashboard-border,#e2e8f0);border-radius:4px;white-space:nowrap}
+.keyTable .revoke{white-space:nowrap;color:var(--dashboard-muted,#64748b);font-size:12px}
+.keyTable .revoke:hover{color:#b4232b;border-color:#f3b8bd;background:#b4232b08}
+@media(max-width:520px){.reveal .revealBody{padding:20px}.reveal .actions{justify-content:stretch}.reveal .actions>button,.reveal .actions>a{flex:1;min-width:0}}

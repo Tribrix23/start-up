@@ -3,7 +3,8 @@ import ActionNotice from "./action-notice";
 import {useEffect,useRef,useState} from "react";
 import type {Source} from "@/lib/clusters/explorer";
 import type {TopologyGraph} from "@/lib/clusters/topology";
-import {schemaTargets} from "@/lib/clusters/explorer-targets";
+import {schemaTargets,createTableTargets} from "@/lib/clusters/explorer-targets";
+import {SQLCode} from "./sql-editor";
 import DatabaseProviderIcon from "./database-provider-icon";
 import RoundedSelect from "./rounded-select";
 import base from "./workspace-policies.module.css";
@@ -33,10 +34,11 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
   void load();
   return ()=>ctrl.abort();
  },[sql,cluster,selected]);
- const targets=graph?schemaTargets(graph,selected,databases):[];
+ const creating=preview?.plan.Action==="create";
+ const targets=graph?(creating?createTableTargets(graph,selected):schemaTargets(graph,selected,databases)):[];
  const chosen=targets.find(t=>t.id===scope)??(targets.length===1?targets[0]:undefined);
  const members=chosen?.members??[];
- const schemaChange=!!preview&&["add","drop","rename"].includes(preview.plan.Action);
+ const schemaChange=!!preview&&["create","add","drop","rename"].includes(preview.plan.Action);
  const routed=!!preview?.managed&&chosen?.policy===preview.policy;
  const picked=members.includes(database)?database:members.length===1?members[0]:"";
  const node=schemaChange||routed?(selected.find(db=>members.includes(db.id))?.id??members[0]):picked;
@@ -52,6 +54,7 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
    if(!response.ok)throw Error(result.error||"Write outcome uncertain. Refresh records before retrying.");
    if(result.jobId&&result.state!=="succeeded"){done("Cascade queued. Progress and recovery status appear in the workspace.");return}
    const count=result.affected??result.inserted;
+   if(creating){done(`Table creation completed on ${result.databases} database(s).${result.skipped?` ${result.skipped} existing table(s) left unchanged.`:""}`);return}
    done(count===undefined?"Schema change completed.":count+" "+(count===1?"row":"rows")+" affected.");
   }catch(e){setError((e as Error).message);setBusy(false)}
  }
@@ -59,7 +62,7 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
   <header><h2 id="sql-write-title">Confirm SQL changes</h2><button type="button" disabled={busy} aria-label="Close confirmation" onClick={close}>×</button></header>
   <form onSubmit={e=>{e.preventDefault();void execute()}}>
    <fieldset className={styles.fields} disabled={busy}>
-    <pre className={styles.sqlPreview}>{sql}</pre>
+    <pre className={styles.sqlPreview}><SQLCode sql={sql}/></pre>
     {!preview&&!error&&<p role="status">Checking statement and targets…</p>}
     {preview&&<>
       <strong>{preview.plan.Action.toUpperCase()} · {preview.plan.Schema}.{preview.plan.Table}</strong>
@@ -75,7 +78,7 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
        <option value="" disabled>Choose database in this policy</option>
        {members.map(id=><option key={id} value={id}>{databases.find(db=>db.id===id)?.name??"Disconnected"}</option>)}
       </RoundedSelect></label>}
-      <p>{schemaChange?"This changes the table structure across the chosen policy’s members. Existing sharded-column migration restrictions apply.":routed?"Pollybase routes this write through the policy and updates the shard replicas.":"This writes to the chosen database."}</p>
+      <p>{creating?"Creates the table on the selected database or every member of the selected policy. IF NOT EXISTS leaves existing tables unchanged; it does not verify their structure.":schemaChange?"This changes the table structure across the chosen policy’s members. Existing sharded-column migration restrictions apply.":routed?"Pollybase routes this write through the policy and updates the shard replicas.":"This writes to the chosen database."}</p>
       <p>UPDATE and DELETE require WHERE and support up to 100 matched rows per execution. Sharded writes and multi-database changes can complete partially if interrupted.</p>
       <label><span>Type <strong>RUN</strong> to confirm</span><input autoComplete="off" value={confirmation} onChange={e=>confirm(e.target.value)}/></label>
     </>}
