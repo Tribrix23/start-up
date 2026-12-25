@@ -2,6 +2,8 @@
 
 import { useId, useRef, useState } from "react";
 import Link from "./workspace-link";
+import Image from "next/image";
+import {regionFlagPath} from "@/lib/clusters/region-flag";
 import {useRouter,useSearchParams} from "next/navigation";
 import { ArrowLeft, Eye, EyeSlash, Info, Network } from "@phosphor-icons/react";
 import styles from "./connect-database-page.module.css";
@@ -31,7 +33,6 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
   const password = useRef<HTMLInputElement>(null);
   const host = useRef<HTMLInputElement>(null);
   const [detectedRegion,setDetectedRegion]=useState<string|null>(null);
-  const [manualRegion,setManualRegion]=useState<string|null>(null);
   function detectRegion(value:string,inputMode:number){
     try{setDetectedRegion(detectDatabaseRegion(adapters[adapter].id,inputMode===0?new URL(value).hostname:value))}
     catch{setDetectedRegion(null)}
@@ -40,7 +41,7 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   function selectAdapter(index: number) {
-    setAdapter(index); setStatus("");setDetectedRegion(null);setManualRegion(null);
+    setAdapter(index); setStatus("");setDetectedRegion(null);
     if(host.current)host.current.value="";
     setUriVisible(false); setPasswordVisible(false);
     if (uri.current) { uri.current.value = ""; uri.current.setCustomValidity(""); }
@@ -68,7 +69,7 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
       if (providerError) { setFailed(true); setStatus(providerError); return; }
     } catch { setFailed(true); setStatus('Enter a valid database hostname.'); return; }
     setBusy(true);setFailed(false);setStatus(action==='test'?'Testing authentication and certificate-verified TLS…':'Verifying and saving database…');
-    try{const response=await fetch(`/api/clusters/${clusterId}/databases${action==='test'?'/test':''}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not connect database.');if(manualRegion===null&&typeof result.region==='string')setDetectedRegion(result.region||null);setStatus(action==='test'?`Connection verified · ${result.version} · ${result.latencyMs} ms. Credentials have not been saved.`:'Database verified and securely saved.');if(action==='save'){if(uri.current)uri.current.value='';if(password.current)password.current.value='';router.push(databasesHref);router.refresh();}}
+    try{const response=await fetch(`/api/clusters/${clusterId}/databases${action==='test'?'/test':''}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not connect database.');if(typeof result.region==='string')setDetectedRegion(result.region||null);setStatus(action==='test'?`Connection verified · ${result.version} · ${result.latencyMs} ms. Credentials have not been saved.`:'Database verified and securely saved.');if(action==='save'){if(uri.current)uri.current.value='';if(password.current)password.current.value='';router.push(databasesHref);router.refresh();}}
     catch(error){setFailed(true);setStatus((error as Error).message);}finally{setBusy(false);}
 
   }
@@ -80,7 +81,7 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
       <section className={styles.details} aria-labelledby={`${id}-details`}>
         <div className={styles.fields}>
           <h2 id={`${id}-details`}>2. Connection details</h2>
-          <div className={styles.identity}><label>Display name<input name="name" disabled={busy} required maxLength={63} placeholder="e.g. orders-primary-us-east" autoComplete="off" /></label><div className={styles.regionField}><label htmlFor={`${id}-region`}>Region (auto-detect)</label><input id={`${id}-region`} name="region" disabled={busy} maxLength={80} value={manualRegion??detectedRegion??''} onChange={event=>setManualRegion(event.target.value||null)} placeholder="Detected when available" autoComplete="off" aria-describedby={`${id}-region-help`}/><span id={`${id}-region-help`} className={styles.regionHint}>{manualRegion!==null?<>Using your region. <button type="button" disabled={busy} onClick={()=>setManualRegion(null)}>Use auto</button></>:detectedRegion?'Detected from hostname · editable':adapter===3?'Enter the Atlas region if known.':'Auto-filled when the endpoint identifies its region.'}</span></div></div>
+          <div className={styles.identity}><label>Display name<input name="name" disabled={busy} required maxLength={63} placeholder="e.g. orders-primary-us-east" autoComplete="off" /></label><div className={styles.regionField}><label htmlFor={`${id}-region`}>Region (auto-detected)</label><div className={styles.detectedRegion}><Image src={regionFlagPath(detectedRegion)} width={20} height={14} alt="" aria-hidden="true"/><input id={`${id}-region`} name="region" readOnly value={detectedRegion??''} placeholder="Not detected" autoComplete="off" aria-describedby={`${id}-region-help`}/></div><span id={`${id}-region-help`} className={styles.regionHint}>{detectedRegion?'Detected from hostname':"This endpoint doesn’t expose a region."}</span></div></div>
           <div className={styles.tabs} role="tablist" aria-label="Connection input mode">{["Connection string", "Host & credentials"].map((label, index) => <button key={label} type="button" disabled={busy} role="tab" aria-selected={mode === index} tabIndex={mode === index ? 0 : -1} id={`${id}-tab-${index}`} aria-controls={`${id}-mode-${index}`} ref={node => { tabs.current[index] = node; }} onClick={() => { setMode(index); syncRegion(index); setUriVisible(false); setPasswordVisible(false); setStatus(""); }} onKeyDown={event => {
             let next = index;
             if (event.key === "ArrowLeft" || event.key === "ArrowRight") next = 1 - index;
