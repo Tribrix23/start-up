@@ -126,3 +126,8 @@
 
 .main.topologyMain:has([aria-label="Topology tools"]) { overflow:hidden; height:calc(100dvh - 56px);min-width:0; }
 .main.topologyMain:has([aria-label="Topology tools"]) > .content { display:block;height:100%;overflow:hidden; }
+
+@media(min-width:761px) and (hover:hover) and (pointer:fine) {
+  .sidebar[data-sidebar-behavior="Open"] {width:218px;flex-shrink:0}
+  .sidebar[data-sidebar-behavior="Open"]::before {box-shadow:none}
+}

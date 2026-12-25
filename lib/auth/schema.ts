@@ -9,6 +9,32 @@ CREATE TABLE IF NOT EXISTS pollybase_users (
   email_verified_at timestamptz NOT NULL DEFAULT now(),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE pollybase_users ADD COLUMN IF NOT EXISTS github_link_version bigint NOT NULL DEFAULT 0;
+ALTER TABLE pollybase_users ADD COLUMN IF NOT EXISTS google_link_version bigint NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS pollybase_google_identities (
+  client_id text NOT NULL, subject text NOT NULL,
+  user_id uuid NOT NULL REFERENCES pollybase_users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(client_id,subject), UNIQUE(client_id,user_id)
+);
+CREATE TABLE IF NOT EXISTS pollybase_google_flows (
+  id text PRIMARY KEY, client_id text NOT NULL, browser_hash text NOT NULL, verifier text NOT NULL, nonce text NOT NULL,
+  intent text NOT NULL CHECK(intent IN ('login','register','link')), return_to text,
+  link_user uuid REFERENCES pollybase_users(id) ON DELETE CASCADE, link_session_hash text,
+  link_version bigint NOT NULL DEFAULT 0, expires_at timestamptz NOT NULL DEFAULT now()+interval '10 minutes'
+);
+CREATE INDEX IF NOT EXISTS google_flows_expiry ON pollybase_google_flows(expires_at);
+CREATE TABLE IF NOT EXISTS pollybase_oauth_identities(
+ provider text NOT NULL CHECK(provider='github'),subject text NOT NULL,
+ user_id uuid NOT NULL REFERENCES pollybase_users(id) ON DELETE CASCADE,
+ created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(provider,subject),UNIQUE(user_id,provider));
+CREATE TABLE IF NOT EXISTS pollybase_oauth_transactions(
+ state_hash text PRIMARY KEY,browser_hash text NOT NULL,verifier text NOT NULL,
+ intent text NOT NULL CHECK(intent IN ('login','register','link')),return_to text,
+ link_user uuid REFERENCES pollybase_users(id) ON DELETE CASCADE,link_session_hash text,
+ expires_at timestamptz NOT NULL DEFAULT now()+interval '10 minutes');
+ALTER TABLE pollybase_oauth_transactions ADD COLUMN IF NOT EXISTS link_version bigint NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS oauth_transactions_expiry ON pollybase_oauth_transactions(expires_at);
 CREATE TABLE IF NOT EXISTS pollybase_profiles (
   user_id uuid PRIMARY KEY REFERENCES pollybase_users(id) ON DELETE CASCADE,
   first_name text NOT NULL CHECK (length(first_name) BETWEEN 1 AND 100),
@@ -23,6 +49,7 @@ CREATE TABLE IF NOT EXISTS pollybase_sessions (
   expires_at timestamptz NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE pollybase_sessions ADD COLUMN IF NOT EXISTS last_seen_at timestamptz NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS pollybase_sessions_user_idx ON pollybase_sessions(user_id);
 CREATE INDEX IF NOT EXISTS pollybase_sessions_expiry_idx ON pollybase_sessions(expires_at);
 CREATE TABLE IF NOT EXISTS pollybase_onboarding_goals (

@@ -12,6 +12,7 @@ export const providers = ["AWS RDS", "Neon", "Supabase", "MongoDB Atlas", "Multi
 export const topologies = ["Custom", "Mirrored", "Sharded", "Private bridge"] as const;
 
 export type ClusterDraft = {
+	region?:string;
   id?: string;
   databaseCount?: number;
   planStatus?: "active" | "requested";

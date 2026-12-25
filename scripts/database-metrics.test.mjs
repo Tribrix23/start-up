@@ -3,6 +3,18 @@ import test from 'node:test';
 import {databaseMetrics,percentile95} from '../lib/clusters/database-metrics.ts';
 
 const now=Date.parse('2026-12-21T00:00:00Z');
+test('Pollydb counters remain separate, carry forward idle counts and never add latency checks',()=>{
+  const managed=(id,count)=>({...database(id,'pollydb:'+id,count,0),adapter:'pollybase'});
+  const idle=managed('idle',7);
+  idle.telemetry.samples[0].at=new Date(now-90000000).toISOString();
+  const stats=databaseMetrics([idle,managed('active',5),managed('empty',0),database('external','pg',9)],now);
+  assert.equal(stats.queries,21);
+  assert.equal(stats.groups.length,4);
+  assert.equal(stats.series[0].at(-1).value,21);
+  assert.equal(stats.partialQueries,false);
+  assert.equal(stats.samples,1);
+  assert.equal(databaseMetrics([idle],now).p95,null);
+});
 function database(id,source,queries,latency=100){return{id,name:id,status:'connected',verifiedAt:new Date(now).toISOString(),latencyMs:latency,telemetry:{source,queryCalls:queries,replicationLagMs:null,samples:[{at:new Date(now).toISOString(),latencyMs:latency,queryCalls:queries,replicationLagMs:null}]}};}
 test('query counters do not double count aliases of the same upstream database',()=>{
   const stats=databaseMetrics([database('first','shared',42),database('second','shared',42),database('third','other',10)],now);

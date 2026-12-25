@@ -54,6 +54,29 @@ export function layoutTopology(ids: string[],edges:TopologyEdge[]=[]): Record<st
 }
 export function compatibleAdapters(a: string, b: string) { return (a === 'mongo') === (b === 'mongo'); }
 
+/** Preserve saved cards and place newly registered databases in unoccupied space. */
+export function resolveTopologyPositions(ids: string[], edges: TopologyEdge[], saved: Record<string, TopologyPoint> = {}): Record<string, TopologyPoint> {
+  const defaults = layoutTopology(ids, edges);
+  const result: Record<string, TopologyPoint> = {};
+  for (const id of ids) {
+    const point = saved[id];
+    if (point && Number.isFinite(point.x) && Number.isFinite(point.y)) result[id] = point;
+  }
+  const occupied = [
+    ...Object.values(result),
+    ...edges.flatMap(edge => edge.position ? [edge.position] : []),
+    ...topologyLinkGeometry(edges, result).map(item => ({ x: item.label.x - 140, y: item.label.y - 55 })),
+  ];
+  for (const id of ids) {
+    if (result[id]) continue;
+    const point = { ...defaults[id] };
+    while (occupied.some(other => point.x < other.x + 320 && point.x + 320 > other.x && point.y < other.y + 150 && point.y + 150 > other.y)) point.y += 180;
+    result[id] = point;
+    occupied.push(point);
+  }
+  return result;
+}
+
 /** Separate parallel and reverse links while keeping labels on their curves. */
 export function topologyLinkGeometry(edges: TopologyEdge[], positions: Record<string, TopologyPoint>) {
   const groups = new Map<string, TopologyEdge[]>();

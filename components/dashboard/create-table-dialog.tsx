@@ -3,7 +3,7 @@ import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
 import {Plus,Trash} from "@phosphor-icons/react";
 import type {Source} from "@/lib/clusters/explorer";
 import type {TopologyGraph} from "@/lib/clusters/topology";
-import {schemaTargets} from "@/lib/clusters/explorer-targets";
+import {createTableTargets} from "@/lib/clusters/explorer-targets";
 import ActionNotice from "./action-notice";
 import RoundedSelect from "./rounded-select";
 import DatabaseProviderIcon from "./database-provider-icon";
@@ -36,8 +36,9 @@ export default function CreateTableDialog({cluster,selected,databases,close,done
  },[]);
  useLayoutEffect(()=>{resizeDialog.current()},[columns,graph,scope]);
  useEffect(()=>{dialog.current?.showModal();const ctrl=new AbortController();fetch('/api/clusters/'+cluster+'/topology',{signal:ctrl.signal,cache:'no-store'}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error||'Could not load policies.');return data}).then(setGraph).catch(e=>{if(!ctrl.signal.aborted)setError(e.message)});return()=>ctrl.abort()},[cluster]);
- const targets=graph?schemaTargets(graph,selected,databases):[];
- const chosen=targets.find(t=>t.id===scope)??(targets.length===1?targets[0]:undefined);
+ const targets=graph?createTableTargets(graph,databases):[];
+ const initial=selected.length===1?targets.find(t=>t.id==='database:'+selected[0].id):targets.find(t=>t.policy&&t.members.length===selected.length&&t.members.every(id=>selected.some(db=>db.id===id)));
+ const chosen=targets.find(t=>t.id===scope)??(!scope?initial:undefined);
  function dismiss(){if(busy||closing)return;setClosing(true);setTimeout(close,matchMedia('(prefers-reduced-motion:reduce)').matches?0:160)}
  function update(id:number,patch:Partial<Column>){setColumns(list=>list.map(c=>c.id===id?{...c,...patch}:c))}
  const duplicate=new Set(columns.map(c=>c.name.trim().toLowerCase())).size!==columns.length;
@@ -52,8 +53,9 @@ export default function CreateTableDialog({cluster,selected,databases,close,done
    }catch(e){setError((e as Error).message);setBusy(false)}
   }}>
    <div className={styles.formScroll}><fieldset disabled={busy} className={styles.fields}>
-    <label>Apply to<RoundedSelect required value={chosen?.id??''} onChange={e=>{setScope(e.target.value);setError('')}}><option value="" disabled>{graph?'Choose policy or database':'Loading policies…'}</option>{targets.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</RoundedSelect></label>
+    <label>Apply to<RoundedSelect required value={chosen?.id??''} onChange={e=>{setScope(e.target.value);setError('')}}><option value="" disabled>{graph?'Choose a policy or database':'Loading policies…'}</option><optgroup label="Policies">{targets.filter(t=>t.policy).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</optgroup><optgroup label="Databases">{targets.filter(t=>!t.policy).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</optgroup></RoundedSelect></label>
     {chosen&&<><div className={styles.members}>{chosen.members.map(id=>{const db=databases.find(d=>d.id===id);return <span key={id}><DatabaseProviderIcon adapter={db?.adapter??''} size={15}/>{db?.name??'Disconnected'}{!selected.some(d=>d.id===id)&&' · outside selection'}</span>})}</div><p>{chosen.policy?'Creates an empty table in every database in this policy.':'Creates an empty table in the chosen database.'}</p></>}
+    {graph&&!targets.length&&<p role="status">Connect a PollyDB partition or PostgreSQL database to create tables.</p>}
     <label>Table name<input required autoComplete="off" value={name} maxLength={63} onChange={e=>setName(e.target.value)} placeholder="table_name"/></label>
     <p>Schema: public</p>
     <strong>Columns</strong>

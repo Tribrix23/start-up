@@ -1,21 +1,25 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import Link from "next/link";
-import {useRouter} from "next/navigation";
+import Link from "./workspace-link";
+import {useRouter,useSearchParams} from "next/navigation";
 import { ArrowLeft, Eye, EyeSlash, Info, Network } from "@phosphor-icons/react";
 import styles from "./connect-database-page.module.css";
+import ManagedDatabaseForm from "./managed-database-form";
+import DatabaseProviderIcon from "./database-provider-icon";
 
 const adapters = [
   { id: "postgres", name: "PostgreSQL / AWS RDS", detail: "PostgreSQL · Verified TLS", placeholder: "postgresql://user:password@rds-host:5432/dbname?sslmode=require" },
   { id: "neon", name: "Neon", detail: "Serverless Postgres · Pooled", placeholder: "postgresql://user:password@ep-cool-rain.us-east-2.aws.neon.tech/neondb?sslmode=require" },
   { id: "supabase", name: "Supabase", detail: "Postgres · Direct & Supavisor", placeholder: "postgresql://postgres:password@db.projectref.supabase.co:5432/postgres?sslmode=require" },
   { id: "mongo", name: "MongoDB Atlas", detail: "SRV URI · Replica sets", placeholder: "mongodb+srv://user:password@cluster0.mongodb.net/dbname?retryWrites=true&w=majority" },
+  { id: "pollybase", name: "Pollybase", detail: "PollyDB · Shared plan storage", placeholder: "" },
 ] as const;
 
 export default function ConnectDatabasePage({ name, databasesHref,clusterId }: { name: string; databasesHref: string;clusterId:string }) {
   const router=useRouter();const [busy,setBusy]=useState(false),[failed,setFailed]=useState(false);
-  const [adapter, setAdapter] = useState(0);
+  const search=useSearchParams();
+  const [adapter, setAdapter] = useState(search.get("provider")==="pollybase"?4:0);
   const [mode, setMode] = useState(0);
   const [uriVisible, setUriVisible] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -51,9 +55,10 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
 
   }
   return <div className={styles.page}>
-    <header><Link className={styles.back} href={databasesHref}><ArrowLeft size={16} />Back to Databases</Link><h1>Connect database</h1><p>Register an independently hosted database instance with <code>{name}</code>. Credentials are verified over TLS and encrypted before storage.</p></header>
-    <form ref={form} onChange={() => setStatus("")} aria-busy={busy} onSubmit={event => { event.preventDefault(); void check("save"); }}>
-      <fieldset disabled={busy} className={styles.providers}><legend>1. Provider adapter</legend><div>{adapters.map((item, index) => <label className={styles.adapter} key={item.id}><input type="radio" name="adapter" value={item.id} checked={adapter === index} onChange={() => selectAdapter(index)} /><strong>{item.name}</strong><span>{item.detail}</span></label>)}</div></fieldset>
+    <header><Link className={styles.back} href={databasesHref}><ArrowLeft size={16} />Back to Databases</Link><h1>Connect database</h1><p>Connect an existing database or create a PollyDB partition for <code>{name}</code>.</p></header>
+    <div>
+      <fieldset disabled={busy} className={styles.providers}><legend>1. Database provider</legend><div>{adapters.map((item,index)=><label className={styles.adapter} key={item.id}><input type="radio" name="provider" value={item.id} checked={adapter===index} onChange={()=>selectAdapter(index)}/><span className={styles.providerLogo}><DatabaseProviderIcon adapter={item.id} size={28}/></span><strong>{item.name}</strong><span className={styles.providerDetail}>{item.detail}</span></label>)}</div></fieldset>
+      {adapters[adapter].id==="pollybase"?<ManagedDatabaseForm clusterId={clusterId} databasesHref={databasesHref}/>:<form ref={form} onChange={() => setStatus("")} aria-busy={busy} onSubmit={event => { event.preventDefault(); void check("save"); }}>
       <section className={styles.details} aria-labelledby={`${id}-details`}>
         <div className={styles.fields}>
           <h2 id={`${id}-details`}>2. Connection details</h2>
@@ -91,6 +96,7 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
         <footer><button type="button" disabled={busy} onClick={() => void check("test")}><Network size={16} />Test connection</button><div><Link href={databasesHref}>Cancel</Link><button type="submit" disabled={busy} className={styles.primary}>{busy?"Working…":"Save database"}</button></div></footer>
       </section>
       {status && <div role={failed?"alert":"status"} className={styles.status} style={failed?{color:"#dc2626"}:undefined}><Info size={18} /><div><strong>{failed?"Connection failed":busy?"Connecting…":"Connection verified"}</strong><p>{status}</p></div></div>}
-    </form>
+    </form>}
+    </div>
   </div>;
 }

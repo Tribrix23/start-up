@@ -6,14 +6,19 @@ type Job={id:string;mode:string;state:string;progress:number;total:number;error:
 export default function CascadeProgress({cluster,onComplete}:{cluster:string;onComplete:()=>void}){
  const id=useId(),complete=useEffectEvent(onComplete);
  useEffect(()=>{
-  let closed=false,initialized=false,timer:ReturnType<typeof setTimeout>;
+  let closed=false,initialized=false,pending=false,active=false,timer:ReturnType<typeof setTimeout>;
   const last=new Map<string,Job>();
   const seen=new Map<string,string>(),ctrl=new AbortController();
   async function poll(){
+   if(closed||pending)return;
+   clearTimeout(timer);
+   if(document.hidden||!navigator.onLine){timer=setTimeout(poll,10000);return}
+   pending=true;
    try{
     const response=await fetch('/api/clusters/'+cluster+'/cascades',{cache:'no-store',signal:ctrl.signal});
     if(!response.ok)throw Error('Status unavailable');
     const jobs:Job[]=await response.json();if(closed)return;
+    active=jobs.some(job=>job.state!=='succeeded'&&job.state!=='failed');
     for(const job of jobs){
      last.set(job.id,job);
      const terminal=job.state==='succeeded'||job.state==='failed',prior=seen.get(job.id),toastId=id+job.id;
@@ -30,11 +35,13 @@ export default function CascadeProgress({cluster,onComplete}:{cluster:string;onC
     initialized=true;
     }catch{
     if(!closed)for(const job of last.values())if(job.state!=="succeeded"&&job.state!=="failed")toast.loading('Reconnecting to cascade status',{id:id+job.id,toasterId:id,description:'The operation may still be running. Its status will refresh when the connection returns.',duration:Infinity});
-   }
-   if(!closed)timer=setTimeout(poll,1500);
+   }finally{pending=false}
+   if(!closed)timer=setTimeout(poll,active?1500:5000);
   }
   void poll();
-  return ()=>{closed=true;ctrl.abort();clearTimeout(timer);for(const key of seen.keys())toast.dismiss(id+key)};
+  const resume=()=>{if(!document.hidden)void poll()};
+  document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);
+  return ()=>{closed=true;ctrl.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);for(const key of seen.keys())toast.dismiss(id+key)};
  },[cluster,id]);
  return <Toaster id={id} position="top-right" className={styles.toaster} visibleToasts={2} closeButton swipeDirections={[]} toastOptions={{unstyled:true,classNames:{toast:styles.notice,title:styles.title,description:styles.description,closeButton:styles.close}}}/>;
 }

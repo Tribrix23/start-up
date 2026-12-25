@@ -1,0 +1,10 @@
+.main{min-height:100dvh;display:grid;place-items:center;padding:28px;background:#f8f9fc;color:#17213a}
+.card{width:100%;max-width:480px;padding:32px;border:1px solid #dce2eb;border-radius:14px;background:#fff;box-shadow:0 12px 40px #17213a08}
+.eyebrow{font-size:10px;letter-spacing:1.5px;color:#6251e8}
+.card h1{font-size:24px;letter-spacing:-.6px;margin:14px 0}
+.card p{font-size:13px;line-height:1.7;color:#728096;margin:14px 0;overflow-wrap:anywhere}
+.code{margin:24px 0;padding:20px;border:1px solid #e2defa;border-radius:8px;text-align:center;background:#f8f6ff;color:#5142d9;font:22px var(--font-geist-mono),monospace;letter-spacing:2px}
+.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.actions button{border:1px solid #dce2eb;border-radius:6px;padding:10px 16px;font-size:13px}
+.actions .primary{background:#5142e9;border-color:#5142e9;color:white}
+.actions button:disabled{opacity:.6;cursor:wait}.card .error{color:#b42336}

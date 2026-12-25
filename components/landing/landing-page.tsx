@@ -32,10 +32,10 @@ export default function LandingPage() {
           </ViewTransition>
           <div className="hero-description">
             <p>
-              Connect existing PostgreSQL, MySQL, MongoDB, and analytical
-              engines across RDS, Neon, Supabase, and Atlas. Configure
-              RAID-inspired sharding, live migrations, and federated SQL from
-              one control plane.
+              Connect your PostgreSQL and MongoDB databases, or start with
+              built-in PollyDB storage. Browse tables and records, map database
+              relationships, and configure routing and data policies from
+              one workspace.
             </p>
             <div className="hero-note">
               <Check size={14} /> Your infrastructure. Your data. Your rules.

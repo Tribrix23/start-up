@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
-import { findSession, sessionCookie } from "./sessions.ts";
+import { headers } from "next/headers";
+import { findSession } from "./sessions.ts";
 
-export const currentUser = cache(async () => findSession((await cookies()).get(sessionCookie)?.value));
+import {sessionTokenFromHeader} from "./session-policy";
+
+export const currentUser = cache(async () => findSession(sessionTokenFromHeader((await headers()).get("cookie"))));

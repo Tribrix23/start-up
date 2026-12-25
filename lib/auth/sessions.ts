@@ -1,14 +1,14 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { frontend, readApi } from "../server-bridge.ts";
+import {sessionCookie} from "./session-policy.ts";
 import type { PoolClient } from "pg";
 import { database } from "../db.ts";
 import { ensureAuthSchema } from "./schema.ts";
 import { hashPassword, verifyPassword } from "./passwords.ts";
 import { VerificationError } from "./errors.ts";
 
-export const sessionLifetimeSeconds = 100 * 24 * 60 * 60;
-export const sessionCookie = process.env.NODE_ENV === "production" ? "__Host-pollybase_session" : "pollybase_session";
-export const sessionCookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", maxAge: sessionLifetimeSeconds };
+export {sessionLifetimeSeconds,sessionCookie,sessionCookieOptions} from "./session-policy.ts";
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export type AuthenticatedUser = { id: string; email: string; firstName: string; lastName: string; goalAnswered: boolean; sourceAnswered: boolean; planSelected: boolean };
@@ -19,22 +19,29 @@ export function userDestination(user: AuthenticatedUser) {
 
 export async function createSession(client: Pick<PoolClient, "query">, userId: string) {
   const token = randomBytes(32).toString("hex");
-  const result = await client.query("INSERT INTO pollybase_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '100 days') RETURNING expires_at", [tokenHash(token), userId]);
+  const result = await client.query("INSERT INTO pollybase_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '7 days') RETURNING expires_at", [tokenHash(token), userId]);
   await client.query("DELETE FROM pollybase_sessions WHERE expires_at < now()");
   return { token, expiresAt: result.rows[0].expires_at as Date };
 }
 
 export async function findSession(token: string | undefined): Promise<AuthenticatedUser | null> {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+  if (frontend()) return readApi<AuthenticatedUser|null>('/api/ssr/session',new Headers({cookie:sessionCookie+'='+token}));
   await ensureAuthSchema();
-  const result = await database().query(`SELECT u.id, u.email, p.first_name AS "firstName", p.last_name AS "lastName",
+  const result = await database().query(`WITH valid_session AS (
+      SELECT user_id FROM pollybase_sessions WHERE token_hash=$1 AND expires_at>now()
+      AND created_at>now()-interval '7 days' AND last_seen_at>now()-interval '30 minutes'
+    ), touch AS (
+      UPDATE pollybase_sessions SET last_seen_at=now() WHERE token_hash=$1
+      AND last_seen_at<now()-interval '5 minutes' AND EXISTS(SELECT FROM valid_session) RETURNING user_id
+    ) SELECT u.id, u.email, p.first_name AS "firstName", p.last_name AS "lastName",
     (g.user_id IS NOT NULL) AS "goalAnswered", (r.user_id IS NOT NULL) AS "sourceAnswered", (pl.user_id IS NOT NULL) AS "planSelected"
-    FROM pollybase_sessions s JOIN pollybase_users u ON u.id = s.user_id
+    FROM valid_session s JOIN pollybase_users u ON u.id = s.user_id
     JOIN pollybase_profiles p ON p.user_id = u.id
     LEFT JOIN pollybase_onboarding_goals g ON g.user_id = u.id
     LEFT JOIN pollybase_onboarding_sources r ON r.user_id = u.id
     LEFT JOIN pollybase_user_plans pl ON pl.user_id = u.id
-    WHERE s.token_hash = $1 AND s.expires_at > now()`, [tokenHash(token)]);
+    `, [tokenHash(token)]);
   return result.rows[0] ?? null;
 }
 

@@ -16,6 +16,25 @@ const metrics = ["Total Queries", "P95 Connection Latency", "Replication Lag"];
 
 export default function DatabaseConnectedOverview({ name, databases, databasesHref, topologyHref, keysHref, policiesHref, clusterId, onRefresh }: { name: string; databases: RegisteredDatabase[]; databasesHref: string; topologyHref:string; keysHref: string; policiesHref: string; clusterId:string; onRefresh:()=>void }) {
   const [selected, setSelected] = useState(0);
+  const [compute,setCompute]=useState<{clusterId:string;name:string|null}|null>(null);
+  useEffect(()=>{
+    const controller=new AbortController();let running=false;
+    async function update(){
+      if(running||controller.signal.aborted||document.hidden||!navigator.onLine)return;
+      running=true;
+      try{
+        const response=await fetch(`/api/clusters/${clusterId}/settings`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
+        if(!response.ok)throw Error('Compute unavailable');
+        const {infrastructure}=await response.json();
+        const name=infrastructure?.computeReady===true&&typeof infrastructure.compute?.name==='string'?infrastructure.compute.name:null;
+        if(!controller.signal.aborted)setCompute({clusterId,name});
+      }catch{if(!controller.signal.aborted)setCompute(previous=>previous?.clusterId===clusterId?previous:{clusterId,name:null});}
+      finally{running=false;}
+    }
+    void update();const timer=setInterval(()=>void update(),30000);
+    const resume=()=>void update();document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);window.addEventListener('focus',resume);
+    return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);window.removeEventListener('focus',resume);};
+  },[clusterId]);
   const [orchestration,setOrchestration]=useState<{topology:string;migration:string;graph:TopologyGraph}|null>(null);
   const [orchestrationError,setOrchestrationError]=useState(false);
   useEffect(()=>{
@@ -54,7 +73,7 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
   const latest = databases.map(database => Date.parse(database.verifiedAt)).filter(Number.isFinite).sort((a,b) => b-a)[0];
   const readings=databaseMetrics(databases);
   const metricValues=[readings.queries===null?'—':readings.queries.toLocaleString(),readings.p95===null?'—':`${Math.round(readings.p95).toLocaleString()} ms`,readings.lag===null?'—':`${Math.round(readings.lag).toLocaleString()} ms`];
-  const metricNotes=[readings.queries===null?'Counter unavailable':readings.partialQueries?'Partial · since reset':'Since statistics reset',`${readings.samples} recent checks`,readings.lag===null?'No lag reported':'Last reported'];
+  const metricNotes=[readings.queries===null?'Counter unavailable':readings.partialQueries?'Partial · since reset':'Since tracking or reset',`${readings.samples} recent checks`,readings.lag===null?'No lag reported':'Last reported'];
   useEffect(()=>{
     const ids=databaseIds.split(',').filter(Boolean),controller=new AbortController();
     let active=true,running=false,timer:ReturnType<typeof setTimeout>;
@@ -86,7 +105,7 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
       <div className={styles.identity}>
         <div><div className={styles.title}><h1>{name}</h1><span className={verified === databases.length ? styles.success : styles.warning}><i />{verified === databases.length ? "Connections verified" : "Needs attention"}</span></div><ClusterApiConnection key={clusterId} clusterId={clusterId} keysHref={keysHref} policiesHref={policiesHref} /></div>
         <div className={styles.facts}>
-          {[{ label: "COMPUTE", value: `${databases.length} ${databases.length === 1 ? "database" : "databases"} registered`, Icon: Cpu }, { label: "TOPOLOGY", value: orchestration?.topology, Icon: TreeStructure }, { label: "LAST MIGRATION", value: orchestration?.migration, Icon: ArrowsLeftRight }, { label: "LAST CHECKED", value: latest ? new Date(latest).toLocaleString() : "Not checked", Icon: Clock }].map(({ label, value, Icon }) => <div key={label}><span className={styles.factIcon}><Icon size={18} /></span><div><span>{label}</span><strong title={orchestrationError&&(label==="TOPOLOGY"||label==="LAST MIGRATION")?"Status unavailable; retrying automatically. Last successful reading retained.":undefined}>{loadingFacts ? <span className={styles.factSkeleton} aria-label="Loading status"/> : value ?? "Status unavailable"}</strong></div></div>)}
+          {[{ label: "COMPUTE", value: compute?.clusterId===clusterId?compute.name:null, loading:compute?.clusterId!==clusterId, Icon: Cpu }, { label: "TOPOLOGY", value: orchestration?.topology, loading:loadingFacts, Icon: TreeStructure }, { label: "LAST MIGRATION", value: orchestration?.migration, loading:loadingFacts, Icon: ArrowsLeftRight }, { label: "LAST CHECKED", value: latest ? new Date(latest).toLocaleString() : "Not checked", loading:false, Icon: Clock }].map(({ label, value, loading, Icon }) => <div key={label}><span className={styles.factIcon}><Icon size={18} /></span><div><span>{label}</span><strong title={orchestrationError&&(label==="TOPOLOGY"||label==="LAST MIGRATION")?"Status unavailable; retrying automatically. Last successful reading retained.":undefined}>{loading ? <span className={styles.factSkeleton} aria-label="Loading status"/> : value ?? "Status unavailable"}</strong></div></div>)}
         </div>
       </div>
       <DatabaseOverviewCanvas key={clusterId} databases={databases} graph={orchestration?.graph??null} topologyHref={topologyHref} unavailable={orchestrationError}/>
@@ -104,12 +123,12 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
         }}><span>{label}</span><div><strong>{metricValues[index]}</strong><small>{metricNotes[index]}</small></div></button>)}
       </div>
       <div className={styles.chartPanel} role="tabpanel" id={`${id}-chart`} aria-labelledby={`${id}-tab-${selected}`} tabIndex={0}>
-        <div className={styles.metricTools}><span>{selected===0?'Tracked statement calls; shared sources counted once.':selected===1?'Successful connection checks, not query execution time.':'Reported replica replay lag; no synthetic readings.'}</span><span className={styles.liveIndicator} role="status"><i/>{refreshing?'Updating…':'Automatic updates'}</span></div>
+        <div className={styles.metricTools}><span>{selected===0?'Successful Pollydb operations since tracking started and provider statement calls since reset.':selected===1?'Successful connection checks, not query execution time.':'Reported replica replay lag; no synthetic readings.'}</span><span className={styles.liveIndicator} role="status"><i/>{refreshing?'Updating…':'Automatic updates'}</span></div>
         <DatabaseMetricChart points={readings.series[selected]} label={metrics[selected]} unit={selected===0?'':'ms'} empty={selected===0?'Query counters are not exposed by this database.':selected===1?'No successful connection checks in the last 24 hours.':'No replication lag is reported by this database.'}/>
       </div>
     </section>
     <section className={styles.barPanels}>
-      <div className={styles.panel}><div className={styles.panelHeader}><h2>Queries by database</h2><span>Since statistics reset</span></div>{readings.queries===null?<div className={styles.queryPlaceholder}><ChartLine size={22}/><p>Query counters are unavailable. PostgreSQL requires access to pg_stat_statements.</p></div>:<div className={styles.measuredBars}>{readings.groups.map(database=><div key={database.id}><div><span>{database.name}</span><code>{typeof database.queries==='number'?database.queries.toLocaleString():'Unavailable'}</code></div><div className={styles.track}>{typeof database.queries==='number'&&<span style={{width:`${Math.max(0,database.queries/Math.max(1,...readings.groups.map(group=>group.queries??0))*100)}%`}}/>}</div></div>)}</div>}</div>
+      <div className={styles.panel}><div className={styles.panelHeader}><h2>Queries by database</h2><span>Since tracking or reset</span></div>{readings.queries===null?<div className={styles.queryPlaceholder}><ChartLine size={22}/><p>Query counters are unavailable. PostgreSQL requires access to pg_stat_statements.</p></div>:<div className={styles.measuredBars}>{readings.groups.map(database=><div key={database.id}><div><span>{database.name}</span><code>{typeof database.queries==='number'?database.queries.toLocaleString():'Unavailable'}</code></div><div className={styles.track}>{typeof database.queries==='number'&&<span style={{width:`${Math.max(0,database.queries/Math.max(1,...readings.groups.map(group=>group.queries??0))*100)}%`}}/>}</div></div>)}</div>}</div>
       <div className={styles.panel}><div className={styles.panelHeader}><h2>Storage used</h2><span>{refreshing?'Updating…':'Automatic updates'}</span></div><div className={styles.capacities}>{databases.map(database=><div key={database.id}><div><span className={styles.providerName}><DatabaseProviderIcon adapter={database.adapter} size={16}/>{database.name}</span><code>{typeof database.capacityBytes==='number'?`${formatDatabaseBytes(database.capacityBytes)} used`:database.capacityCheckedAt?'Size unavailable':'Measuring…'}</code></div><p className={styles.capacityNote}>{typeof database.capacityBytes==='number'?`Measured ${database.capacityCheckedAt?new Date(database.capacityCheckedAt).toLocaleString():''}`:database.capacityCheckedAt?'The provider did not return a storage measurement.':'Reading storage usage automatically.'}</p></div>)}</div>{capacityError&&<p role="status" className={styles.capacityError}>{capacityError} Updates will resume automatically.</p>}</div>
     </section>
     <DatabaseHealthTable databases={databases} manageHref={databasesHref} />

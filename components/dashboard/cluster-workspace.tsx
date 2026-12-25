@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback,useEffect,useState } from "react";
-import Link from "next/link";
+import Link from "./workspace-link";
 import { useSearchParams } from "next/navigation";
 import { ChartBar, CheckCircle, Circle, Database, List, X } from "@phosphor-icons/react";
 import { databaseSetupProgress, type RegisteredDatabase } from "@/lib/clusters/database-overview";
@@ -23,6 +23,7 @@ import WorkspaceTopology from "./workspace-topology";
 import WorkspacePolicies from "./workspace-policies";
 import WorkspaceSettings from "./workspace-settings";
 import WorkspaceAutomation from "./workspace-automation";
+import WorkspaceCron from "./workspace-cron";
 import { WorkspaceData, WorkspaceLogs, WorkspaceMonitoring, WorkspaceOperations } from "./workspace-tools";
 
 const checklist = [
@@ -38,7 +39,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const requested = query.get("") ?? query.get("view") ?? "home";
   const current = workspaceNavigation.find(item => item.id === (requested === "connect" ? "databases" : requested)) ?? workspaceNavigation[0];
-  const { drafts } = useDashboard();
+  const { drafts, preferences } = useDashboard();
   const cluster = drafts.find(item => (!!clusterUUID&&item.id===clusterUUID)||item.name===clusterId||item.id===clusterId);
   const name = cluster?.name ?? clusterId;
   const persistentId=clusterUUID??cluster?.id??clusterId;
@@ -46,6 +47,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
   const [loadError,setLoadError]=useState<{clusterId:string;message:string}|null>(null);
   const [refresh,setRefresh]=useState(0);
   const refreshOverview=useCallback(()=>setRefresh(value=>value+1),[]);
+  const overviewVisible=current.id==="home"||current.id==="databases";
   useEffect(()=>{
     const controller=new AbortController();
     async function load(){
@@ -59,18 +61,20 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
     void load();
     const onFocus=()=>void load();window.addEventListener('focus',onFocus);
     return()=>{controller.abort();window.removeEventListener('focus',onFocus);};
-  },[persistentId,requested,refresh]);
+  },[persistentId,overviewVisible,refresh]);
   const databases=snapshot?.clusterId===persistentId?snapshot.databases:null;
   const registeredCount=databases?.length??null;
   const error=loadError?.clusterId===persistentId?loadError.message:'';
   const progress=databaseSetupProgress(databases??[]);
   // Sample metrics are available only through the explicit design-preview query.
   const connected = query.get("preview") === "connected";
-  const href = (view: string) => workspacePath(userId, clusterId, view) + (connected ? "&preview=connected" : "");
+  const href = (view: string, option = "sharding") => workspacePath(userId, clusterId, view)
+    + (view === "policies" ? "&option=" + encodeURIComponent(option) : "")
+    + (connected ? "&preview=connected" : "");
 
   return <div className={styles.shell}>
     <button className={styles.mobileToggle} type="button" aria-expanded={navigationOpen} aria-controls="cluster-navigation" onClick={() => setNavigationOpen(!navigationOpen)}>{navigationOpen ? <X size={18} /> : <List size={18} />}<span>{current.label}</span></button>
-    <aside className={`${styles.sidebar} ${navigationOpen ? styles.sidebarOpen : ""} ${sidebarExpanded ? styles.sidebarExpanded : ""}`} id="cluster-navigation" aria-label="Cluster navigation"
+    <aside className={`${styles.sidebar} ${navigationOpen ? styles.sidebarOpen : ""} ${(preferences.sidebar === "Open" || (preferences.sidebar === "Expand on hover" && sidebarExpanded)) ? styles.sidebarExpanded : ""}`} id="cluster-navigation" aria-label="Cluster navigation" data-sidebar-behavior={preferences.sidebar}
       onPointerEnter={event => { if (event.pointerType === "mouse") setSidebarExpanded(true); }}
       onPointerLeave={event => { if (event.pointerType === "mouse") setSidebarExpanded(false); }}
       onFocus={event => { if (event.target.matches(":focus-visible")) setSidebarExpanded(true); }}
@@ -86,7 +90,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
     </aside>
     <main className={`${styles.main} ${(current.id === "topology" || current.id === "settings") ? styles.topologyMain : ""}`}>
       <div className={styles.content}>
-        {requested === "connect" ? <ConnectDatabasePage key={clusterId} clusterId={persistentId} name={name} databasesHref={href("databases")} /> : current.id === "home" ? connected ? <ConnectedOverview name={name} topologyHref={href("topology")} databasesHref={href("databases")} /> : databases===null ? error?<section className={styles.panel} role="alert">{error}</section>:<ClusterOverviewSkeleton/> : databases.length ? <DatabaseConnectedOverview topologyHref={href("topology")} name={name} databases={databases} clusterId={persistentId} onRefresh={refreshOverview} databasesHref={href('databases')} keysHref={`${href("settings")}&section=keys`} policiesHref={href("policies")} /> : <>
+        {requested === "connect" ? <ConnectDatabasePage key={clusterId} clusterId={persistentId} name={name} databasesHref={href("databases")} /> : current.id === "home" ? connected ? <ConnectedOverview name={name} topologyHref={href("topology")} databasesHref={href("databases")} /> : databases===null ? error?<section className={styles.panel} role="alert">{error}</section>:<ClusterOverviewSkeleton/> : databases.length ? <DatabaseConnectedOverview topologyHref={href("topology")} name={name} databases={databases} clusterId={persistentId} onRefresh={refreshOverview} databasesHref={href('databases')} keysHref={`${href("settings")}&option=keys`} policiesHref={href("policies", "routing")} /> : <>
           <section className={styles.overviewHeader}>
             <div><div className={styles.headingRow}><h1>{name}</h1><span className={styles.status}><i />{registeredCount===null?(error?"Connections unavailable":"Loading connections…"):registeredCount?`${registeredCount} ${registeredCount===1?'database':'databases'} registered`:"No databases connected"}</span></div><p>Cluster orchestration boundary{registeredCount!==null?` · ${registeredCount} registered ${registeredCount===1?'database':'databases'}`:''}</p></div>
             <div className={styles.actions}><Link href={href("topology")}><TopologyIcon />Open topology</Link><Link className={styles.primary} href={href("connect")}><ConnectionIcon />Connect database</Link></div>
@@ -101,7 +105,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
             <div className={styles.panel}><div className={styles.panelHeader}><h2>Cluster setup</h2><span>{databases===null?'Loading…':`${progress.complete} / 4 complete`}</span></div><div className={styles.checklist}>{checklist.map(([title, description, view], index) => <Link key={title} className={progress.steps[index]?styles.completedStep:index === 0 ? styles.firstStep : undefined} href={href(progress.steps[index]&&index<2?'databases':view)}>{progress.steps[index]?<CheckCircle size={18} weight="fill" aria-label="Complete" />:<Circle size={18} aria-label="Pending" />}<div><strong>{title}</strong><p>{progress.steps[index]?(index===0?'Your first database is registered.':index===1?`${registeredCount} database instances are registered.`:'All saved databases passed their latest connection test.'):description}</p></div></Link>)}</div></div>
             <div className={styles.panel}><div className={styles.panelHeader}><h2>Cluster telemetry</h2><span>{databases===null?'Loading…':`${progress.verified} verified ${progress.verified===1?'connection':'connections'}`}</span></div>{databases?.length?<div className={styles.verifications}><h3>Latest connection checks</h3>{databases.map(database=><div key={database.id}><strong>{database.name}</strong><span className={database.status==='connected'?styles.verified:styles.unreachable}>{database.status==='connected'?`${database.latencyMs} ms · TLS verified`:'Last test failed'}</span></div>)}<p>These are saved connection-test results. Continuous query, CPU, and storage telemetry is not collected yet.</p></div>:<div className={styles.telemetry}><span className={styles.emptyIcon}><ChartBar size={20} weight="fill" /></span><h3>{databases===null?'Loading connection checks…':'No connection checks yet'}</h3><p>Verified connection results appear here after you save a database.</p></div>}</div>
           </section>
-        </> : current.id === "databases" ? <WorkspaceDatabases clusterId={persistentId} connected={connected} connectHref={href("connect")} /> : current.id === "topology" ? <WorkspaceTopology key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} policiesHref={href("policies")} /> : current.id === "policies" ? <WorkspacePolicies key={persistentId} clusterId={persistentId} databases={databases} topologyHref={href("topology")} databasesHref={href("connect")} /> : current.id === "automation" ? <WorkspaceAutomation clusterId={persistentId} databases={databases} databasesHref={href("connect")} topologyHref={href("topology")} /> : current.id === "data" ? <WorkspaceData key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} /> : current.id === "operations" ? <WorkspaceOperations key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} policiesHref={href("policies")} /> : current.id === "monitoring" ? <WorkspaceMonitoring databasesHref={href("connect")} /> : current.id === "events" ? <WorkspaceLogs /> : <WorkspaceSettings key={clusterUUID??cluster?.id??clusterId} name={name} clusterId={clusterUUID??cluster?.id??clusterId} />}
+        </> : current.id === "databases" ? <WorkspaceDatabases clusterId={persistentId} connected={connected} connectHref={href("connect")} /> : current.id === "topology" ? <WorkspaceTopology key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} policiesHref={href("policies")} /> : current.id === "policies" ? <WorkspacePolicies key={persistentId} clusterId={persistentId} databases={databases} topologyHref={href("topology")} databasesHref={href("connect")} /> : current.id === "cron" ? <WorkspaceCron clusterId={persistentId} databases={databases} /> : current.id === "automation" ? <WorkspaceAutomation clusterId={persistentId} databases={databases} databasesHref={href("connect")} topologyHref={href("topology")} /> : current.id === "data" ? <WorkspaceData key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} /> : current.id === "operations" ? <WorkspaceOperations key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} policiesHref={href("policies")} /> : current.id === "monitoring" ? <WorkspaceMonitoring clusterId={persistentId} databasesHref={href("connect")} /> : current.id === "events" ? <WorkspaceLogs key={persistentId} clusterId={persistentId} /> : <WorkspaceSettings key={clusterUUID??cluster?.id??clusterId} name={name} clusterId={clusterUUID??cluster?.id??clusterId} />}
       </div>
     </main>
   </div>;

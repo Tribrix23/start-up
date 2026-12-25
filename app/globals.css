@@ -166,6 +166,7 @@ a {
   backdrop-filter: blur(12px);
 }
 .nav-container {
+  position: relative;
   max-width: 1232px;
   padding: 0 32px;
   height: 100%;
@@ -175,6 +176,8 @@ a {
   justify-content: space-between;
   gap: 24px;
 }
+.nav-brand-group { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.nav-docs-label { position: relative; top: 4px; font-size: 11px; line-height: 1; font-weight: 400; color: var(--primary); }
 .nav-left {
   display: flex;
   align-items: center;

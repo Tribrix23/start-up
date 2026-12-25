@@ -5,6 +5,7 @@ export default function NavigationIcon({ name, size = 18 }: { name: string; size
   if (name === "topology") return <TopologyIcon size={size} />;
   if (name === "settings") return <GearSix size={size} aria-hidden="true" />;
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-navigation-icon={name}>
+    {name === "infrastructure" && <><rect x="5" y="5" width="14" height="14" rx="2"/><path data-part="compute-core" d="M9 9h6v6H9z"/><path data-part="compute-pins" d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></>}
     {name === "insert-row" && <><rect x="3" y="3" width="18" height="5" rx="1"/><g data-part="insert-row"><rect x="3" y="12" width="18" height="5" rx="1"/><path d="M12 19v4m-2-2h4"/></g></>}
     {name === "insert-column" && <><rect x="3" y="3" width="5" height="18" rx="1"/><g data-part="insert-column"><rect x="12" y="3" width="5" height="18" rx="1"/><path d="M21 10v4m-2-2h4"/></g></>}
     {name === "import-csv" && <><path d="M4 15v5h16v-5"/><g data-part="import-arrow"><path d="M12 3v12m-4-4 4 4 4-4"/></g></>}
@@ -12,6 +13,7 @@ export default function NavigationIcon({ name, size = 18 }: { name: string; size
     {name === "databases" && <><path d="M3 6v12c0 2.2 4 4 9 4s9-1.8 9-4V6" /><ellipse cx="12" cy="6" rx="9" ry="4" /><path data-part="database-layer" d="M3 10c0 2.2 4 4 9 4s9-1.8 9-4" /><path data-part="database-layer" d="M3 14c0 2.2 4 4 9 4s9-1.8 9-4" /></>}
     {name === "policies" && <><path d="M8 12h5M13 5v14h3M13 5h3" /><path data-part="policy-flow" d="M8 12h5V5h3M8 12h5v7h3" /><rect x="2" y="9" width="6" height="6" rx="1" /><rect x="16" y="2" width="6" height="6" rx="1" /><rect x="16" y="16" width="6" height="6" rx="1" /></>}
     {name === "automation" && <><path d="m14 2-11 12h8l-1 8 11-12h-8z" /><path data-part="energy-flow" d="m14 2-11 12h8l-1 8 11-12h-8z" /></>}
+    {name === "cron" && <><circle cx="12" cy="12" r="9"/><path data-part="clock-hand" d="M12 6v6l4 2"/></>}
     {name === "data" && <><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 9h18M3 14h18M8 9v11" /><path data-part="table-scan" d="M4 10h16" /></>}
     {name === "operations" && <><g data-part="arrow-out"><path d="M3 7h17m-4-4 4 4-4 4" /></g><g data-part="arrow-in"><path d="M21 17H4m4-4-4 4 4 4" /></g></>}
     {name === "monitoring" && <><path d="M3 3v18h18" /><path data-part="chart-line" d="m6 15 4-5 4 3 6-7" /></>}

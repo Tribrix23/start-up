@@ -16,6 +16,9 @@
 .snippetHeader [aria-selected=true] { border-bottom-color: var(--docs-primary); color: var(--docs-text); }
 .snippetHeader > button { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--docs-border); border-radius: 6px; background: #fff; color: var(--docs-muted); }
 .snippetPanel { padding: 16px; }
+.snippetBody { overflow: hidden; transition: height 240ms cubic-bezier(.77,0,.175,1); }
+.snippetBody > div { display: flow-root; }
+@media (prefers-reduced-motion: reduce) { .snippetBody { transition: none; } }
 .snippetPanel[hidden] { display: none; }
 .snippetPanel pre { margin: 0; font: 12px/20px var(--font-geist-mono),monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .snippetPanel[data-mode=agent] pre { font: 13px/20px var(--font-geist-sans),sans-serif; }

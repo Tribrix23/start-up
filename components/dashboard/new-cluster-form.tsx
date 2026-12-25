@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CaretDown, Eye, EyeSlash } from "@phosphor-icons/react";
@@ -8,6 +8,8 @@ import { useDashboard } from "./dashboard-shell";
 import { audiences, clusterPath, clusterPlans, providers, topologies, useCases } from "@/lib/dashboard/cluster-config";
 import type { Blueprint } from "@/lib/dashboard/blueprints";
 import BlueprintPreview from "./blueprint-preview";
+import { ClusterBlueprints } from "./cluster-dashboard";
+import RoundedSelect from './rounded-select';
 import styles from "./new-cluster-form.module.css";
 
 export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint }) {
@@ -15,6 +17,10 @@ export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint })
   const router = useRouter();
   const query = useSearchParams();
   const password = useRef<HTMLInputElement>(null);
+  const [region,setRegion]=useState('auto');
+  const [regionData,setRegionData]=useState<{defaultRegion:string;regions:{id:string;label:string}[];canChoose:boolean}|null>(null);
+  const [regionError,setRegionError]=useState('');
+  useEffect(()=>{const controller=new AbortController();fetch('/api/regions',{cache:'no-store',signal:controller.signal}).then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error??'Could not discover regions');return data}).then(setRegionData).catch(e=>{if(!controller.signal.aborted)setRegionError(e.message)});return()=>controller.abort()},[]);
   const [visible, setVisible] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [error, setError] = useState("");
@@ -30,7 +36,7 @@ export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint })
     const secret = password.current?.value ?? "";
     if (secret.length < 12 || secret.length > 128 || !secret.trim()) { setError("Use a password between 12 and 128 characters."); password.current?.focus(); return; }
     setPending(true);
-    const validation = await addDraft({ name: String(form.get("name") ?? "").trim(), plan: String(form.get("plan") ?? ""), topology, audience: String(form.get("audience") ?? "Personal"), useCase: String(form.get("useCase") ?? ""), provider: String(form.get("provider") ?? "") }, secret, blueprint?.slug);
+    const validation = await addDraft({ region, name: String(form.get("name") ?? "").trim(), plan: String(form.get("plan") ?? ""), topology, audience: String(form.get("audience") ?? "Personal"), useCase: String(form.get("useCase") ?? ""), provider: String(form.get("provider") ?? "") }, secret, blueprint?.slug);
     setPending(false);
     if (validation) { setError(validation); return; }
     // Clear the secret after the server stores its salted hash.
@@ -39,11 +45,17 @@ export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint })
   }
 
   return <main className={styles.main}>
+    <div className={styles.creationWorkspace}>
+    <nav className={styles.creationOptions} aria-label="Cluster setup options">
+      <Link href={clusterPath(userId)} transitionTypes={["cluster-navigation"]}>Your clusters</Link>
+      <Link href={`${clusterPath(userId)}/connect-cli`} transitionTypes={["cluster-navigation"]}>Connect via CLI</Link>
+    </nav>
     <form className={styles.form} onSubmit={submit} aria-busy={pending} inert={pending}>
       <header className={styles.intro}>{blueprint && <span className={styles.blueprintLabel}>CLUSTER BLUEPRINT</span>}<h1>{blueprint?.name ?? "Create a new cluster"}</h1><p>{blueprint?.description ?? "Clusters group your connected databases, topologies, and sharding rules. Each cluster can be configured with its own team seats and billing plan."}</p></header>
       {blueprint && <BlueprintPreview blueprint={blueprint} />}
       <div className={styles.row}><label htmlFor="new-cluster-name">Name</label><div><input id="new-cluster-name" name="name" defaultValue={blueprint?.defaultName ?? "prod-core-infra"} required minLength={2} maxLength={63} pattern="[a-zA-Z0-9][a-zA-Z0-9 _\-]{1,62}" autoComplete="off" aria-describedby="cluster-name-help" /><p id="cluster-name-help">What’s the name of your cluster or team? You can change this later.</p></div></div>
       <div className={styles.row}><label htmlFor="new-cluster-plan">Plan</label><div><select id="new-cluster-plan" name="plan" defaultValue="Developer" aria-describedby="cluster-plan-help">{clusterPlans.map(plan => <option key={plan.value} value={plan.value}>{plan.label}</option>)}</select><p id="cluster-plan-help">Developer is active for free. Paid selections are saved as requests until billing is available. <Link href="/pricing" scroll={false}>Learn more</Link>.</p></div></div>
+      <div className={styles.row}><label htmlFor="new-cluster-region">Region</label><div><RoundedSelect id="new-cluster-region" aria-label="Cluster region" value={region} onChange={event=>setRegion(event.target.value)} disabled={!regionData?.defaultRegion}><option value="auto">Auto</option>{regionData?.regions.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</RoundedSelect><p>{regionError||'PollyDB partitions inherit this cluster region. Only deployed regions are available.'}</p></div></div>
       <div className={styles.row}><label htmlFor="new-cluster-password">Password</label><div><div className={styles.password}><input ref={password} id="new-cluster-password" type={visible ? "text" : "password"} placeholder="Enter a strong cluster password" autoComplete="new-password" minLength={12} maxLength={128} required aria-describedby="cluster-password-help" /><button type="button" aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeSlash size={18} /> : <Eye size={18} />}</button></div><p id="cluster-password-help">Used to authenticate control-plane connections and VPC agents.</p></div></div>
       <section className={styles.optional}><button type="button" className={styles.disclosure} aria-expanded={expanded} aria-controls="cluster-context" onClick={() => setExpanded(!expanded)}>HELP IMPROVE POLLYBASE<CaretDown size={14} className={expanded ? styles.rotated : ""} /></button><p>Optional questions to tailor topology defaults and onboarding</p>
         <div id="cluster-context" hidden={!expanded} className={styles.context}>
@@ -53,7 +65,9 @@ export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint })
         </div>
       </section>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      <footer className={styles.footer}><Link href={clusterPath(userId)} transitionTypes={["cluster-navigation"]} className={styles.cancel}>Cancel</Link><button type="submit" className={styles.submit} disabled={pending}>{pending ? "Creating…" : "Create cluster"}</button></footer>
+      <footer className={styles.footer}><Link href={clusterPath(userId)} transitionTypes={["cluster-navigation"]} className={styles.cancel}>Cancel</Link><button type="submit" className={styles.submit} disabled={pending||!regionData?.defaultRegion}>{pending ? "Creating…" : "Create cluster"}</button></footer>
     </form>
+    <ClusterBlueprints userId={userId} />
+    </div>
   </main>;
 }

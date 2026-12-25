@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "./workspace-link";
 import { ArrowsLeftRight, Clock, Copy, Cpu, Database, TreeStructure } from "@phosphor-icons/react";
 import { previewDatabases, previewMetrics } from "@/lib/dashboard/workspace-preview";
 import { databaseProviderLabels, type RegisteredDatabase } from "@/lib/clusters/database-overview";

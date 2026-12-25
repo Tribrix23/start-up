@@ -1,0 +1,27 @@
+# Data Workspace selection and table creation
+
+Explorer remembers the selected schema/table in browser storage per cluster.
+The preference also records its schema signature to distinguish same-name table
+variants, but schema/name remains the fallback identity after column changes.
+This preference survives refreshes, navigation and database-selection changes
+when the table remains available. It stores no table contents.
+
+A table-list search does not change the active table. Loading, a temporarily
+empty database selection or a partial catalog failure cannot invalidate the
+remembered choice. Only a successful, complete catalog for selected databases
+can confirm that it disappeared and select a replacement. If a partial catalog
+cannot find it, Explorer keeps the preference until the catalog can be retried.
+If browser storage is unavailable, the existing in-memory preference fallback
+still supports navigation within the session.
+
+New table has separate Policies and Databases groups. Every connected PostgreSQL
+database is listed, including policy members and databases outside the current
+Explorer selection. Choosing a database creates the table only there. Choosing
+a policy creates it on its full validated member set. The dialog shows affected
+databases and marks those outside the Explorer selection.
+
+Only this new-table operation permits individual-database targeting inside a
+policy. It does not relax mutation checks for existing managed tables. The
+server verifies ownership and rejects a name already managed by a policy;
+remote preflight prevents overwriting any existing table. SQL/column/row
+mutation dialogs retain their own policy validation rules.

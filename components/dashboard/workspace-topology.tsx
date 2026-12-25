@@ -8,7 +8,7 @@ import Image from 'next/image';
 import { Toaster, toast } from 'sonner';
 import { ArrowsOut, Cursor, Hand, Scissors, Trash, MagicWand, Plus, TreeStructure, X } from '@phosphor-icons/react';
 import { databaseProviderLabels, type RegisteredDatabase } from '@/lib/clusters/database-overview';
-import { compatibleAdapters, defaultPolicySettings, policyConfigurationSignature, layoutTopology, policyTypes, topologyLinkGeometry, policyDatabaseIDs, withShardingMembers, type TopologyGraph, type TopologyEdge, type PortSide } from '@/lib/clusters/topology';
+import { compatibleAdapters, defaultPolicySettings, policyConfigurationSignature, layoutTopology, resolveTopologyPositions, policyTypes, topologyLinkGeometry, policyDatabaseIDs, withShardingMembers, type TopologyGraph, type TopologyEdge, type PortSide } from '@/lib/clusters/topology';
 import DatabaseProviderIcon from './database-provider-icon';
 import TopologyIcon from './topology-icon';
 import TopologyMinimap from './topology-minimap';
@@ -66,7 +66,8 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   const suppressPolicyClick=useRef(false);
   const nodes = databases ?? [];
   const defaults = layoutTopology(nodes.map(node => node.id),graph?.edges??[]);
-  const positions = { ...defaults, ...graph?.positions };
+  const positions = resolveTopologyPositions(nodes.map(node => node.id), [...graph?.edges??[], ...pending], graph?.positions);
+  const nodeMembership = `${clusterId}:${nodes.map(node=>node.id).sort().join(',')}`;
   const ready = databases !== null && graph !== null;
   const width = Math.max(1400, ...Object.values(positions).map(point => point.x + 400));
   const height = Math.max(900, ...Object.values(positions).map(point => point.y + 300));
@@ -246,10 +247,10 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   }
   const fitOnEntry=useEffectEvent(()=>fit(undefined,undefined,false));
   useEffect(()=>{
-    if(!ready||draftsLoaded!==clusterId||fittedCluster.current===clusterId)return;
-    const frame=requestAnimationFrame(()=>{if(!viewport.current?.clientWidth||!viewport.current?.clientHeight)return;fitOnEntry();fittedCluster.current=clusterId;});
+    if(!ready||draftsLoaded!==clusterId||fittedCluster.current===nodeMembership)return;
+    const frame=requestAnimationFrame(()=>{if(!viewport.current?.clientWidth||!viewport.current?.clientHeight)return;fitOnEntry();fittedCluster.current=nodeMembership;});
     return()=>cancelAnimationFrame(frame);
-  },[ready,draftsLoaded,clusterId]);
+  },[ready,draftsLoaded,clusterId,nodeMembership]);
   function selectTool(next:typeof tool){
     linkCleanup.current?.();setKeyboardSource('');pan.current=null;setPanning(false);
     if(scissorsCursor.current){scissorsCursor.current.dataset.visible='false';scissorsCursor.current.dataset.overLine='false';}
@@ -353,7 +354,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     <dialog aria-label="Policy link editor" ref={dialog} className={`${styles.dialog} ${styles.editorDialog}`} onCancel={event=>{if(saving)event.preventDefault();else setEditing(null);}}>
       <header><h2>{livePolicy?'Live sharding policy':'Configure policy'}</h2><button type="button" disabled={saving} aria-label="Close editor" onClick={()=>{dialog.current?.close();setEditing(null);}}><X size={20}/></button></header>
       <div className={styles.dialogBody}>
-      <p>{checkingRuntime?'Checking whether this policy has a live collection…':livePolicy?'This policy serves a live API collection. Its type, strategy, and shard key are locked. Manage storage and migration on the Policies page.':'Connect databases using the card circles, save the policy settings, then set up its live collection on the Policies page. Replication, routing, and resilience remain configuration only.'}</p>
+      <p>{checkingRuntime?'Checking whether this policy has a live collection…':livePolicy?'This policy serves a live API collection. Its type, strategy, and shard key are locked. Manage storage and migration on the Policies page.':'Connect databases using the card circles. Deploy sharding and replication tables in Policies. Routing overrides apply when saved.'}</p>
       <form onChange={()=>setSaveNotice('')} onSubmit={async event=>{
         event.preventDefault();if(!editing||!graph||checkingRuntime||saving||!policyChanged)return;
         const definition=editing.type==='sharding'?withShardingMembers(editing,policyDatabaseIDs(wiredPolicy??editing)):editing;
@@ -382,8 +383,10 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
             <p>{policyDatabaseIDs(wiredPolicy??editing).length} databases connected on the canvas. For JSON writes, an explicit partitionKey overrides this field. Connected databases share the sharding policy. Migration starts when the collection is activated.</p>
           </>}
           {editing?.type==='replication'&&<label>Replication mode<select value={editing.settings?.mode??'asynchronous'} onChange={event=>patchSettings({mode:event.target.value})}><option value="asynchronous">Asynchronous</option><option value="synchronous">Synchronous</option></select></label>}
-          {editing?.type==='routing'&&<label>Routing strategy<select value={editing.settings?.strategy??'read-preferred'} onChange={event=>patchSettings({strategy:event.target.value,readWeight:event.target.value==='primary-only'?0:event.target.value==='round-robin'?50:100})}><option value="read-preferred">Prefer target for reads</option><option value="round-robin">Round robin</option><option value="primary-only">Primary only</option></select></label>}
-          {editing?.type==='resilience'&&<><label>Failover mode<select value={editing.settings?.mode??'manual'} onChange={event=>patchSettings({mode:event.target.value})}><option value="manual">Manual approval</option><option value="automatic">Automatic</option></select></label><label>Check interval (seconds)<input required type="number" min={5} max={3600} value={editing.settings?.intervalSeconds??30} onChange={event=>patchSettings({intervalSeconds:Number(event.target.value)})}/></label><label>Failure threshold<input required type="number" min={2} max={20} value={editing.settings?.failureThreshold??3} onChange={event=>patchSettings({failureThreshold:Number(event.target.value)})}/></label></>}
+          {editing?.type==='routing'&&<><label>Routing strategy<select value={editing.settings?.strategy??'read-preferred'} onChange={event=>patchSettings({strategy:event.target.value,readWeight:event.target.value==='primary-only'?0:event.target.value==='round-robin'?50:100})}><option value="read-preferred">Prefer target for reads</option><option value="round-robin">Round robin</option><option value="primary-only">Primary only</option></select></label>
+          {editing.settings?.strategy==="read-preferred"&&<label>Replica traffic · {editing.settings.readWeight??100}%<input type="range" min={0} max={100} value={editing.settings.readWeight??100} onChange={event=>patchSettings({readWeight:Number(event.target.value)})}/></label>}
+          <p>Only streaming replicas of the requested table can serve reads. Round robin alternates the source with eligible targets. Keep one override per source. Multiple overrides force source-only reads.</p></>}
+          {editing?.type==='resilience'&&<p>Read fallback runs automatically. This link documents intent only. To promote a table, open Policies → Resilience and confirm the destination.</p>}
           <label>Description<textarea maxLength={1000} value={editing?.description??''} onChange={event=>setEditing(value=>value&&({...value,description:event.target.value}))}/></label>
         </fieldset>
         <footer><button type="button" disabled={saving||checkingRuntime} onClick={()=>{if(editing)void requestPolicyDeletion(editing);}}>Delete policy</button><button className={styles.primary} type="submit" disabled={saving||checkingRuntime||!editing||!policyChanged}>{saving?'Saving…':livePolicy?'Save details':'Save policy'}</button></footer>

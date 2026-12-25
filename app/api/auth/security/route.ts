@@ -1,3 +1,5 @@
+import {githubMfaCookie,githubMfaCookieOptions} from '@/lib/auth/github';
+import {dashboardReturnTo} from "@/lib/auth/navigation";
 import {emailFactorEnabled,issueEmailFactor,verifyEmailFactor,emailFactorCookie,emailFactorOptions} from "@/lib/auth/email-factor";
 import {cookies} from 'next/headers';
 import {generateRegistrationOptions,verifyRegistrationResponse,generateAuthenticationOptions,verifyAuthenticationResponse, type RegistrationResponseJSON,type AuthenticationResponseJSON} from '@simplewebauthn/server';
@@ -8,7 +10,7 @@ import {database} from '@/lib/db';
 import {emailRequest,emailError} from '@/lib/auth/email-api';
 import {VerificationError} from '@/lib/auth/errors';
 import {verifyPassword} from '@/lib/auth/passwords';
-import {createSession,findSession,sessionCookie,sessionCookieOptions,tokenHash,userDestination} from '@/lib/auth/sessions';
+import {createSession,findSession,sessionCookie,sessionCookieOptions,tokenHash,userDestination,revokeSession} from '@/lib/auth/sessions';
 import {recordLogin} from '@/lib/auth/login-activity';
 import {ensureAuthSchema} from '@/lib/auth/schema';
 import {challenge,takeChallenge,securityCookie,securityCookieOptions,factorRequired,otp,recovery,seal,unseal,totp,requireRecentFactor,markVerified,securityLimit} from '@/lib/auth/mfa';
@@ -26,9 +28,41 @@ export async function POST(request:Request){try{await ensureAuthSchema();const b
  else verified=await otp(pending.user_id,String(body.code??''));
  if(!verified)throw new VerificationError('Invalid authenticator, recovery code, or passkey.',401);
  const consumed=await database().query('DELETE FROM pollybase_security_challenges WHERE id=$1 RETURNING id',[pending.id]);if(!consumed.rowCount)throw new VerificationError('Challenge already used.',401);
- const session=await createSession(database(),pending.user_id);await markVerified(session.token);await recordLogin(request,session.token);store.set(sessionCookie,session.token,{...sessionCookieOptions,expires:session.expiresAt});store.set(securityCookie,'',{...securityCookieOptions,maxAge:0});const user=await findSession(session.token);if(!user)throw Error('Session unavailable');const destination=userDestination(user);return Response.json({redirect:destination.startsWith('/dashboard/')?'/onboarding/launch':destination},{headers:{'Cache-Control':'no-store'}});
+ await revokeSession(store.get(sessionCookie)?.value);const session=await createSession(database(),pending.user_id);await markVerified(session.token);await recordLogin(request,session.token);store.set(sessionCookie,session.token,{...sessionCookieOptions,expires:session.expiresAt});store.set(securityCookie,'',{...securityCookieOptions,maxAge:0});store.set(githubMfaCookie,'',{...githubMfaCookieOptions,maxAge:0});const user=await findSession(session.token);if(!user)throw Error('Session unavailable');const destination=userDestination(user);return Response.json({redirect:dashboardReturnTo(body.returnTo)??(destination.startsWith('/dashboard/')?'/onboarding/launch':destination)},{headers:{'Cache-Control':'no-store'}});
  }
  const user=await currentUser(),token=store.get(sessionCookie)?.value;if(!user||!token)throw new VerificationError('Sign in first.',401);await securityLimit(user.id);
+
+ // Reauthentication options must be available before requiring a recent factor.
+ if(action==='reauth-passkey-options'){
+  const keys=(await database().query('SELECT id FROM pollybase_passkeys WHERE user_id=$1',[user.id])).rows;
+  if(!keys.length)throw new VerificationError('No passkey is registered for this account.');
+  const options=await generateAuthenticationOptions({rpID,userVerification:'required',allowCredentials:keys.map(key=>({id:key.id}))});
+  store.set(securityCookie,await challenge(user.id,'reauth',tokenHash(token),options.challenge),securityCookieOptions);
+  return Response.json(options,{headers:{'Cache-Control':'no-store'}});
+ }
+ if(action==='reauth-passkey'){
+  const pending=await takeChallenge(store.get(securityCookie)?.value,'reauth');
+  if(pending.user_id!==user.id||pending.session_hash!==tokenHash(token))throw new VerificationError('Verification session changed.',401);
+  const credential=body.credential as AuthenticationResponseJSON;
+  if(!credential?.id||!pending.challenge)throw new VerificationError('Passkey verification failed.',401);
+  const key=(await database().query('SELECT id,public_key,counter,transports FROM pollybase_passkeys WHERE id=$1 AND user_id=$2',[credential.id,user.id])).rows[0];
+  if(!key)throw new VerificationError('Passkey verification failed.',401);
+  const result=await verifyAuthenticationResponse({response:credential,expectedChallenge:pending.challenge,expectedOrigin,expectedRPID:rpID,requireUserVerification:true,credential:{id:key.id,publicKey:key.public_key,counter:Number(key.counter),transports:key.transports}});
+  if(!result.verified)throw new VerificationError('Passkey verification failed.',401);
+  const client=await database().connect();
+  try{
+   await client.query('BEGIN');
+   const consumed=await client.query('DELETE FROM pollybase_security_challenges WHERE id=$1 RETURNING id',[pending.id]);
+   if(!consumed.rowCount)throw new VerificationError('Verification has already been used.',401);
+   const updated=await client.query('UPDATE pollybase_passkeys SET counter=$3 WHERE id=$1 AND counter=$2 RETURNING id',[key.id,key.counter,result.authenticationInfo.newCounter]);
+   if(!updated.rowCount)throw new VerificationError('Passkey changed. Please try again.',401);
+   const session=await client.query("UPDATE pollybase_sessions SET mfa_verified_at=now() WHERE token_hash=$1 AND user_id=$2 AND expires_at>now() AND created_at>now()-interval '7 days' AND last_seen_at>now()-interval '30 minutes' RETURNING user_id",[tokenHash(token),user.id]);
+   if(!session.rowCount)throw new VerificationError('Sign in again to continue.',401);
+   await client.query('COMMIT');
+  }catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}
+  store.set(securityCookie,'',{...securityCookieOptions,maxAge:0});
+  return Response.json({verified:true},{headers:{'Cache-Control':'no-store'}});
+ }
  if(action==='email-reauth'){if(!await emailFactorEnabled(user.id))throw new VerificationError('Enable email MFA first.');store.set(emailFactorCookie,await issueEmailFactor(user.id,tokenHash(token),'reauth'),emailFactorOptions);return Response.json({sent:true});}
  if(action==='reauth'){if(!await otp(user.id,String(body.code??''))&&!(await emailFactorEnabled(user.id)&&await verifyEmailFactor(user.id,tokenHash(token),'reauth',store.get(emailFactorCookie)?.value,String(body.code??''))))throw new VerificationError('Invalid authenticator or recovery code.');await markVerified(token);return Response.json({verified:true});}
  const needsPassword=['email-disable-start','email-disable','totp-disable','passkey-remove'].includes(action)||(action==='policy'&&body.enabled!==true);

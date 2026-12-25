@@ -1,189 +1,55 @@
 "use client";
+import {useEffect,useRef} from 'react';
+import impactDots from '@/lib/auth/network-impact-dots.json';
+import asset from '@/lib/auth/network-map-asset.json';
+import styles from './philippines-network.module.css';
 
-import { useEffect, useRef } from "react";
-// Philippines dots sampled from Natural Earth's public-domain 1:50m country polygons.
-// Source: https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_0_countries.geojson
-import points from "@/lib/auth/philippines-points.json";
-import styles from "./philippines-network.module.css";
-
-const project = (longitude: number, latitude: number) => ({
-  x: (longitude - 116.8) / 10.4 * 600,
-  y: (21.4 - latitude) / 17 * 1000,
+const project=(lon:number,lat:number)=>({x:50+(lon-116)/31*720,y:35+(47-lat)/44*1120});
+const tokyo=project(139.6917,35.6895);
+const manila=project(120.9842,14.5995),cebu=project(123.8854,10.3157),davao=project(125.6131,7.0731);
+// Curves are calculated once, independently of React renders and animation frames.
+const cities={manila,cebu,davao,tokyo};
+const pairs=[['manila','tokyo'],['cebu','tokyo'],['manila','cebu'],['cebu','davao']] as const;
+const routes=pairs.map(([fromName,toName],index)=>{
+ const from=cities[fromName],to=cities[toName],duration=2*(index<2?7.5+index:5.5+index*.4);
+ return{from,to,fromName,toName,path:`M${from.x},${from.y} Q${(from.x+to.x)/2-(index<2?55:18)},${(from.y+to.y)/2} ${to.x},${to.y}`,duration,begin:index===1?-duration*.55:-index*1.7};
 });
-
-const regions = [
-  project(120.9842, 14.5995), // Manila
-  project(120.596, 16.4023), // Baguio
-  project(120.5936, 18.1989), // Laoag
-  project(123.734, 13.1391), // Legazpi
-  project(118.738, 9.7392), // Puerto Princesa
-  project(122.5621, 10.7202), // Iloilo
-  project(123.8854, 10.3157), // Cebu
-  project(125, 11.244), // Tacloban
-  project(124.6319, 8.4542), // Cagayan de Oro
-  project(125.6131, 7.0731), // Davao
-  project(122.079, 6.9214), // Zamboanga
-  project(125.5436, 8.9475), // Butuan
-  project(125.1716, 6.1164), // General Santos
-  project(122.9563, 10.684), // Bacolod, Negros Occidental (Bacolod City CLUP coordinates)
-];
-
-// Separate regional links avoid a single source with every route radiating from it.
-const routes = [[0, 1], [1, 2], [0, 3], [0, 4], [3, 7], [5, 13], [13, 6], [6, 7], [6, 8], [8, 9], [9, 10], [8, 11], [4, 5], [9, 12]];
-
-export default function PhilippinesNetwork() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const surface = canvas.current;
-    const context = surface?.getContext("2d");
-    if (!surface || !context) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    let visible = false;
-    let previous: number | undefined;
-    let time = 0;
-    let width = 0;
-    let height = 0;
-
-    function draw(now: number) {
-      if (!context) return;
-      if (previous !== undefined && visible && !motion.matches) time += Math.min((now - previous) / 1000, 0.05);
-      previous = now;
-      context.clearRect(0, 0, width, height);
-      const scale = Math.min(width / 720, height / 1120);
-      const left = (width - 600 * scale) / 2;
-      const top = (height - 1000 * scale) / 2;
-      context.save();
-      context.translate(left, top);
-      context.scale(scale, scale);
-
-      for (const [x, y] of points) {
-        const shimmer = 0.5 + 0.5 * Math.sin(x * 0.012 - time * 0.3 + y * 0.007);
-        context.fillStyle = `rgba(120,116,144,${0.28 + shimmer * 0.12})`;
-        context.beginPath();
-        context.arc(x, y, 1.65, 0, Math.PI * 2);
-        context.fill();
-      }
-
-      routes.forEach(([from, to], index) => {
-        const source = regions[from];
-        const destination = regions[to];
-        const dx = destination.x - source.x;
-        const dy = destination.y - source.y;
-        const distance = Math.hypot(dx, dy);
-        const bend = Math.min(32, distance * 0.13) * (index % 2 ? 1 : -1);
-        const control = {
-          x: (source.x + destination.x) / 2 - dy / distance * bend,
-          y: (source.y + destination.y) / 2 + dx / distance * bend,
-        };
-        if (motion.matches) return;
-        const cycleLength = 7.5 + index * 0.31;
-        const cycle = Math.floor(time / cycleLength + index * 0.173);
-        const phase = ((time / cycleLength + index * 0.173) % 1) * cycleLength;
-        const flightDuration = 2.25 + Math.min(distance / 1100, 0.65);
-        const impactDuration = 1.15;
-        const departure = 0.65;
-        const age = phase - departure;
-        if (age < 0 || age > flightDuration + impactDuration) return;
-
-        const reverse = cycle % 2 === 1;
-        const flightPosition = (elapsed: number) => {
-          const fraction = Math.max(0, Math.min(1, elapsed / flightDuration));
-          const accelerated = fraction ** 1.8;
-          const p = reverse ? 1 - accelerated : accelerated;
-          return {
-            x: (1 - p) ** 2 * source.x + 2 * (1 - p) * p * control.x + p ** 2 * destination.x,
-            y: (1 - p) ** 2 * source.y + 2 * (1 - p) * p * control.y + p ** 2 * destination.y,
-          };
-        };
-
-        const impactAge = Math.max(0, age - flightDuration);
-        const trailFade = Math.min(1, age / 0.16) * Math.max(0, 1 - impactAge / 0.8);
-        const headTime = Math.min(age, flightDuration);
-        // Sample the head's earlier positions so the tail grows naturally with speed.
-        for (let segment = 0; segment < 32; segment++) {
-          const recent = headTime - segment * 0.019;
-          if (recent < 0) break;
-          const start = flightPosition(recent);
-          const end = flightPosition(Math.max(0, recent - 0.019));
-          context.beginPath();
-          context.moveTo(start.x, start.y);
-          context.lineTo(end.x, end.y);
-          context.strokeStyle = `rgba(130,89,218,${(1 - segment / 32) ** 1.6 * 0.75 * trailFade})`;
-          context.lineWidth = 1.25;
-          context.stroke();
-        }
-
-        const packet = flightPosition(headTime);
-        if (age < flightDuration) {
-          context.beginPath();
-          context.arc(packet.x, packet.y, 4.5, 0, Math.PI * 2);
-          context.fillStyle = "rgba(144,103,227,0.12)";
-          context.fill();
-          context.beginPath();
-          context.arc(packet.x, packet.y, 2.2, 0, Math.PI * 2);
-          context.fillStyle = "#9264db";
-          context.fill();
-        } else {
-          const impact = impactAge / impactDuration;
-          context.beginPath();
-          context.arc(packet.x, packet.y, 3 + impact * 20, 0, Math.PI * 2);
-          context.strokeStyle = `rgba(131,83,220,${(1 - impact) ** 2 * 0.65})`;
-          context.lineWidth = 1.2;
-          context.stroke();
-
-          // Illuminate nearby land dots on arrival, then let the response dissipate.
-          for (const [x, y] of points) {
-            const radius = Math.hypot(x - packet.x, y - packet.y);
-            const wavefront = 7 + impact * 28;
-            if (radius > 33) continue;
-            const glow = Math.max(0, 1 - Math.abs(radius - wavefront) / 13) * (1 - impact);
-            if (glow < 0.04) continue;
-            context.beginPath();
-            context.arc(x, y, 1.6, 0, Math.PI * 2);
-            context.fillStyle = `rgba(140,91,228,${glow * 0.88})`;
-            context.fill();
-          }
-        }
-      });
-
-      regions.forEach((region, index) => {
-        const highlighted = index === 13;
-        const pulse = motion.matches ? 0.3 : (time * 0.22 + index * 0.17) % 1;
-        context.beginPath();
-        context.arc(region.x, region.y, 3 + pulse * (highlighted ? 9 : 5), 0, Math.PI * 2);
-        context.strokeStyle = `rgba(136,96,211,${(1 - pulse) * (highlighted ? 0.5 : 0.2)})`;
-        context.stroke();
-        context.beginPath();
-        context.arc(region.x, region.y, highlighted ? 3 : 2.1, 0, Math.PI * 2);
-        context.fillStyle = "#8b65cc";
-        context.fill();
-      });
-      context.restore();
-      if (visible && !motion.matches) frame = requestAnimationFrame(draw);
-    }
-
-    function paint() { cancelAnimationFrame(frame); previous = undefined; frame = requestAnimationFrame(draw); }
-    const resize = new ResizeObserver(() => {
-      if (!surface || !context) return;
-      width = surface.clientWidth;
-      height = surface.clientHeight;
-      const ratio = Math.min(window.devicePixelRatio, 2);
-      surface.width = Math.round(width * ratio);
-      surface.height = Math.round(height * ratio);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      paint();
-    });
-    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; paint(); });
-    resize.observe(surface);
-    observer.observe(surface);
-    motion.addEventListener("change", paint);
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); observer.disconnect(); motion.removeEventListener("change", paint); };
-  }, []);
-
-  return <div className={styles.network}>
-    <div className={styles.heading}><span>INFRASTRUCTURE WITHOUT BOUNDARIES</span><h2>Your databases. Connected everywhere.</h2><p>One control plane, across providers and regions.</p></div>
-    <canvas ref={canvas} role="img" aria-label="Animated dotted map of the Philippines with connections across Luzon, Visayas, and Mindanao" />
-  </div>;
+export default function PhilippinesNetwork(){
+ const svg=useRef<SVGSVGElement>(null);
+ useEffect(()=>{
+  const element=svg.current;if(!element)return;
+  let visible=false;const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const sync=()=>{if(!visible||document.hidden||motion.matches)element.pauseAnimations();else element.unpauseAnimations()};
+  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()});
+  element.pauseAnimations();observer.observe(element);document.addEventListener('visibilitychange',sync);motion.addEventListener('change',sync);
+  return()=>{element.pauseAnimations();observer.disconnect();document.removeEventListener('visibilitychange',sync);motion.removeEventListener('change',sync)};
+ },[]);
+ return <div className={styles.network}>
+  <div className={styles.heading}><span>INFRASTRUCTURE WITHOUT BOUNDARIES</span><h2>Your databases. Connected everywhere.</h2><p>One control plane, across providers and regions.</p></div>
+  <svg ref={svg} className={styles.map} viewBox="0 0 820 1190" role="img" aria-label="Japan and the Philippines with a solid Tokyo location marker and animated travelling connection trails">
+   <image href={asset.url} width="820" height="1190"/>
+   {routes.map(route=><g key={route.path} className={styles.packet}>
+    <path d={route.path} pathLength="100" fill="none" stroke="#9264db" strokeWidth="1.1" strokeLinecap="round" strokeDasharray="5 195" opacity="0">
+     <animate attributeName="stroke-dashoffset" values="5;-95;-108;-100;0;8;8" keyTimes="0;.325;.39;.5;.825;.9;1" dur={`${route.duration}s`} begin={`${route.begin}s`} repeatCount="indefinite"/>
+     <animate attributeName="opacity" values=".65;.65;0;0;.65;.65;0;0" keyTimes="0;.32;.39;.499;.5;.82;.89;1" dur={`${route.duration}s`} begin={`${route.begin}s`} repeatCount="indefinite"/>
+    </path>
+    <circle r="2" fill="#9464d5">
+     <animateMotion path={route.path} keyPoints="0;1;1;0;0" keyTimes="0;.325;.5;.825;1" calcMode="linear" dur={`${route.duration}s`} begin={`${route.begin}s`} repeatCount="indefinite"/>
+     <animate attributeName="opacity" values="1;1;0;0;1;1;0;0" keyTimes="0;.324;.326;.499;.5;.824;.826;1" dur={`${route.duration}s`} begin={`${route.begin}s`} repeatCount="indefinite"/>
+    </circle>
+    {[{point:route.to,name:route.toName,hit:.325},{point:route.from,name:route.fromName,hit:.825}].map(({point,name,hit})=>{
+     const end=hit+.9/route.duration;
+     return <g key={name}>
+      <circle cx={point.x} cy={point.y} r="3" fill="none" stroke="#9464d5" strokeWidth=".8" opacity="0">
+       <animate attributeName="r" values="3;3;14;14" keyTimes={`0;${hit};${end};1`} dur={`${route.duration}s`} begin={`${route.begin}s`} repeatCount="indefinite"/>
+       <animate attributeName="opacity" values="0;0;.5;0;0" keyTimes={`0;${hit};${hit+.003};${end};1`} dur={`${route.duration}s`} begin={`${route.begin}s`} repeatCount="indefinite"/>
+      </circle>
+      {impactDots[name].map((dots,band)=><path key={band} d={dots} fill="#a578e3" opacity="0">
+       <animate attributeName="opacity" values="0;0;.4;0;0" keyTimes={`0;${hit+band*.008};${hit+.012+band*.008};${end};1`} dur={`${route.duration}s`} begin={`${route.begin}s`} repeatCount="indefinite"/>
+      </path>)}
+     </g>;
+    })}
+   </g>)}
+  </svg>
+ </div>;
 }

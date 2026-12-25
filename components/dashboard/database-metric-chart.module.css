@@ -1,0 +1,9 @@
+.plot { position: relative; min-width: 0; flex: 1; color: var(--dashboard-accent,#4f46e5); }
+.plot:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
+.cursor { stroke: var(--dashboard-muted,#64748b); stroke-dasharray: 3 4; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.dot { fill: var(--dashboard-surface,#fff); stroke: var(--dashboard-accent,#4f46e5); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
+.tooltip { position: absolute; top: 8px; width: 200px; max-width: calc(100% - 8px); padding: 12px 14px; border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 8px; background: var(--dashboard-surface,#fff); box-shadow: 0 8px 24px #11182712; pointer-events: none; z-index: 1; color: var(--dashboard-text,#111827); }
+.tooltip time { display: block; color: var(--dashboard-muted,#64748b); font-size: 11px; margin-bottom: 10px; }
+.tooltip div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.tooltip strong { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .tooltip { transition: none; } }
