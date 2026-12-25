@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+Disallow: /api/
+Disallow: /authenticate/
+Disallow: /dashboard
+Disallow: /onboarding
+Disallow: /dev/
+Disallow: /access-denied
+Disallow: /login
+Disallow: /register

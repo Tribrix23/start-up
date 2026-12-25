@@ -14,6 +14,8 @@ https://pollybase.vercel.app/api/auth/google/callback
 
 For local development, register a separate URI/client using `http://localhost:3000/api/auth/google/callback`. Keep production and preview redirect URIs explicit. Do not use an EC2 address for the callback: the browser returns to Pollybase's public origin.
 
+Set `PUBLIC_ORIGIN=http://localhost:3000` in the ignored `.env.development.local` file and restart `npm run dev` after changing it. This development-only value takes precedence over `.env.local` when the launcher loads its environment. Keep the production value set to `https://pollybase.vercel.app`. Opening localhost while configuring the Vercel origin causes same-origin write checks to reject sign-in with HTTP 403. Do not disable those checks to work around a configuration mismatch.
+
 Configure these **server-only** variables on the service handling authentication:
 
 ```dotenv

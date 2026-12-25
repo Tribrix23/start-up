@@ -1,3 +1,10 @@
+export function requestRejection(request: Request, status: 403 | 421, message = 'Forbidden') {
+  const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  return new URL(request.url).pathname.startsWith('/api/')
+    ? Response.json({ error: message }, { status, headers })
+    : new Response(message, { status, headers });
+}
+
 export function securityHeaders(nonce: string, development: boolean) {
   const policy = [
     "default-src 'self'",

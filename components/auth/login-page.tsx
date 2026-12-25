@@ -12,6 +12,7 @@ import LegalPanel, { type LegalDocument } from "./legal-panel";
 import Brand from "@/components/brand/polybase-brand";
 import { useSiteActions } from "@/components/site/site-shell";
 import { meetsPasswordPolicy, minimumPasswordLength, passwordStrength, passwordStrengthLabels } from "@/lib/auth/password-policy";
+import { readAuthResponse } from "@/lib/auth/client-response";
 import styles from "./login-page.module.css";
 
 type GithubFactor={email:string;emailEnabled:boolean;emailSent:boolean;authenticatorEnabled:boolean;passkeyEnabled:boolean;recoveryEnabled:boolean};
@@ -78,8 +79,10 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
     if(githubBusy||googleBusy||sending)return;setGithubBusy(true);setSendError('');
     try{
       const response=await fetch('/api/auth/github',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:register?'register':'login',returnTo}),signal:AbortSignal.timeout(15000)});
-      const result=await response.json();if(!response.ok)throw Error(result.error||'Could not connect to GitHub.');
-      window.location.assign(result.redirect??result.url);
+      const result=await readAuthResponse(response,'Could not connect to GitHub.');if(!response.ok)throw Error(result.error||'Could not connect to GitHub.');
+      const destination=result.redirect??result.url;
+      if(!destination)throw Error('GitHub did not return a sign-in destination. Please try again.');
+      window.location.assign(destination);
     }catch(error){setSendError((error as Error).message);setGithubBusy(false)}
   }
 
@@ -88,9 +91,11 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
     setGoogleBusy(true);setSendError('');
     try{
       const response=await fetch('/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({intent:register?'register':'login',returnTo}),signal:AbortSignal.timeout(15000)});
-      const result=await response.json();
+      const result=await readAuthResponse(response,'Could not start Google sign-in.');
       if(!response.ok)throw Error(result.error||'Could not start Google sign-in.');
-      window.location.assign(result.redirect??result.url);
+      const destination=result.redirect??result.url;
+      if(!destination)throw Error('Google did not return a sign-in destination. Please try again.');
+      window.location.assign(destination);
     }catch(error){setSendError(error instanceof Error?error.message:'Could not start Google sign-in.');setGoogleBusy(false);}
   }
 
@@ -108,7 +113,7 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
     setSending(true); setSendError(""); setEmailConflict(false); setEmailShaking(false);
     try {
       const response = await fetch(register ? "/api/auth/email/send" : "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(register ? { email, firstName, lastName, password } : { email, password,returnTo }) });
-      const result = await response.json();
+      const result = await readAuthResponse(response,"Unable to continue. Please try again.");
       if (!response.ok && typeof result.retryAfter === "number") setRetrySeconds(result.retryAfter);
       if (register && response.status === 409) {
         setEmailConflict(true); setEmailShaking(true);
@@ -123,7 +128,10 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
         passwordInput.current!.value = "";
         if (confirmPasswordInput.current) confirmPasswordInput.current.value = "";
         setPassword(""); setConfirmation("");
-      } else { window.location.replace(result.redirect); }
+      } else {
+        if(!result.redirect)throw Error('Sign-in did not return a destination. Please try again.');
+        window.location.replace(result.redirect);
+      }
     } catch (error) { setSendError(error instanceof Error ? error.message : "Unable to continue. Please try again."); }
     finally { setSending(false); }
   }
