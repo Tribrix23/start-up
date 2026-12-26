@@ -15,12 +15,6 @@ export const migrationRows = [
   { source: "supabase-west", status: "preflight", type: "indigo" },
 ];
 
-export const agentNodeGroups = [
-  [[58, 64], [115, 40], [172, 65]],
-  [[43, 77], [138, 52], [185, 88]],
-  [[69, 90], [91, 55], [151, 73]],
-];
-
 export const features = [
   {
     visual: "shards",

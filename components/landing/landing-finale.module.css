@@ -1,0 +1,213 @@
+.providers {
+  padding: 68px 0 78px;
+  max-width: 980px;
+  margin: auto;
+  text-align: center;
+}
+.providers > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #59647c;
+  font-size: 13px;
+  margin-bottom: 26px;
+}
+.providers button {
+  display: grid;
+  place-items: center;
+  border: 1px solid #e4e5ef;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  color: #687491;
+}
+.providers button:hover {
+  background: #f3f3ff;
+  color: #5040db;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 19px;
+  letter-spacing: -0.045em;
+  font-weight: 570;
+  line-height: 1;
+  color: #404a65;
+}
+.providers .logo img {
+  height: 26px;
+  width: auto;
+  max-width: 50px;
+}
+.static {
+  display: none;
+}
+.finish {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  min-height: 406px;
+  margin-bottom: 58px;
+  border: 1px solid #d9dbf9;
+  border-radius: 18px;
+  background: linear-gradient(#fafaff, #efefff 55%, #d8d5ff);
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 50% 35%, #fff 2%, #ffffff94 30%, transparent 72%),
+    radial-gradient(#b3afe877 0.9px, transparent 1px) center/15px 15px;
+}
+.sky svg {
+  position: absolute;
+  width: 101%;
+  height: 67%;
+  bottom: -1%;
+  left: -0.5%;
+}
+.content {
+  padding: 38px 25px 82px;
+  display: grid;
+  justify-items: center;
+}
+.content h2 {
+  font-size: clamp(30px, 3.5vw, 44px);
+  font-weight: 570;
+  line-height: 1.11;
+  letter-spacing: -0.055em;
+  margin: 18px 0 12px;
+  text-wrap: balance;
+}
+.content p {
+  color: #586581;
+  line-height: 1.65;
+  text-wrap: balance;
+  font-size: 14px;
+}
+.actions {
+  margin-top: 25px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.actions button:last-child {
+  background: #fff;
+}
+.actions button:last-child:hover {
+  border-color: #9995ee;
+}
+:global(body):has(.finish) :global(.footer-container) {
+  padding-block: 36px;
+}
+:global(body):has(.finish) :global(.footer-links),
+:global(body):has(.finish) :global(.footer-brand) > span {
+  font-size: 12px;
+  color: #636f86;
+}
+:global(body):has(.finish) :global(.footer-brand .brand) {
+  width: 105px;
+}
+:global(body):has(.finish) :global(.footer-links a:hover) {
+  color: var(--primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spark {
+    animation: travel 9s linear infinite;
+  }
+  .front .spark {
+    animation-direction: reverse;
+    animation-duration: 7s;
+  }
+  @supports (animation-timeline: view()) {
+    .finish {
+      view-timeline-name: --landscape;
+    }
+    .sky .back,
+    .sky .front {
+      animation: sweep linear both;
+      animation-timeline: --landscape;
+      animation-range: entry 0% cover 60%;
+    }
+    .sky .front {
+      animation-name: crest;
+    }
+  }
+}
+@keyframes travel {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes sweep {
+  from {
+    transform: translateY(55px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes crest {
+  from {
+    transform: translateY(20px) scaleX(1.13);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (max-width: 740px) {
+  .providers {
+    padding: 46px 0;
+  }
+  .providers > div:first-child {
+    font-size: 12px;
+  }
+  .finish {
+    min-height: 380px;
+    margin-bottom: 34px;
+  }
+  .sky svg {
+    height: 36%;
+  }
+  .content {
+    padding: 30px 16px 100px;
+  }
+  .content p {
+    font-size: 13px;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .actions button {
+    padding-inline: 11px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .actions {
+    display: grid;
+    width: 100%;
+  }
+  .content {
+    padding-bottom: 122px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .providers :global(.logoloop),
+  .providers button {
+    display: none;
+  }
+  .static {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
