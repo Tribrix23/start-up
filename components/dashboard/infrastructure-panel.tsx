@@ -8,6 +8,8 @@ import ActionNotice from "./action-notice";
 export type Infrastructure = {
  eligibleComputeTiers?:string[];computePlanName?:string;computeTierRequirements?:Record<string,string>;
  computeReady?:boolean;
+ queueTimeoutMs?:number;poolAcquireTimeoutMs?:number;shardScanRows?:number;shardScanBytes?:number;
+ sharedProviderSlots?:number;
  compute?:{name:string;maxConcurrentRequests:number;requestTimeoutSeconds:number};
  storageFrozen?:boolean;
  partitions?:{id:string;clusterId:string;name:string;label:string;allocatedBytes:string;usedBytes:string}[];
@@ -57,6 +59,7 @@ function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
   {name:"Available space",detail:"Unallocated plan storage",bytes:Number(budget?.availableBytes??0),kind:"available",color:""}];
  const scale=Math.max(capacity,committed,1);
  const percent=capacity>0?Math.min(100,committed/capacity*100):0;
+ const nearlyFull=partitions.filter(db=>Number(db.allocatedBytes)>0&&Number(db.usedBytes)>=Number(db.allocatedBytes)*0.9);
  const changed=selected!==(data?.requestedTier||data?.tier||"starter_edge")||Number(pool)!==data?.poolMaxConnections||partitions.some(d=>Number(allocations[d.id])*1000000!==Number(d.allocatedBytes));
  function reset(){
   setSelected(data?.requestedTier||data?.tier||"starter_edge");setPool(String(data?.poolMaxConnections??2));
@@ -82,6 +85,12 @@ function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
   <fieldset disabled={busy||loading||!data}>
    <section className={styles.section}>
     <div className={styles.sectionHeading}><div><h2>Gateway compute</h2><p>Routing, query planning and connection pooling capacity for this cluster.</p><p className={styles.pricingNote}>Proposed hourly rates · pending approval</p></div><span className={styles.badge} title={data?.computeReady?`${data.compute?.maxConcurrentRequests} concurrent data requests per cluster` : undefined}><Value loading={loading}>{data?.computeReady?`${data.compute?.name} · Active`:"Compute unavailable"}</Value></span></div>
+    {data?.computeReady&&data.compute&&<div className={styles.limits}>
+     <strong>Active query limits</strong>
+     <p>Up to <b>{data.compute.maxConcurrentRequests} simultaneous data requests</b> across this cluster. Each request has a {data.compute.requestTimeoutSeconds}-second deadline, including wait time.</p>
+     {data.queueTimeoutMs!=null&&<p>When all slots are busy, requests wait up to {data.queueTimeoutMs/1000} seconds before being turned away. For repeated delays, check Logs &amp; Alerts for slow requests and reduce parallel queries.</p>}
+     {data.shardScanRows!=null&&data.shardScanBytes!=null&&<p>Global sorting, range and pattern filters on sharded tables can scan up to {data.shardScanRows.toLocaleString()} rows and {data.shardScanBytes/1048576} MiB. For larger tables, use a record-key lookup.</p>}
+    </div>}
     <div className={styles.tiers} role="group" aria-label="Gateway compute tier">{tiers.map(tier=>
      <button key={tier.id} type="button" className={styles.tierOption} data-locked={data ? tier.id!==data.tier&&!data.eligibleComputeTiers?.includes(tier.id) : undefined} disabled={!data||tier.id!==data.tier&&!data.eligibleComputeTiers?.includes(tier.id)} title={data&&tier.id!==data.tier?(data.eligibleComputeTiers?.includes(tier.id)?"Select to request this compute upgrade":"Requires "+(data.computeTierRequirements?.[tier.id]??"an eligible plan")):undefined} aria-pressed={selected===tier.id} onClick={()=>{setSelected(tier.id);setMessage("");}}>
       <div className={styles.tierTop}><div><strong>{tier.name}</strong>{data?.tier===tier.id&&<span className={styles.current}>Current</span>}{data?.requestedTier===tier.id&&<span className={styles.current}>Requested</span>}</div><span className={styles.price}>{tier.price}</span></div>
@@ -103,7 +112,15 @@ function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
       {segments.map(segment=><span key={segment.kind} data-storage={segment.kind} style={{width:(budget?segment.bytes/scale*100:0)+"%",background:segment.color||undefined}} title={segment.name+" · "+segment.detail+": "+formatStorage(segment.bytes)}/>)}
      </div>
      <div className={styles.legend}>{segments.map(segment=><span key={segment.kind} title={budget?segment.detail+" · "+formatStorage(segment.bytes):"Unavailable"}><i data-storage={segment.kind} style={{background:segment.color||undefined}}/>{segment.name} <Value loading={loading}>{budget?formatStorage(segment.bytes):"—"}</Value></span>)}</div>
-     <p className={styles.allowanceNote}>Account allowance shared across all your clusters. {budget?formatStorage(used)+" stored in documents and backups.":""}</p>
+     <p className={styles.allowanceNote}>Account allowance shared across all your clusters. {budget?formatStorage(used)+" stored in data and backups.":""}</p>
+     {budget&&capacity>0&&percent>=90&&committed<=capacity&&<div className={styles.warning} role="status">
+      <strong>{formatStorage(budget.availableBytes)} left to allocate</strong>
+      <p>Existing partitions can still use their reserved space. To make room for new allocations or backups, shrink unused allocations, remove old backups or upgrade your plan.</p>
+     </div>}
+     {nearlyFull.length>0&&<div className={styles.warning} role="status">
+      {nearlyFull.map(db=><div key={db.id}><strong>{db.label} · {db.name}</strong> — {formatStorage(db.usedBytes)} of {formatStorage(db.allocatedBytes)} used</div>)}
+      <p>Writes that exceed a partition’s size will fail. Free space or increase its size under Storage partitions.</p>
+     </div>}
      {budget&&committed>capacity&&<p role="alert">Your allocations and backups exceed the current plan allowance.</p>}
      <div className={styles.settings}>
       {data?.storageFrozen&&<p className={styles.frozenNotice} role="alert">PollyDB partitions are frozen because allocations exceed your current plan allowance. Reduce allocations, free storage or upgrade to restore access. Your data is retained.</p>}
@@ -127,8 +144,8 @@ function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
         <div className={styles.availablePartition}><div><strong>Available space</strong><span>Unallocated account storage</span></div><strong>{budget?formatStorage(budget.availableBytes):"—"}</strong></div>
        </div>
       </details>
-      <div className={styles.settingRow}><div><label htmlFor="infra-pool-mode">Connection pooling mode</label><p>Provider connections are reused by the gateway.</p></div><select id="infra-pool-mode" disabled value="managed" onChange={()=>{}}><option value="managed">Application-managed</option></select></div>
-      <div className={styles.settingRow}><div><label htmlFor="infra-max-connections">Max pooled connections</label><p>Maximum per provider database pool on each gateway. Your {data?.poolPlanName} plan allows up to {data?.poolPlanLimit??"—"} connections.</p></div><div className={styles.inputUnit}><input id="infra-max-connections" type="number" min={1} max={data?.poolPlanLimit??1} step={1} required value={pool} onChange={e=>setPool(e.target.value)} disabled={data?.poolMaxConnections===undefined||data?.poolPlanLimit===undefined}/><span>conns</span></div></div>
+      <div className={styles.settingRow}><div><label htmlFor="infra-pool-mode">Connection pooling mode</label><p>The gateway reuses connections automatically. {data?.poolAcquireTimeoutMs!=null&&<>Getting a pooled connection can take up to {data.poolAcquireTimeoutMs/1000} seconds within the request deadline.</>}</p></div><select id="infra-pool-mode" disabled value="managed" onChange={()=>{}}><option value="managed">Application-managed</option></select></div>
+      <div className={styles.settingRow}><div><label htmlFor="infra-max-connections">Max pooled connections</label><p>{data?.sharedProviderSlots!=null?"Each connected database shares this limit across all gateways. Idle connections count until closed.":"Maximum per provider database pool on each gateway."} Your {data?.poolPlanName} plan allows up to {data?.poolPlanLimit??"—"} connections per database.</p>{data?.sharedProviderSlots!=null&&<p>Reserved across all databases in this cluster at last check · {data.sharedProviderSlots}</p>}</div><div className={styles.inputUnit}><input id="infra-max-connections" type="number" min={1} max={data?.poolPlanLimit??1} step={1} required value={pool} onChange={e=>setPool(e.target.value)} disabled={data?.poolMaxConnections===undefined||data?.poolPlanLimit===undefined}/><span>conns</span></div></div>
      </div>
     </div>
    </section>

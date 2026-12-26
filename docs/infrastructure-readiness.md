@@ -9,11 +9,11 @@ The Infrastructure settings tab now shows:
 - The persisted Starter Edge tier, gateway endpoint reference and supported capabilities.
 - A Disk & pooler section with decimal storage units, allocation usage and remaining capacity.
 - Per-database built-in storage allocations for the same cluster and owner.
-- Provider pool telemetry scoped to the same cluster and owner on the serving gateway instance.
+- Cluster-wide provider slot reservations and a separate local pool snapshot, both scoped to the cluster and owner.
 - A shared-host monitoring section that explains the availability of WAL and physical disk metrics.
 - Skeletons for values while labels remain visible, refresh and URL-persisted tab selection.
 
-Pool counts are snapshots. Each cached pool has a runtime connection limit. This is application connection reuse, with no selectable transaction, session or statement proxy mode. PollyDB and metadata also use shared service pools that are excluded from customer pool telemetry.
+Pool counts are snapshots. Each registered database has a connection budget shared across gateways. Pooled PostgreSQL sockets, including isolated PollyDB record connections, reserve slots until close. Separate provisioning and metadata service pools are excluded. See [Cluster infrastructure](cluster-infrastructure.md) for lease timing and rollout details.
 
 ## Prioritized gaps
 

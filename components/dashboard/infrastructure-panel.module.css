@@ -89,3 +89,5 @@
 .panel .frozenNotice { border:1px solid #f5ce83; background:#fffbeb; color:#92400e; padding:12px; border-radius:6px; }
 @media(prefers-reduced-motion:reduce){.partitionGroup summary svg,.partition summary svg{transition:none}}
 .frozenBadge { font-style:normal; font-size:10px; border:1px solid #f5ce83; color:#92400e; border-radius:4px; padding:2px 5px; background:#fffbeb; }
+.limits,.warning { padding:14px 16px; border-radius:8px; font-size:12px; line-height:1.6; overflow-wrap:anywhere; background:var(--dashboard-subtle,#f8fafc); border:1px solid var(--dashboard-border,#e2e8f0); }
+.warning { margin:12px 0; border-left:3px solid #d97706; }
