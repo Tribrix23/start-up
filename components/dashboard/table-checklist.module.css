@@ -5,10 +5,14 @@
 .trigger:disabled{opacity:.5;cursor:not-allowed}
 .trigger:focus-visible{outline:2px solid #8b5cf6;outline-offset:2px}
 .menu{position:fixed;inset:auto;margin:0;padding:5px;border:1px solid var(--dashboard-border,#dce0e9);border-radius:10px;background:var(--dashboard-surface,#fff);color:var(--dashboard-text,#17213a);box-shadow:0 12px 32px #17213a25;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.menu .option{display:flex;align-items:flex-start;gap:10px;padding:11px 10px;margin:0;border:0;cursor:pointer;font-size:12px;line-height:1.6}
+.menu .option{display:flex;flex-direction:row;align-items:flex-start;gap:10px;padding:11px 10px;margin:0;border:0;cursor:pointer;font-size:12px;line-height:1.6}
 .menu .option:hover{background:var(--dashboard-subtle,#f8fafc);border-radius:5px}
 .menu .option input[type=checkbox]{width:15px;height:15px;flex:none;padding:0;margin:2px 0 0;accent-color:#6450ff}
 .option>span{min-width:0;overflow-wrap:anywhere}
 .option small{display:block;color:var(--dashboard-muted,#64748b);margin-top:4px;font-size:11px;line-height:1.6}
 .option:has(input:disabled){cursor:not-allowed;color:var(--dashboard-muted,#64748b)}
 .menu p{padding:10px;margin:0;font-size:12px}
+.menu{transform-origin:top left;transition:opacity 160ms cubic-bezier(.23,1,.32,1),transform 180ms cubic-bezier(.23,1,.32,1)}
+.menu[data-side=above]{transform-origin:bottom left}
+@starting-style{.menu:popover-open{opacity:0;transform:translateY(-4px) scale(.98)}}
+@media(prefers-reduced-motion:reduce){.menu{transition:opacity 80ms linear}@starting-style{.menu:popover-open{transform:none}}}

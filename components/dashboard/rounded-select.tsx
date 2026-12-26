@@ -39,11 +39,15 @@ export default function RoundedSelect({children,value,defaultValue,name,onChange
       if(event?.type==="scroll"&&event.target instanceof Node&&pop.current?.contains(event.target))return;
       cancelAnimationFrame(frame);frame=requestAnimationFrame(position);
     };
-    window.addEventListener("scroll",schedule,true);window.addEventListener("resize",schedule);
-    window.visualViewport?.addEventListener("resize",schedule);window.visualViewport?.addEventListener("scroll",schedule);
+    const dismiss=()=>{if(pop.current?.matches(':popover-open'))pop.current.hidePopover()};
+    const scroll=(event:Event)=>{if(event.target instanceof Node&&pop.current?.contains(event.target))return;dismiss()};
+    const dialog=button.current?.closest('dialog');
+    const resizing=(event:TransitionEvent)=>{if(event.target===dialog&&event.propertyName==='height')dismiss()};
+    window.addEventListener("scroll",scroll,true);window.addEventListener("resize",dismiss);
+    window.visualViewport?.addEventListener("resize",dismiss);window.visualViewport?.addEventListener("scroll",dismiss);dialog?.addEventListener('transitionrun',resizing);
     const observer=new ResizeObserver(()=>schedule());if(button.current)observer.observe(button.current);
     schedule();
-    return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("scroll",schedule,true);window.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("scroll",schedule)};
+    return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("scroll",scroll,true);window.removeEventListener("resize",dismiss);window.visualViewport?.removeEventListener("resize",dismiss);window.visualViewport?.removeEventListener("scroll",dismiss);dialog?.removeEventListener('transitionrun',resizing)};
   },[open,position]);
   function choose(next:string){
     setLocal(next);onChange?.({target:{value:next},currentTarget:{value:next}} as ChangeEvent<HTMLSelectElement>);

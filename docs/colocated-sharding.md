@@ -33,6 +33,28 @@ Content-Type: application/json
 
 The response is 202 with `groupId`. GET on the same path returns durable state, errors, member collections, tables and generation. Existing SDK and table endpoints resolve each logical table independently after activation.
 
+Opening setup automatically calls `GET /sharding/groups?readiness=1&policyId=POLICY&nodes=ID1,ID2`
+before table selection. A compatibility panel lists the Pollybase service and
+every policy connection with Ready, Not supported, or Could not verify status,
+plus an explanation for each blocked or unverified connection. Source database
+choices display their status too. Related families are disabled with a reason
+until the policy databases pass; independent tables remain inspectable. Check
+again refreshes all statuses, and reopening the dialog always performs a new check.
+The read-only check validates current
+policy ownership/membership and reports transaction-setting readiness for the
+control service and each connected database. Submission rechecks the settings.
+Readiness failures create no group and reserve no table slots. A successful check
+does not reserve prepared-transaction capacity or guarantee a pooled connection
+will support every required operation.
+
+Customers do not need application source-code access or configuration changes.
+Control-database setup belongs to the Pollybase operator. Connected providers may
+restrict prepared transactions; Pollybase cannot enable an unavailable server
+capability using an ordinary database connection. The UI identifies that connection
+without suggesting Background as a substitute for atomic family operations.
+Unsupported connections remain blocked; this preflight does not introduce a
+weaker transaction mode or automatically reconfigure customer database servers.
+
 ## Migration and shared rebalance
 
 The worker prepares and fences the whole family before copying. Parents are copied before children; native foreign keys and CHECK constraints validate destinations. Original relations remain frozen private `pollybase_tables.original_<collection>` backups. Workers resume from durable checkpoints after interruption. API access does not open after only the parent finishes.

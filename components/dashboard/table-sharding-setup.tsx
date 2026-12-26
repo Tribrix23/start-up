@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useId,useRef,useState} from 'react';
+import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {X} from '@phosphor-icons/react';
 import type {RegisteredDatabase} from '@/lib/clusters/database-overview';
 import DatabaseProviderIcon from './database-provider-icon';
@@ -8,6 +8,7 @@ import styles from './workspace-policies.module.css';
 import ui from './sharding-runtime-panel.module.css';
 import layout from './table-sharding-setup.module.css';
 import TableChecklist from './table-checklist';
+import RoundedSelect from './rounded-select';
 
 type Table={schema:string;name:string;oid:number;key:string;columns:string[];blockers:string[];related?:boolean;family?:number[]};
 export type EnrolledShardTable={id:string;table:null|{schema:string;table:string;key:string;colocation?:{group:string}};copies:number;generation:number;movingBuckets:number;retiredBuckets:number;repairingRecords:number;importState?:string;groupState?:string};
@@ -16,6 +17,21 @@ export type ShardedTableAllowance={plan:string;limit:number;used:number;remainin
 type Props={tableAllowance?:ShardedTableAllowance;clusterId:string;policyId:string;policyName:string;collectionId?:string;nodes:RegisteredDatabase[];strategy?:string;keyMode?:'auto';policyKey?:string;label?:string;triggerClassName?:string;initialize?:boolean;enrolledTables?:EnrolledShardTable[];onConfigured:(collectionId?:string)=>void};
 export default function TableShardingSetup({tableAllowance,clusterId,policyId,policyName,collectionId,nodes,onConfigured,strategy='hash',keyMode,policyKey,label='Set up table sharding',triggerClassName='',initialize=false,enrolledTables=[]}:Props){
  const dialog=useRef<HTMLDialogElement>(null);
+ useLayoutEffect(()=>{
+  const panel=dialog.current;if(!panel)return;
+  const content=panel.querySelector('fieldset'),header=panel.querySelector(':scope>header'),actions=panel.querySelector(':scope>form>div:last-child'),body=content?.parentElement;
+  if(!content||!header||!actions||!body)return;
+  const resize=()=>{
+   if(!panel.open)return;
+   const padding=getComputedStyle(body),border=getComputedStyle(panel);
+   const natural=content.getBoundingClientRect().height+header.getBoundingClientRect().height+actions.getBoundingClientRect().height+parseFloat(padding.paddingTop)+parseFloat(padding.paddingBottom)+parseFloat(border.borderTopWidth)+parseFloat(border.borderBottomWidth);
+   panel.style.height=Math.min(Math.ceil(natural),parseFloat(getComputedStyle(panel).maxHeight))+'px';
+  };
+  const observer=new ResizeObserver(resize);for(const node of [content,header,actions])observer.observe(node);
+  const visibility=new MutationObserver(()=>{if(panel.open)resize();else panel.style.removeProperty('height')});visibility.observe(panel,{attributes:true,attributeFilter:['open']});
+  window.addEventListener('resize',resize);
+  return()=>{observer.disconnect();visibility.disconnect();window.removeEventListener('resize',resize)};
+ },[]);
  const copiesHelp=useId();
  const inspection=useRef<AbortController|null>(null);
  useEffect(()=>()=>{inspection.current?.abort();},[clusterId]);
@@ -31,6 +47,32 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
  const selectionLimit=collectionId||chooseRoutingColumn?1:Math.max(0,tableAllowance?.remaining??0);
  const familyAllowed=strategy==='hash'&&!collectionId;
  const family=tables.find(item=>item.related&&chosenTables.includes(String(item.oid)));
+ const needsReadiness=!!family||!!(existing&&enrolled?.table?.colocation);
+ const [dialogOpen,setDialogOpen]=useState(false);
+ const showCompatibility=strategy==='hash'&&nodes.length>=2;
+ const runReadiness=dialogOpen&&showCompatibility;
+ const nodeKey=nodes.map(node=>node.id).sort().join(',');
+ const [readinessAttempt,retryReadiness]=useState(0);
+ const readinessScope=`${clusterId}:${policyId}:${nodeKey}:${readinessAttempt}`;
+ const [readinessResult,setReadinessResult]=useState<{scope:string;error:string;data:null|{ready:boolean;checks:{id:string;name:string;ready:boolean;code?:string;message?:string}[]}}|null>(null);
+ const readiness=readinessResult?.scope===readinessScope?readinessResult.data:null;
+ const readinessError=readinessResult?.scope===readinessScope?readinessResult.error:'';
+ const checking=runReadiness&&readinessResult?.scope!==readinessScope;
+ useEffect(()=>{
+  if(!runReadiness)return;
+  const controller=new AbortController();
+  void fetch(`/api/clusters/${clusterId}/sharding/groups?readiness=1&policyId=${encodeURIComponent(policyId)}&nodes=${encodeURIComponent(nodeKey)}`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(16000)])})
+   .then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error||'Could not check database readiness.');if(typeof data.ready!=='boolean'||!Array.isArray(data.checks))throw Error('The service needs an update before related-table sharding is available.');if(!controller.signal.aborted)setReadinessResult({scope:readinessScope,data,error:''})})
+   .catch(reason=>{if(!controller.signal.aborted)setReadinessResult({scope:readinessScope,data:null,error:(reason as Error).message})});
+  return()=>controller.abort();
+ },[runReadiness,nodeKey,clusterId,policyId,readinessScope]);
+ const readinessBlocked=needsReadiness&&(checking||!readiness?.ready);
+ const compatibilityLabel=(id:string)=>{
+  if(checking)return 'Checking…';
+  const check=readiness?.checks.find(check=>check.id===id);
+  return check?.ready?'Ready':check?.code==='ATOMIC_TRANSACTIONS_UNSUPPORTED'?'Not supported':check?.code==='SERVICE_TRANSACTION_SETUP_REQUIRED'?'Service unavailable':'Could not verify';
+ };
+ const compatibilityBlocker=checking?'Checking related-table compatibility.':readinessError||`Related-table sharding is unavailable${readiness?.checks.some(check=>!check.ready)?` on ${readiness.checks.filter(check=>!check.ready).map(check=>check.id==='control'?'the Pollybase service':check.name).join(', ')}`:''}. See the compatibility check above.`;
  function toggleTable(value:string){
   const item=tables.find(table=>String(table.oid)===value);
   if(familyAllowed&&item?.related&&item.family){
@@ -53,9 +95,9 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
   catch(reason){if(!controller.signal.aborted)setError((reason as Error).message);}
   finally{if(inspection.current===controller)setLoading(false);}
  }
- function open(){setMode(initialize?'':'new');setEnrolled(null);setCopies(1);void inspect('');dialog.current?.showModal();}
+ function open(){setMode(initialize?'':'new');setEnrolled(null);setCopies(1);retryReadiness(attempt=>attempt+1);setDialogOpen(true);void inspect('');dialog.current?.showModal();}
  async function save(){
-  if(busy||started||addsTable&&atTableLimit||existing&&(!enrolled||waiting)||!existing&&(!table||chosenTables.length>selectionLimit||chooseRoutingColumn&&!table.columns.includes(routingColumn)))return;
+  if(busy||started||readinessBlocked||addsTable&&atTableLimit||existing&&(!enrolled||waiting)||!existing&&(!table||chosenTables.length>selectionLimit||chooseRoutingColumn&&!table.columns.includes(routingColumn)))return;
   setBusy(true);setError('');
   let completed=0,lastId:string|undefined;
   try{
@@ -83,16 +125,25 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
   }catch(reason){setError(`${completed?`${completed} table(s) started successfully. Remaining tables were not started. Close and refresh before retrying. `:''}${(reason as Error).message}`);if(completed)onConfigured(lastId);}finally{setBusy(false)}
  }
  return <><button type="button" className={`${styles.edit} ${triggerClassName}`} disabled={nodes.length<2||!initialize&&!collectionId&&atTableLimit} onClick={open}>{label}</button>
- <dialog ref={dialog} className={`${styles.dialog} ${ui.tableSetup} ${layout.dialog}`} onClose={()=>{inspection.current?.abort();inspection.current=null;setLoading(false);}} onCancel={event=>{event.stopPropagation();if(busy)event.preventDefault()}}>
+ <dialog ref={dialog} className={`${styles.dialog} ${ui.tableSetup} ${layout.dialog}`} onClose={()=>{setDialogOpen(false);inspection.current?.abort();inspection.current=null;setLoading(false);}} onCancel={event=>{event.stopPropagation();if(busy)event.preventDefault()}}>
   <header><div><h2>{initialize?'Initialize sharding':'Shard a PostgreSQL table'}</h2><p>{initialize?'Choose the table to shard across the updated database connections.':'Keep its table name and columns. Distribute rows across this policy’s databases.'}</p></div><button type="button" disabled={busy} aria-label="Close table sharding setup" onClick={()=>dialog.current?.close()}><X size={20}/></button></header>
   <form onSubmit={event=>{event.preventDefault();void save();}}><div className={layout.body}><fieldset disabled={busy}>
    {tableAllowance&&<div className={ui.allowanceSummary}><strong>{tableAllowance.used} / {tableAllowance.limit} sharded tables</strong><span>{tableAllowance.plan} · Account allowance across all clusters</span>{addsTable&&atTableLimit&&<span role="status">Your table limit is reached. Existing tables can still be managed.</span>}</div>}
+   {showCompatibility&&<section className={layout.compatibility} aria-label="Related-table compatibility" aria-busy={checking}>
+    <div className={layout.compatibilityHeading}><strong>Related-table compatibility</strong><button type="button" disabled={busy||checking} onClick={()=>retryReadiness(attempt=>attempt+1)}>{checking?'Checking…':'Check again'}</button></div>
+    <p>We check every database automatically. Table-specific requirements are checked when tables load.</p>
+    <ul>{[{id:'control',name:'Pollybase service'},...nodes.map(node=>({id:node.id,name:node.name}))].map(node=>{
+     const check=readiness?.checks.find(check=>check.id===node.id),status=checking?'checking':check?.ready?'ready':check?.code==='ATOMIC_TRANSACTIONS_UNSUPPORTED'||check?.code==='SERVICE_TRANSACTION_SETUP_REQUIRED'?'blocked':'unknown';
+     return <li key={node.id}><div><strong>{node.name}</strong><span className={layout.compatibilityBadge} data-status={status}>{compatibilityLabel(node.id)}</span></div>{!checking&&!check?.ready&&<p>{check?.message||readinessError||'This connection could not be checked. Check again before starting related-table sharding.'}</p>}</li>
+    })}</ul>
+    <p className={layout.compatibilitySummary} role="status">{checking?'Checking connections before you choose tables…':readiness?.ready?'All databases passed the transaction settings check.':readinessError?'Compatibility could not be verified. No migration has started.':'Related tables are unavailable with these connections. Independent tables can still be inspected.'}</p>
+   </section>}
    {initialize&&<section className={ui.dialogSection}><span className={ui.sectionLabel}>{nodes.length} connected databases</span><div className={ui.connectionChips}>{nodes.map(node=><span key={node.id}><DatabaseProviderIcon adapter={node.adapter} size={16}/>{node.name}</span>)}</div><label>Table to initialize<select required value={mode} onChange={event=>{const value=event.target.value;setMode(value);const found=enrolledTables.find(item=>item.id===value)??null;setEnrolled(found);setCopies(found?.copies??1);setError('');void inspect('');}}><option value="">Choose a table</option>{enrolledTables.filter(item=>item.table).map(item=><option key={item.id} value={item.id}>{item.table!.schema}.{item.table!.table}</option>)}<option value="new" disabled={atTableLimit}>Add another table{tableAllowance?` · ${tableAllowance.remaining} available`:""}</option></select></label></section>}
-   {!existing&&<><label>Existing table database<select required value={source} onChange={event=>void inspect(event.target.value)}><option value="">Choose a connected database</option>{nodes.map(node=><option key={node.id} value={node.id}>{node.name}</option>)}</select></label>
-   <div className={layout.tableField}><span>Source tables</span><TableChecklist options={tables.map(item=>({value:String(item.oid),label:item.schema+"."+item.name+(familyAllowed&&item.related?' · related family':''),blockers:familyAllowed&&item.related?((item.family?.length??0)>selectionLimit?[`This related family requires ${item.family?.length} table slots; ${selectionLimit} available.`]:[]):item.blockers}))} selected={chosenTables} limit={selectionLimit} disabled={busy||!!started||!source||loading||!tables.length} placeholder={loading?"Loading tables…":"Choose tables"} onToggle={toggleTable}/><small>{family?'Selecting a related table includes its complete family. Every logical table uses one account slot.':chooseRoutingColumn?'Choose one table to configure its routing column.':collectionId?'This collection accepts one source table.':`Choose up to ${selectionLimit} tables based on your remaining account allowance.`}</small></div>
+   {!existing&&<><label><span id={`${copiesHelp}-source`}>Existing table database</span><RoundedSelect aria-labelledby={`${copiesHelp}-source`} value={source} disabled={busy||!!started} onChange={event=>void inspect(event.target.value)} renderOption={(value,label)=><span className={layout.databaseOption}><span>{label}</span>{value&&showCompatibility&&<small>{compatibilityLabel(value)} for related tables</small>}</span>}><option value="">Choose a connected database</option>{nodes.map(node=><option key={node.id} value={node.id}>{node.name}</option>)}</RoundedSelect></label>
+   <div className={layout.tableField}><span>Source tables</span><TableChecklist options={tables.map(item=>({value:String(item.oid),label:item.schema+"."+item.name+(familyAllowed&&item.related?' · related family':''),blockers:familyAllowed&&item.related?[...((item.family?.length??0)>selectionLimit?[`This related family requires ${item.family?.length} table slots; ${selectionLimit} available.`]:[]),...(!readiness?.ready?[compatibilityBlocker]:[])]:item.blockers}))} selected={chosenTables} limit={selectionLimit} disabled={busy||!!started||!source||loading||!tables.length} placeholder={loading?"Loading tables…":"Choose tables"} onToggle={toggleTable}/><small>{family?'Selecting a related table includes its complete family. Every logical table uses one account slot.':chooseRoutingColumn?'Choose one table to configure its routing column.':collectionId?'This collection accepts one source table.':`Choose up to ${selectionLimit} tables based on your remaining account allowance.`}</small></div>
    {chosenTables.length>1&&<p>{family?'The parent and its children share shard owners. Foreign keys, supported checks, and updated_at behavior are preserved. Reassigning a child moves it with an atomic transaction.':'Each table uses its own primary key. No column is added or renamed.'}</p>}{table&&chosenTables.length===1&&<><p>Primary key: <code>{table.key}</code>. {keyMode==='auto'&&strategy==='hash'?<>Pollybase automatically uses this key to distribute rows. No column is added or renamed.</>:keyMode!=='auto'?<>This existing policy routes by <code>{policyKey??'id'}</code>.</>:null}</p>{chooseRoutingColumn&&<label>{strategy==='range'?'Numeric routing column':'Date or timestamp routing column'}<select required value={routingColumn} onChange={event=>setRoutingColumn(event.target.value)}><option value="">Choose a column from this table</option>{table.columns.map(column=><option key={column} value={column}>{column}</option>)}</select><small>{strategy==='range'?'Requires a NOT NULL integer or numeric column.':'Requires a NOT NULL date or timestamp with timezone column.'} Pollybase verifies the column before starting migration.</small></label>}</>}
    {!family&&table?.blockers.length? <p>{table.blockers.join(' ')}</p>:null}</>}
-   {(!initialize||!!mode)&&<><label>Copies per row<select aria-describedby={copiesHelp} value={copies} onChange={event=>setCopies(Number(event.target.value))}><option value={1}>1 · distribute rows, without a mirror</option><option value={2}>2 · primary and mirror</option>{nodes.length>=3&&<option value={3}>3 · primary and two mirrors</option>}</select></label>
+   {(!initialize||!!mode)&&<><label><span id={`${copiesHelp}-label`}>Copies per row</span><RoundedSelect aria-labelledby={`${copiesHelp}-label`} value={copies} disabled={busy} onChange={event=>setCopies(Number(event.target.value))}><option value={1}>1 · distribute rows, without a mirror</option><option value={2}>2 · primary and mirror</option>{nodes.length>=3&&<option value={3}>3 · primary and two mirrors</option>}</RoundedSelect></label>
    <p id={copiesHelp} className={ui.copiesDescription} role="status">{copies===1
     ? 'Each row is stored on one database. Rows are distributed across the connected databases, using the least storage. There is no mirror if its database becomes unavailable.'
     : copies===2
@@ -101,6 +152,6 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
    <div className={ui.formNote}><strong>{existing?'Initialize the updated connections':'Maintenance migration'}</strong><p>{existing?enrolled?.table?.colocation?'This updates the entire related family. Gateway access pauses while parents and children are copied, verified, and switched together. Existing API endpoints are preserved.':'The selected table stays available while its rows are copied and verified on the new shard owners. Existing data and its API endpoint are preserved.':'Starting freezes source writes while rows are copied and verified. Original tables are kept as backups. After activation, send application reads and writes through Pollybase.'}</p>{!existing&&<p>Destination tables must be empty and compatible. Supported unique keys are enforced across all shards.</p>}</div></>}
    {waiting&&<p role="status" className={ui.formNote}>This table is finishing migration, recovery, or old-copy cleanup. Wait for completion, or choose another source table.</p>}
    {error&&<p role="alert" className={styles.error}>{error}</p>}
-  </fieldset></div><div className={ui.setupActions}><button type="button" className={styles.edit} disabled={busy} onClick={()=>dialog.current?.close()}>Cancel</button><button className={styles.primary} disabled={busy||!!started||addsTable&&atTableLimit||copies>nodes.length||(existing?!enrolled||waiting:!table||chosenTables.length>selectionLimit||chooseRoutingColumn&&!routingColumn)}>{busy?`Starting ${started+1} of ${existing?1:chosenTables.length}…`:initialize?'Initialize sharding':chosenTables.length>1?`Shard ${chosenTables.length} tables`:'Start table sharding'}</button></div></form>
+  </fieldset></div><div className={ui.setupActions}><button type="button" className={styles.edit} disabled={busy} onClick={()=>dialog.current?.close()}>Cancel</button><button className={styles.primary} disabled={busy||!!started||readinessBlocked||addsTable&&atTableLimit||copies>nodes.length||(existing?!enrolled||waiting:!table||chosenTables.length>selectionLimit||chooseRoutingColumn&&!routingColumn)}>{busy?`Starting ${started+1} of ${existing?1:chosenTables.length}…`:initialize?'Initialize sharding':chosenTables.length>1?`Shard ${chosenTables.length} tables`:'Start table sharding'}</button></div></form>
  </dialog></>;
 }
