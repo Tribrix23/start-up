@@ -12,15 +12,20 @@ placement by root key; each logical table consumes its own account slot.
 
 1. Exclusive cluster admission and a durable journal fence related writes.
    Provider transactions validate native foreign keys and CHECK constraints.
-2. Exact typed versions are staged in immutable history. Each open provider
-   transaction includes its changes and a fingerprinted receipt.
+2. Each provider stages immutable typed history, public row changes and its
+   fingerprinted receipt in one transaction. This lets PollyDB account for
+   storage without a second writer waiting on the same capacity row.
 3. One synchronous control transaction commits the immutable recovery manifest,
    canonical heads, routing moves, idempotency receipts and the commit decision.
    No provider transaction commits before that decision.
 4. Providers commit ordinary local transactions. A lost commit acknowledgement
    is resolved using that provider's matching receipt.
 5. After a crash, recovery replays unfinished providers from the recorded typed
-   versions under per-operation locks. Committed receipts prevent duplicate
+   versions under per-operation locks. For decisions marked
+   `TransactionalHistory`, a rollback also discards staged history. Recovery
+   restores that version from the verified manifest before applying the row.
+   Older decisions require the previously staged version to exist.
+   Committed receipts prevent duplicate
    changes. Missing or mismatched control evidence fails closed. A completed
    operation with missing provider evidence is not blindly replayed.
 6. Success requires matching receipts from every participant. API reads hold a
