@@ -41,9 +41,12 @@ a real table using the same setup screen.
 The automatic subset supports owned standalone tables with one text/varchar,
 UUID or integer primary-key column, up to 64 supported built-in scalar/JSON
 columns, and a string/number/date/time shard column. It preserves column names,
-types, NOT NULL and the primary key. It rejects RLS, foreign keys, checks,
+types, NOT NULL and the primary key. The standalone path rejects RLS, foreign keys, checks,
 exclusion constraints, expression/partial/custom-comparison unique indexes, custom triggers, generated columns,
-partitions, inheritance and dependent views. These need a reviewed migration
+partitions, inheritance and dependent views. Supported root/direct-child families
+instead use [coordinated related-table migration](colocated-sharding.md), preserving
+native foreign keys, portable checks and supported timestamp triggers. Other
+features need a reviewed migration
 design; the implementation does not drop those protections. Defaults, identities,
 sequences and grants are not cloned. New typed tables are private to the gateway
 role; provider default grants to other roles are revoked before activation: callers supply complete rows and IDs.
@@ -75,8 +78,14 @@ to other databases and are rejected by the enrolled table's gateway-only trigger
 Applications must use Pollybase. Privileged table owners can bypass database
 triggers; they are trusted operators, not an isolation boundary. External schema
 changes, trigger changes and direct writes are unsupported. Cross-shard joins,
-multi-row distributed transactions, foreign keys and globally distributed SQL
-constraints are not provided. Existing native Citus support is a separate mode.
+arbitrary multi-row distributed SQL transactions and arbitrary globally distributed
+SQL constraints are not provided. Supported colocated families preserve native
+foreign keys on each owner. Existing native Citus support is a separate mode.
+
+Existing relationships explicitly configured on managed tables can use the
+[related-write atomic coordinator](atomic-coordinator.md) for native constraint
+validation, prepared commits and recovery. Supported related source families can
+also enroll together and rebalance through the shared group coordinator.
 
 ## Commit, recovery and movement
 
@@ -203,18 +212,26 @@ The source-table dropdown is a checkbox list. New hash-sharded tables can be
 selected together up to the remaining account allowance; blocked tables and
 extra unchecked choices at the limit are disabled. Each table keeps its own
 primary key. An existing collection or a table requiring a custom routing column
-is configured individually. Starting several tables sends sequential requests;
+is configured individually. Independent tables start through sequential requests;
 the first failure stops the batch, and earlier successful starts remain active.
 The server still enforces the account limit if concurrent requests consume slots.
+Related tables are selected as one complete family and enrolled in one transaction;
+each logical table consumes a slot. Applying membership to any member rebalances
+the whole family. An item foreign-key update can move it between owners atomically.
 The setup dialog has a scrolling body and fixed actions, without an inner card.
+The source checklist opens as a floating native popover above the form rather
+than expanding the card. It flips above the trigger when space below is limited,
+supports keyboard navigation and Escape, and retains account-limit enforcement.
 
 Relational table discovery checks sharding compatibility separately from generic
-JSON imports. Tables with incoming/outgoing foreign keys, CHECK/exclusion
-constraints, custom triggers, RLS, dependent views or unsupported column features
-are disabled with reasons before migration. Migration rechecks the catalog to
+JSON imports. Supported related families, portable CHECK constraints and plain
+timestamp-update triggers are accepted by the group path. Unsupported graphs,
+exclusion constraints, other custom triggers, RLS, dependent views or unsupported
+column features are disabled with reasons before migration. Migration rechecks the catalog to
 catch changes after discovery. Existing protections are never removed to make a
-table eligible. These tables remain usable as direct connected databases; full
-automatic migration of those features is not currently supported.
+table eligible. Unsupported tables remain usable as direct connected databases.
+See [colocated-sharding.md](colocated-sharding.md) for the supported graph and
+maintenance/backup contract.
 
 ## Global table reads
 

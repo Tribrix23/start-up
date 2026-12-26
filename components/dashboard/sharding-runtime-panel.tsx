@@ -14,16 +14,19 @@ type ImportTable={schema:string;name:string;oid:number;key:string;columns:string
 type ImportStatus=MigrationSnapshot&{state:string;imported:number;message:string;schema:string;table:string;mode?:string;phase?:string;captureReady?:boolean;currentOwner?:string;snapshotComplete?:boolean;cutoverRequested?:boolean};
 type StoredMember={id:string;name:string;adapter:string;routedRecords:number;table:string;targetTable?:string;status:string;storage:null|{database:string;records:number;versions:number;samples:{key:string;version:string;bucket:number;document:Record<string,unknown>}[]}};
 type Placement={checkedAt:string;table:string;members:StoredMember[]};
-type Runtime = {table:null|{schema:string;table:string;key:string};id:string;policyId:string;name:string;copies:number;generation:number;records:number;movingBuckets:number;repairingRecords:number;totalBuckets:number;retiredBuckets:number;failedBuckets:number;nodes:string[];rebalanceTotal?:number;rebalanceEtaSeconds?:number|null;publicCleanupBuckets?:number;cleanupEtaSeconds?:number|null;plannedNodes?:string[];importState?:string};
+type Runtime = {table:null|{schema:string;table:string;key:string;colocation?:{group:string}};groupState?:string;groupError?:string;id:string;policyId:string;name:string;copies:number;generation:number;records:number;movingBuckets:number;repairingRecords:number;totalBuckets:number;retiredBuckets:number;failedBuckets:number;nodes:string[];rebalanceTotal?:number;rebalanceEtaSeconds?:number|null;publicCleanupBuckets?:number;cleanupEtaSeconds?:number|null;plannedNodes?:string[];importState?:string};
 export type ShardingRuntimeState = 'none' | 'importing' | 'needs-review' | 'rebalancing' | 'ready' | 'table-ready';
 function runtimeState(runtime: Runtime | null, imported: ImportStatus | null): ShardingRuntimeState {
  if(!runtime)return 'none';
+ if(runtime.groupError)return 'needs-review';
+ if(runtime.groupState&&runtime.groupState!=='active')return runtime.groupError?'needs-review':runtime.groupState==='queued'||runtime.groupState==='migrating'?'importing':'rebalancing';
  if(imported && ['failed','needs_review'].includes(imported.state))return 'needs-review';
  if(imported && imported.state!=='succeeded')return 'importing';
  if(runtime.failedBuckets)return 'needs-review';
  return runtime.movingBuckets||runtime.repairingRecords||runtime.publicCleanupBuckets?'rebalancing':runtime.table?'table-ready':'ready';
 }
 function runtimeProgress(runtime:Runtime|null, imported:ImportStatus|null):MigrationSnapshot|null{
+ if(runtime?.groupState&&runtime.groupState!=='active')return {id:`group:${runtime.table?.colocation?.group??runtime.id}:${runtime.generation}`,state:runtime.groupError?'needs_review':'running',schema:runtime.table?.schema??'',table:runtime.table?.table??runtime.name,phase:runtime.groupState,imported:0,message:runtime.groupError||'Related-table maintenance: gateway access pauses while the entire family is copied, verified, and activated together.'};
  // A dirty publication during import is part of copying, not a separate recovery.
  if(imported&&imported.state!=='succeeded')return imported;
  if(runtime?.movingBuckets||runtime?.failedBuckets)return {id:`rebalance:${runtime.id}:${runtime.generation}`,state:runtime.failedBuckets?'needs_review':'running',schema:runtime.table?.schema??'',table:runtime.table?.table??runtime.name,phase:'rebalancing',imported:(runtime.rebalanceTotal||runtime.totalBuckets||256)-runtime.movingBuckets,totalRows:runtime.rebalanceTotal||runtime.totalBuckets||256,etaSeconds:runtime.rebalanceEtaSeconds,message:runtime.failedBuckets?'Some shard transfers need attention. Retrying automatically; current owners continue serving reads.':'Copying and verifying rows on the new shard owners.'};
