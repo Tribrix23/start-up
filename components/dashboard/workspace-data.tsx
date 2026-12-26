@@ -124,7 +124,8 @@ export default function WorkspaceData({clusterId, databases, databasesHref}: Pro
 
 function Explorer({notify,refresh,revision,selection,cluster,empty,databases,databasesHref}:Omit<Props,"clusterId">&{notify:(message:string)=>void;refresh:()=>void;revision:number;selection:string;cluster:string;empty:React.ReactNode}) {
   const [loaded,setCatalog]=useState<{revision:number;selection:string;groups:Group[];schemas:string[];errors:string[]}|null>(null);
-  const catalog=loaded?.revision===revision&&loaded.selection===selection?loaded:null;
+  const catalog=loaded?.selection===selection?loaded:null;
+  const catalogRefreshing=!!catalog&&catalog.revision!==revision;
   const [filter,setFilter]=useState("");
   const [remembered,remember,tableSelectionReady]=useExplorerSelection('pollybase:explorer:table:'+cluster,[],false);
   function choose(key:string){const group=catalog?.groups.find(g=>g.key===key);if(group)remember([group.schema,group.name,group.key])}
@@ -194,7 +195,7 @@ function Explorer({notify,refresh,revision,selection,cluster,empty,databases,dat
       </aside>
       {table?<div className={styles.content}>
         {view==="schema"&&<header><strong>{table.schema}.{table.name}</strong><span>{table.columns.length} columns · {table.sources.map(s=>s.name).join(", ")}</span></header>}
-        {view==="explorer"?<Rows notify={notify} databases={databases??[]} selection={selection} catalog={groups} refresh={refresh} key={table.key} group={table} cluster={cluster}/>:
+        {view==="explorer"?<Rows revision={revision} catalogRefreshing={catalogRefreshing} notify={notify} databases={databases??[]} selection={selection} catalog={groups} refresh={refresh} key={table.key} group={table} cluster={cluster}/>:
           <div className={styles.scroll}><table><thead><tr><th>Column</th><th>Type</th><th>Primary key in all sources</th></tr></thead><tbody>
             {table.columns.map(c=><tr key={c.name}><td>{c.name}</td><td>{c.type}</td><td>{c.primary?"Yes":"—"}</td></tr>)}
           </tbody></table></div>}
@@ -206,7 +207,7 @@ function Explorer({notify,refresh,revision,selection,cluster,empty,databases,dat
   }))}/></>;
 }
 
-function Rows({notify,group,cluster,refresh,catalog,databases,selection}:{notify:(message:string)=>void;databases:RegisteredDatabase[];selection:string;catalog:Group[];group:Group;cluster:string;refresh:()=>void;}) {
+function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision,catalogRefreshing}:{notify:(message:string)=>void;databases:RegisteredDatabase[];selection:string;catalog:Group[];group:Group;cluster:string;refresh:()=>void;revision:number;catalogRefreshing:boolean;}) {
   const [query,updateQuery]=useState<{page:number;filters:RowFilter[];sort:RowSort|null}>({page:0,filters:[],sort:null});
   const {page,filters,sort}=query;
   const [frozen,freeze]=useState<string|null>(null);
@@ -219,27 +220,28 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection}:{notify
     select([]);setHistory([{}]);updateQuery(next);
   }
   const positions=history[page];
-  const [loaded,setLoaded]=useState<{query:typeof query;data:Awaited<ReturnType<typeof collect<Page>>>}|null>(null);
-  const result=loaded?.query===query?loaded.data:null;
+  const [loaded,setLoaded]=useState<{query:typeof query;group:Group;revision:number;data:Awaited<ReturnType<typeof collect<Page>>>}|null>(null);
+  const result=!catalogRefreshing&&loaded?.query===query&&loaded.group===group&&loaded.revision===revision?loaded.data:null;
   const order=group.columns.map((c,i)=>({c,i})).sort((a,b)=>Number(b.c.name===frozen)-Number(a.c.name===frozen));
   const scroller=useRef<HTMLDivElement>(null);
   useEffect(()=>{
-    scroller.current?.scrollTo(0,0);
+    if(catalogRefreshing)return;
     const controller=new AbortController();
     const sources=group.sources.filter(db=>filters.filter(f=>f.column==="@database").every(f=>matchesDatabase(db.name,f)));
     void collect(sources,async db=>{
       const data=await read<Page>(cluster,db.id,{schema:group.schema,table:group.name,page,filters:filters.filter(f=>f.column!=="@database"),sort,offset:positions[db.id]??0},controller.signal);
       return {...data,rows:alignRows(group,data)};
-    },controller.signal).then(data=>{if(!controller.signal.aborted)setLoaded({query,data})});
+    },controller.signal).then(data=>{if(!controller.signal.aborted)setLoaded({query,group,revision,data})});
     return ()=>controller.abort();
-  },[cluster,group,page,filters,sort,query,positions]);
-  const {rows,next,more}=mergePage(result?.items??[],group,sort,positions);
+  },[cluster,group,page,filters,sort,query,positions,revision,catalogRefreshing]);
+  useEffect(()=>{scroller.current?.scrollTo(0,0)},[query]);
+  const {rows,next,more}=mergePage((result??loaded?.data)?.items??[],group,sort,positions);
   const count=rows.length;
-  const managed=result?.items.some(item=>item.value.managed);
+  const managed=(result??loaded?.data)?.items.some(item=>item.value.managed);
   const builtIn=group.schema==="public"&&group.name==="records"&&group.sources.some(source=>source.adapter==="pollybase");
   const [recordsOpen,setRecordsOpen]=useState(false);
   const nativeSources=group.sources.filter(source=>source.adapter==="pollybase");
-  const selectable=group.schema==="public"&&rows.every(r=>r.token);
+  const selectable=!!result&&group.schema==="public"&&rows.every(r=>r.token);
   function change(target:number){
     select([]);
     if(target>page)setHistory([...history.slice(0,page+1),next]);
@@ -260,7 +262,7 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection}:{notify
     {edit?.action==="rename"?<EditColumn column={edit.column} databases={databases} selection={selection} managed={!!managed} catalog={catalog} group={group} cluster={cluster} close={()=>setEdit(null)} done={message=>{setEdit(null);notify(message);refresh()}}/>:edit&&<ColumnDialog databases={databases} selection={selection} edit={edit} group={group} cluster={cluster} close={()=>setEdit(null)} refresh={()=>{notify("Column updated.");refresh()}}/>}
     {!!result?.errors.length&&<div role="alert" className={styles.warning}>{result.errors.join(" · ")}</div>}
     <div ref={scroller} className={styles.scroll}>
-      <table aria-label={group.schema+"."+group.name}><thead><tr>
+      <table aria-busy={!result} aria-label={group.schema+"."+group.name}><thead><tr>
         <th className={styles.selectCell}><input type="checkbox" aria-label="Select all rows on this page" disabled={!count||!selectable}
           ref={el=>{if(el)el.indeterminate=selected.length>0&&selected.length<count}}
           checked={count>0&&selected.length===count} onChange={e=>select(e.target.checked?rows.map((_,i)=>i):[])}/></th>
@@ -270,19 +272,22 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection}:{notify
             sort={sort} onSort={next=>setQuery({filters,page:0,sort:next})}/>
         </th>)}
         <th className={styles.addCell}><button className={styles.plus} title={group.schema==="public"?"Add column":"Only public tables support column changes"} aria-label="Add column" disabled={builtIn||!result||group.schema!=="public"} onClick={()=>show("add")}>+</button></th>
-      </tr></thead><tbody>
+      </tr></thead><tbody className={!result?styles.refreshingRows:undefined}>
+        {!result&&!rows.length&&Array.from({length:16},(_,i)=><tr key={"loading-"+i} aria-hidden="true">
+          <td className={styles.selectCell}/><td>{'\u00a0'}</td>{order.map(({c})=><td key={c.name}>{'\u00a0'}</td>)}<td/>
+        </tr>)}
         {rows.map(({source,row},i)=><tr key={source.id+":"+i} data-selected={selected.includes(i)}>
           <td className={styles.selectCell}><input type="checkbox" disabled={!selectable} aria-label={"Select row "+(i+1)+" from "+source.name} checked={selected.includes(i)} onChange={e=>select(e.target.checked?[...selected,i]:selected.filter(n=>n!==i))}/></td>
           <td className={styles.source}><DatabaseProviderIcon adapter={source.adapter} size={14}/>{source.name}</td>{order.map(({c,i:j})=><td key={c.name} onDoubleClick={e=>{if(row&&rows[i].token&&!c.primary&&!c.sensitive&&group.schema==="public")setCell({index:i,field:j,rect:e.currentTarget.getBoundingClientRect()})}} className={frozen===c.name?styles.frozen:undefined} title={row[j]??undefined}>{row[j]===null?<em>NULL</em>:row[j]}</td>)}
           <td/>
         </tr>)}
       </tbody></table>
-      {!result?<Skeleton rowsOnly/>:!count&&<div className={styles.message}>{result.errors.length?"No rows returned from available sources.":filters.length?"No rows match these filters.":page?"No rows on this page.":"This table is empty."}</div>}
+      {!result?<span role="status" className={styles.rowStatus}>Refreshing rows…</span>:!count&&<div className={styles.message}>{result.errors.length?"No rows returned from available sources.":filters.length?"No rows match these filters.":page?"No rows on this page.":"This table is empty."}</div>}
     </div>
     <footer><span>{count} rows shown · {sort?"25 per page":"Up to 25 per database"}</span>
-      <button disabled={!page} onClick={()=>change(page-1)}>Previous</button>
+      <button disabled={!result||!page} onClick={()=>change(page-1)}>Previous</button>
       <span>Page {page+1}</span>
-      <button disabled={!more||!!result?.errors.length} onClick={()=>change(page+1)}>Next</button>
+      <button disabled={!result||!more||!!result?.errors.length} onClick={()=>change(page+1)}>Next</button>
     </footer>
   </>;
 }
