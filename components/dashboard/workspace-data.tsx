@@ -101,14 +101,15 @@ function Picker({databases, databasesHref, selected, setSelected, pending=false,
 export default function WorkspaceData({clusterId, databases, databasesHref}: Props) {
   const [selected, setSelected, selectionReady] = useExplorerSelection("pollybase:explorer:"+clusterId);
   const [revision, refresh] = useState(0);
+  const [rowRevision, refreshRows] = useState(0);
   const [notice,setNotice]=useState({message:"",sequence:0});
   const notify=(message:string)=>setNotice(previous=>({message,sequence:previous.sequence+1}));
   const active = (databases ?? []).filter(db => selected.includes(db.id) && db.adapter !== "mongo");
-  const selection = JSON.stringify(active.map(({id,name,adapter}) => ({id,name,adapter})));
+  const selection = JSON.stringify(active.map(({id,name,adapter}) => ({id,name,adapter})).sort((a,b)=>a.id.localeCompare(b.id)));
 
   return <div className={base.policies+" "+styles.workspace}>
     <ActionNotice tone="success" title="Success" message={notice.message} sequence={notice.sequence}/>
-    <CascadeProgress cluster={clusterId} onComplete={()=>refresh(n=>n+1)}/>
+    <CascadeProgress cluster={clusterId} onComplete={()=>refreshRows(n=>n+1)}/>
     <header className={base.header}>
       <div><h1>Data Workspace</h1><p>Browse rows across databases and compare table structures.</p></div>
       <div className={styles.tools}>
@@ -116,13 +117,13 @@ export default function WorkspaceData({clusterId, databases, databasesHref}: Pro
         <button className={base.edit} disabled={!active.length} aria-label="Refresh Explorer" title="Refresh Explorer" onClick={()=>refresh(n=>n+1)}><ArrowsClockwise size={16}/></button>
       </div>
     </header>
-    <Explorer notify={notify} refresh={()=>refresh(n=>n+1)} databases={databases} databasesHref={databasesHref} revision={revision} selection={selection} cluster={clusterId} empty={
+    <Explorer rowRevision={rowRevision} notify={notify} refresh={()=>refresh(n=>n+1)} databases={databases} databasesHref={databasesHref} revision={revision} selection={selection} cluster={clusterId} empty={
       !databases?<Skeleton/>:!databases.length?<Link className={base.primary} href={databasesHref}>Connect database</Link>:"Select one or more databases to browse their tables."
     }/>
   </div>;
 }
 
-function Explorer({notify,refresh,revision,selection,cluster,empty,databases,databasesHref}:Omit<Props,"clusterId">&{notify:(message:string)=>void;refresh:()=>void;revision:number;selection:string;cluster:string;empty:React.ReactNode}) {
+function Explorer({notify,refresh,revision,rowRevision,selection,cluster,empty,databases,databasesHref}:Omit<Props,"clusterId">&{notify:(message:string)=>void;refresh:()=>void;revision:number;rowRevision:number;selection:string;cluster:string;empty:React.ReactNode}) {
   const [loaded,setCatalog]=useState<{revision:number;selection:string;groups:Group[];schemas:string[];errors:string[]}|null>(null);
   const catalog=loaded?.selection===selection?loaded:null;
   const catalogRefreshing=!!catalog&&catalog.revision!==revision;
@@ -195,7 +196,7 @@ function Explorer({notify,refresh,revision,selection,cluster,empty,databases,dat
       </aside>
       {table?<div className={styles.content}>
         {view==="schema"&&<header><strong>{table.schema}.{table.name}</strong><span>{table.columns.length} columns · {table.sources.map(s=>s.name).join(", ")}</span></header>}
-        {view==="explorer"?<Rows revision={revision} catalogRefreshing={catalogRefreshing} notify={notify} databases={databases??[]} selection={selection} catalog={groups} refresh={refresh} key={table.key} group={table} cluster={cluster}/>:
+        {view==="explorer"?<Rows revision={revision+rowRevision} catalogRefreshing={catalogRefreshing} notify={notify} databases={databases??[]} selection={selection} catalog={groups} refresh={refresh} key={table.key} group={table} cluster={cluster}/>:
           <div className={styles.scroll}><table><thead><tr><th>Column</th><th>Type</th><th>Primary key in all sources</th></tr></thead><tbody>
             {table.columns.map(c=><tr key={c.name}><td>{c.name}</td><td>{c.type}</td><td>{c.primary?"Yes":"—"}</td></tr>)}
           </tbody></table></div>}
@@ -231,7 +232,7 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
     void collect(sources,async db=>{
       const data=await read<Page>(cluster,db.id,{schema:group.schema,table:group.name,page,filters:filters.filter(f=>f.column!=="@database"),sort,offset:positions[db.id]??0},controller.signal);
       return {...data,rows:alignRows(group,data)};
-    },controller.signal).then(data=>{if(!controller.signal.aborted)setLoaded({query,group,revision,data})});
+    },controller.signal).then(data=>{if(!controller.signal.aborted){select([]);setLoaded({query,group,revision,data})}});
     return ()=>controller.abort();
   },[cluster,group,page,filters,sort,query,positions,revision,catalogRefreshing]);
   useEffect(()=>{scroller.current?.scrollTo(0,0)},[query]);
@@ -252,7 +253,7 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
     <FilterBar group={group} filters={filters} loading={!result} apply={next=>setQuery({page:0,filters:next,sort})}/>
     {builtIn?<button type="button" className={base.edit} aria-expanded={recordsOpen} onClick={()=>setRecordsOpen(open=>!open)}>{recordsOpen?"Close records":"Manage records"}</button>:<InsertMenu selectedCount={selected.length} onDelete={()=>show("delete")} databases={databases} selection={selection} managed={!!managed} group={group} cluster={cluster} addColumn={()=>show("add")} done={message=>{notify(message);setQuery({...query,page:0})}}/>}
     </div>
-    {recordsOpen&&nativeSources.map(source=><PollybaseRecords key={source.id} clusterId={cluster} databaseId={source.id} name={source.name} onChange={async()=>{setQuery({...query,page:0});refresh()}}/>)}
+    {recordsOpen&&nativeSources.map(source=><PollybaseRecords key={source.id} clusterId={cluster} databaseId={source.id} name={source.name} onChange={async()=>{setQuery({...query,page:0})}}/>)}
     {popup==="delete"&&<DeleteRows rows={selected.map(i=>rows[i])} group={group} cluster={cluster} close={()=>show(null)} done={message=>{
       show(null);notify(message);setQuery({...query,page:0});
     }}/>}
