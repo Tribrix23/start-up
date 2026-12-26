@@ -8,7 +8,7 @@ Select one owned PostgreSQL root and its direct children from the same source da
 
 Delete actions CASCADE, SET NULL, RESTRICT and NO ACTION are supported. SET NULL requires a nullable foreign key. Primary keys stay immutable. Builtin typed columns, bounded portable CHECK expressions and a plain BEFORE UPDATE `updated_at = NOW()` trigger are preserved. Arbitrary functions, custom triggers/operators/types, RLS, generated columns, exclusions, dependent views and unsupported column features remain blocked with reasons. Defaults, identities, grants and sequences are not cloned; applications supply IDs and complete insert values. Source catalog fingerprints are rechecked before work.
 
-The initial source must be among the chosen databases. The saved policy must use hash sharding. The control DB and every participant require prepared transactions and durable settings; see [atomic-coordinator.md](atomic-coordinator.md). Unsupported providers do not silently use weaker commits.
+The initial source must be among the chosen databases. The saved policy must use hash sharding. Related families use gateway-managed coordination with ordinary PostgreSQL transactions; `max_prepared_transactions=0` is supported. The control database and providers must have durable storage settings (`fsync=on`, `full_page_writes=on`). See [atomic-coordinator.md](atomic-coordinator.md) for the API visibility guarantee and recovery protocol.
 
 ## Setup and account limits
 
@@ -41,19 +41,17 @@ choices display their status too. Related families are disabled with a reason
 until the policy databases pass; independent tables remain inspectable. Check
 again refreshes all statuses, and reopening the dialog always performs a new check.
 The read-only check validates current
-policy ownership/membership and reports transaction-setting readiness for the
+policy ownership/membership and reports durability readiness for the
 control service and each connected database. Submission rechecks the settings.
 Readiness failures create no group and reserve no table slots. A successful check
-does not reserve prepared-transaction capacity or guarantee a pooled connection
+does not guarantee a pooled connection
 will support every required operation.
 
 Customers do not need application source-code access or configuration changes.
-Control-database setup belongs to the Pollybase operator. Connected providers may
-restrict prepared transactions; Pollybase cannot enable an unavailable server
-capability using an ordinary database connection. The UI identifies that connection
-without suggesting Background as a substitute for atomic family operations.
-Unsupported connections remain blocked; this preflight does not introduce a
-weaker transaction mode or automatically reconfigure customer database servers.
+Control-database setup belongs to the Pollybase operator. Prepared transactions
+are not required for this mode and customer database servers are not reconfigured.
+Unreachable or unsafe connections remain blocked with a per-connection reason.
+Consistent related-table reads must use the Pollybase API.
 
 ## Migration and shared rebalance
 
@@ -61,13 +59,13 @@ The worker prepares and fences the whole family before copying. Parents are copi
 
 Changing membership or copy count through any member's existing membership endpoint stages one shared target map for the entire family. The worker prepares targets, copies bounded pages, independently verifies immutable versions and public projections, then switches every member generation and owner map in one control transaction. Missing projections can be repaired from verified committed history before cutover. Old public children are removed before parents. Old immutable history waits for the one-hour read grace before retirement; original migration backups are retained.
 
-Each maintenance executor receives a monotonic epoch persisted in the control DB and every provider. Native write guards lock/check it inside publication and prepared transactions. A replaced worker cannot publish with an old epoch or regress the saved phase. Policy stop cancels active maintenance.
+Each maintenance executor receives a monotonic epoch persisted in the control DB and every provider. Native write guards lock/check it inside publication and provider transactions. A replaced worker cannot publish with an old epoch or regress the saved phase. Policy stop cancels active maintenance.
 
 Maintenance pauses related reads and writes; current conservative admission covers the cluster. Interrupted work remains unavailable until it safely resumes. This is not online, zero-downtime rebalancing. Provider copying and cleanup still have network cost, so large families require a measured maintenance window.
 
 ## Moving an item
 
-Update the child's foreign key using the existing SDK update or collection replacement. The coordinator derives the new partition, includes old and new owners in the prepared transaction, checks the destination parent, removes obsolete public copies and changes the canonical head with the write. Reuse the same idempotency key, body and version after an uncertain response.
+Update the child's foreign key using the existing SDK update or collection replacement. The coordinator derives the new partition, includes old and new owners in the recoverable operation, checks the destination parent, removes obsolete public copies and changes the canonical head with the write. Reuse the same idempotency key, body and version after an uncertain response.
 
 ```js
 const items = db.collection(itemsCollectionId);
@@ -86,16 +84,22 @@ Parent cascades and child writes use the durable journal, participant receipts, 
 
 Policy logical snapshots hold the related-write shared read barrier for the entire stream and reject snapshots during group maintenance/recovery. Include referenced parents. That archive restores independent recovery tables; it does not rebuild the live group coordinator.
 
-For a live group restore, pause admissions and maintenance, resolve all pending operations/prepared participants, and capture the control DB and **all** providers at the same quiescent logical point. Preserve routing, epochs, versions, public rows, constraints, heads, receipts, uniqueness registries and journal decisions. Rebind restored provider connections before opening access. Partial restores stay unavailable. Resuming an unfinished initial import from logical dumps additionally requires reviewed source OID/fingerprint rebinding because PostgreSQL can assign different OIDs on restore. The active-group restore drill does not establish recovery of unfinished imports from arbitrary dumps.
+For a live group restore, pause admissions and maintenance, resolve all pending operations (including prepared participants from legacy operations), and capture the control DB and **all** providers at the same quiescent logical point. Preserve routing, epochs, versions, public rows, constraints, heads, receipts, uniqueness registries and journal decisions. Rebind restored provider connections before opening access. Partial restores stay unavailable. Resuming an unfinished initial import from logical dumps additionally requires reviewed source OID/fingerprint rebinding because PostgreSQL can assign different OIDs on restore. The active-group restore drill does not establish recovery of unfinished imports from arbitrary dumps.
 
 ## Verification
+
+Run the fixtures against disposable PostgreSQL databases only:
 
 ```powershell
 $env:TEST_DATABASE_URL = '<private disposable PostgreSQL administrator connection>'
 go -C backend test -run '^TestColocatedLiveRuntime$' -v -count=1 -timeout=8m .
+
+$env:TEST_REPLICATION_POSTGRES_BIN = 'C:/Program Files/PostgreSQL/19/bin'
+go -C backend test -run '^TestColocatedGatewayZeroPrepared$' -v -count=1 -timeout=8m .
+go -C backend test -run '^TestColocatedGatewayMirrorsZeroPrepared$' -v -count=1 -timeout=8m .
 go -C backend test ./...
 ```
 
-The fixture creates one control and three provider databases, migrates 32 categories and 96 items, and inspects real SQL storage and routing. It covers atomic quota reservation/rejection, destination outage after source fencing, CHECK/FK rejection without head advancement, cross-owner moves with a committed transaction whose reply is lost, recovery and idempotent replay, SET NULL, nullable inserts/reparenting, shared rebalance, missing projection repair, SDK old-ETag retry, primary-key rejection, stale-worker rejection and expired history cleanup. A quiesced `pg_dump`/`pg_restore` drill restores the complete active family and executes a new related move against restored databases.
+The fixture creates one control and three provider databases, migrates 32 categories and 96 items, and inspects real SQL storage and routing. It covers atomic quota reservation/rejection, destination outage after source fencing, CHECK/FK rejection without head advancement, cross-owner moves with a committed transaction whose reply is lost, recovery and idempotent replay, SET NULL with a lost commit reply and idempotent recovery, nullable inserts/reparenting, shared rebalance, missing projection repair, SDK old-ETag retry, primary-key rejection, stale-worker rejection and expired history cleanup. A quiesced pg_dump/pg_restore drill restores the complete active family and executes a new related move against restored databases.
 
-These are isolated databases on one local PostgreSQL instance. The tests do not simulate independent AWS host loss, establish production capacity or replace deployment-specific restore/load drills. Routing microbenchmarks and the optional atomic-coordinator load drill are separate measurements; neither is a WAN group-rebalance benchmark.
+The single-copy fixture uses isolated databases on one local PostgreSQL instance. The mirrored fixture starts three independent local PostgreSQL servers, uses two copies per row, and runs the same failure, rebalance and restore workflow with prepared transactions disabled. These tests do not simulate AWS host loss, establish production capacity or replace deployment-specific restore/load drills. Routing microbenchmarks and the optional legacy atomic-coordinator load drill are separate measurements; neither is a WAN group-rebalance benchmark.

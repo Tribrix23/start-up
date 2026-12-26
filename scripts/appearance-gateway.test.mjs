@@ -25,7 +25,7 @@ test('only exact provisioned endpoint host syntax matches',()=>{
   assert.equal(endpointHostReference(ref+'.pollybase.com'),ref);
   for(const host of [ref+'.pollybase.com.attacker.test','pollybase.com','www.pollybase.com',ref+'.localhost',ref+'.extra.pollybase.com'])assert.equal(endpointHostReference(host),null);
   process.env.CLUSTER_ENDPOINT_DOMAIN='localhost';
-  assert.equal(endpointURL(ref,'http://localhost:3000'),`http://${ref}.localhost:3000`);
+  assert.equal(endpointURL(ref,'http://localhost:3000'),`http://localhost:3000/api/gateway/${ref}`);
   assert.equal(endpointHostReference(ref+'.localhost:3000'),ref);
  }finally{if(original===undefined)delete process.env.CLUSTER_ENDPOINT_DOMAIN;else process.env.CLUSTER_ENDPOINT_DOMAIN=original;}
 });

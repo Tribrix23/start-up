@@ -1,4 +1,44 @@
-# Related-table atomic transaction coordinator
+# Related-table transaction coordinators
+
+Colocated related families use **gateway-managed coordination (protocol 2)**.
+Existing native managed relationships and their pending operations retain the
+prepared-transaction coordinator (protocol 1) documented below. Neither protocol
+is an arbitrary multi-statement distributed SQL API.
+
+## Gateway-managed related families (protocol 2)
+
+Prepared transactions are not required. Both tables remain sharded and share
+placement by root key; each logical table consumes its own account slot.
+
+1. Exclusive cluster admission and a durable journal fence related writes.
+   Provider transactions validate native foreign keys and CHECK constraints.
+2. Exact typed versions are staged in immutable history. Each open provider
+   transaction includes its changes and a fingerprinted receipt.
+3. One synchronous control transaction commits the immutable recovery manifest,
+   canonical heads, routing moves, idempotency receipts and the commit decision.
+   No provider transaction commits before that decision.
+4. Providers commit ordinary local transactions. A lost commit acknowledgement
+   is resolved using that provider's matching receipt.
+5. After a crash, recovery replays unfinished providers from the recorded typed
+   versions under per-operation locks. Committed receipts prevent duplicate
+   changes. Missing or mismatched control evidence fails closed. A completed
+   operation with missing provider evidence is not blindly replayed.
+6. Success requires matching receipts from every participant. API reads hold a
+   shared barrier and unresolved decisions block access after a crash. Bounded
+   waits return a retryable response; callers retry the same idempotency key.
+
+This provides atomic visibility through Pollybase API barriers. Provider commits
+are independent: direct SQL readers can see intermediate changes. An unavailable
+provider can keep a committed operation pending until recovery can finish.
+The protocol requires durable control/provider storage, retained typed history
+and receipts, and trusted provider administrators who do not bypass guards.
+It cannot repair database loss beyond available consistent backups.
+
+New colocated writes use protocol 2. Legacy pending jobs keep their recorded
+protocol and must resolve with its original requirements. Deployment does not
+automatically migrate source tables or enable database server settings.
+
+## Native managed relationships (protocol 1)
 
 The coordinator is integrated with existing managed-table relationships. Atomic
 parent cascades and related child inserts, updates and deletes use PostgreSQL
@@ -50,7 +90,7 @@ return progress; completed jobs return their recorded version. A confirmed abort
 returns a stable failure and requires a new key for a corrected operation. Do not
 automatically generate a new key when retrying an uncertain write.
 
-## Operational requirements
+## Protocol 1 operational requirements
 
 The control database and every participant must support prepared transactions,
 have capacity available, and have `fsync=on` and `full_page_writes=on`. No atomic

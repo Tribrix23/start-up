@@ -84,7 +84,7 @@ foreign keys on each owner. Existing native Citus support is a separate mode.
 
 Existing relationships explicitly configured on managed tables can use the
 [related-write atomic coordinator](atomic-coordinator.md) for native constraint
-validation, prepared commits and recovery. Supported related source families can
+validation and recovery. Colocated families use gateway-managed commits without prepared transactions; consistent reads must go through the Pollybase API. Direct provider SQL may observe intermediate changes. Supported related source families can
 also enroll together and rebalance through the shared group coordinator.
 
 ## Commit, recovery and movement

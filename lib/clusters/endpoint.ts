@@ -12,9 +12,22 @@ export function endpointURL(reference: string, appURL: string) {
   // A configured custom domain can have wildcard routing provisioned by its
   // owner. App-hosting domains and local development use the existing route.
   if (!process.env.CLUSTER_ENDPOINT_DOMAIN || domain === 'localhost' || domain === 'vercel.app' || domain.endsWith('.vercel.app')) {
-    return `${new URL(appURL).origin}/api/gateway/${reference}`;
+    return `${publicGatewayOrigin(appURL)}/api/gateway/${reference}`;
   }
   return `https://${reference}.${domain}`;
+}
+
+// Container/proxy request URLs may use a loopback host. Public SDK addresses
+// must use the deployment's canonical frontend origin instead.
+function publicGatewayOrigin(appURL:string) {
+  const value=process.env.PUBLIC_ORIGIN?.trim();
+  const origin=new URL(value||appURL);
+  if (!['http:','https:'].includes(origin.protocol)||origin.username||origin.password||
+      value&&(origin.origin!==value))throw new Error('Invalid public gateway origin');
+  const host=origin.hostname.toLowerCase();
+  const loopback=host==='localhost'||host.endsWith('.localhost')||host==='0.0.0.0'||host==='[::]'||host==='[::1]'||/^127\./.test(host);
+  if(process.env.NODE_ENV==='production'&&(origin.protocol!=='https:'||loopback))throw new Error('Public gateway origin is not configured for production');
+  return origin.origin;
 }
 export function endpointHostReference(host: string) {
   const hostname = host.toLowerCase().replace(/:\d+$/, '');

@@ -9,5 +9,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!/^[a-f0-9-]{36}$/.test(id)) return Response.json({error:'Cluster not found.'}, {status:404});
   const result = await database().query('SELECT endpoint_ref FROM pollybase_clusters WHERE id=$1 AND user_id=$2', [id,user.id]);
   if (!result.rows[0]) return Response.json({error:'Cluster not found.'}, {status:404});
-  return Response.json({endpoint:endpointURL(result.rows[0].endpoint_ref,request.url),reference:result.rows[0].endpoint_ref}, {headers:{'Cache-Control':'private, no-store'}});
+  try {
+    return Response.json({endpoint:endpointURL(result.rows[0].endpoint_ref,request.url),reference:result.rows[0].endpoint_ref}, {headers:{'Cache-Control':'private, no-store'}});
+  } catch {
+    return Response.json({error:'The public gateway address is temporarily unavailable.'},{status:503,headers:{'Cache-Control':'private, no-store'}});
+  }
 }
