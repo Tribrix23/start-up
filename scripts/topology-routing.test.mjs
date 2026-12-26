@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {defaultPolicySettings,policyConfigurationSignature} from '../lib/clusters/topology.ts';
+import {defaultPolicySettings,policyConfigurationSignature,policyConnectionIssue} from '../lib/clusters/topology.ts';
+
+test('policy choices respect all connected databases',()=>{
+ for(const managed of ['pollybase','pollybase-isolated']){
+  assert.equal(policyConnectionIssue('sharding',[managed,'supabase']),'');
+  assert.equal(!!policyConnectionIssue('replication',[managed,'supabase']),managed==='pollybase');
+  assert.equal(!!policyConnectionIssue('replication',['supabase',managed]),managed==='pollybase');
+  for(const type of ['routing','resilience']){
+   assert.match(policyConnectionIssue(type,['supabase','neon',managed]),/PollyDB/);
+  }
+ }
+ assert.match(policyConnectionIssue('replication',['mongo','mongo']),/PostgreSQL/);
+ for(const type of ['replication','sharding']){
+  assert.equal(policyConnectionIssue(type,['supabase','neon']),'');
+ }
+});
 
 const policy=settings=>({id:'policy',source:'a',target:'b',type:'sharding',name:'Orders',description:'',settings});
 

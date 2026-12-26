@@ -1,6 +1,7 @@
 "use client";
 
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
+import WorkspaceLaunch from '@/components/auth/workspace-launch';
 import {usePathname} from 'next/navigation';
 import {dashboardLoginURL} from '@/lib/auth/navigation';
 
@@ -9,9 +10,9 @@ export default function DashboardSessionBoundary({userId,children}:{userId:strin
  const [unavailable,setUnavailable]=useState(false);
  const [attempt,retry]=useState(0);
  const blocker=useRef<HTMLDialogElement>(null);
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const dialog=blocker.current;
-  if(!unavailable||!dialog)return;
+  if(!dialog)return;
   dialog.showModal();
   return ()=>dialog.close();
  },[unavailable]);
@@ -46,9 +47,7 @@ export default function DashboardSessionBoundary({userId,children}:{userId:strin
   queueMicrotask(()=>void verify());
   return()=>{controller.abort();window.clearTimeout(timer);window.removeEventListener('online',verify);window.removeEventListener('focus',verify);document.removeEventListener('visibilitychange',verify);window.removeEventListener('pageshow',restore)};
  },[pathname,userId,attempt]);
- return <>{children}<dialog ref={blocker} aria-labelledby="session-retry" onCancel={event=>event.preventDefault()} className="m-auto max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-lg backdrop:bg-slate-100">
-  <h2 id="session-retry" className="font-semibold">Reconnecting to Pollybase…</h2>
-  <p role="status" className="my-3 text-sm text-slate-600">We’ll check your session again automatically. You can leave this page open.</p>
-  <button type="button" className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white" onClick={()=>retry(value=>value+1)}>Retry now</button>
- </dialog></>;
+ return <>{children}{unavailable&&<dialog ref={blocker} aria-label="Reconnecting to Pollybase" onCancel={event=>event.preventDefault()} className="fixed inset-0 m-0 block h-dvh max-h-none w-full max-w-none border-0 bg-transparent p-0 backdrop:bg-transparent">
+  <WorkspaceLaunch onRetry={()=>retry(value=>value+1)}/>
+ </dialog>}</>;
 }

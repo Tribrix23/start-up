@@ -40,6 +40,15 @@ export function policyConfigurationSignature(edge:TopologyEdge):string {
   return JSON.stringify({name:edge.name.trim()||`${edge.type.charAt(0).toUpperCase()+edge.type.slice(1)} policy`,description:(edge.description??'').trim(),type:edge.type,members:edge.type==='sharding'?members:{source:edge.source,targets:[...new Set([edge.target,...edge.targets??[]].filter(Boolean))].sort()},settings:ordered});
 }
 export const policyTypes = ['replication', 'sharding', 'routing', 'resilience'] as const;
+export function policyConnectionIssue(type: string, adapters: string[]) {
+  if (type === 'replication') {
+    if (adapters.includes('mongo')) return 'Replication requires PostgreSQL databases.';
+    if (adapters.includes('pollybase')) return 'Wait for PollyDB isolation to be ready before replicating tables.';
+  } else if (type !== 'sharding' && adapters.some(adapter => adapter === 'pollybase' || adapter === 'pollybase-isolated')) {
+    return 'PollyDB supports sharding and asynchronous snapshot replication. This policy requires external databases.';
+  }
+  return '';
+}
 export function layoutTopology(ids: string[],edges:TopologyEdge[]=[]): Record<string, TopologyPoint> {
   const incoming=new Map(ids.map(id=>[id,0])),outgoing=new Map(ids.map(id=>[id,new Set<string>()]));
   for(const edge of edges){for(const target of new Set([edge.target,...edge.targets??[]])){if(edge.source!==target&&incoming.has(edge.source)&&incoming.has(target)&&!outgoing.get(edge.source)!.has(target)){outgoing.get(edge.source)!.add(target);incoming.set(target,incoming.get(target)!+1);}}}

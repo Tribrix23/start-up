@@ -6,7 +6,14 @@ import SmokeRevealText from "@/components/brand/smoke-reveal-text";
 import { subscribeTheme, readThemeSnapshot, getServerThemeSnapshot } from "@/lib/dashboard/theme";
 import styles from "./workspace-launch.module.css";
 
-export default function WorkspaceLaunch({ ready=false,onComplete }: { ready?:boolean;onComplete?:()=>void }) {
+export default function WorkspaceLaunch({ ready=false,onComplete,onRetry }: { ready?:boolean;onComplete?:()=>void;onRetry?:()=>void }) {
+  const [showRetry,setShowRetry]=useState(false);
+  const reconnecting=!!onRetry;
+  useEffect(()=>{
+    if(!reconnecting)return;
+    const timer=window.setTimeout(()=>setShowRetry(true),6000);
+    return ()=>window.clearTimeout(timer);
+  },[reconnecting]);
   const [exiting, setExiting] = useState(false);
   const navigated = useRef(false);
   const [revealed, setRevealed] = useState(false);
@@ -45,11 +52,15 @@ export default function WorkspaceLaunch({ ready=false,onComplete }: { ready?:boo
 
   function revealComplete() { if (!hasRevealed.current) { hasRevealed.current = true; setRevealed(true); } }
 
-  return <main className={`${styles.screen} ${exiting ? styles.exiting : ""}`} aria-label="Opening your Pollybase workspace" aria-busy="true">
+  return <main className={`${styles.screen} ${exiting ? styles.exiting : ""}`} aria-label={reconnecting?"Reconnecting to Pollybase":"Opening your Pollybase workspace"} aria-busy={!reconnecting}>
     <div className={styles.brand} role="status" data-revealing={showName}>
       <div ref={symbolFrame} className={styles.symbolFrame}><Image src="/pollybase-symbol-transparent.png" alt="" width={92} height={92} sizes="(max-width: 450px) 78px, 92px" className={styles.symbol} preload onLoad={() => setLogoReady(true)} onError={() => setLogoReady(true)} /></div>
       <span ref={wordmark} className={styles.wordmark}>{showName ? <SmokeRevealText text="Pollybase" onReveal={revealComplete} /> : <span aria-hidden="true" style={{ opacity: 0 }}>Pollybase</span>}</span>
-      <span className={styles.srOnly}>Opening your workspace…</span>
+      {!reconnecting&&<span className={styles.srOnly}>Opening your workspace…</span>}
     </div>
+    {onRetry&&<div className={styles.recovery}>
+      <p role="status">Reconnecting to your workspace…</p>
+      {showRetry&&<button type="button" onClick={onRetry}>Retry now</button>}
+    </div>}
   </main>;
 }

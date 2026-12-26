@@ -102,7 +102,7 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
   inspection.current?.abort();const controller=new AbortController();inspection.current=controller;
   setSource(database);setTables([]);setSelected('');setChosenTables([]);setStarted(0);setRoutingColumn('');setError('');setLoading(!!database);
   if(!database)return;
-  try{const response=await fetch(`/api/clusters/${clusterId}/sharding/sources?sourceId=${encodeURIComponent(database)}&relational=1`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not inspect tables.');if(!controller.signal.aborted)setTables(data.tables);}
+  try{const response=await fetch(`/api/clusters/${clusterId}/sharding/sources?sourceId=${encodeURIComponent(database)}&relational=1${nodes.map(node=>"&member="+encodeURIComponent(node.id)).join("")}`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not inspect tables.');if(!controller.signal.aborted)setTables(data.tables);}
   catch(reason){if(!controller.signal.aborted)setError((reason as Error).message);}
   finally{if(inspection.current===controller)setLoading(false);}
  }

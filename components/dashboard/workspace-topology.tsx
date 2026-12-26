@@ -8,7 +8,7 @@ import Image from 'next/image';
 import { Toaster, toast } from 'sonner';
 import { ArrowsOut, Cursor, Hand, Scissors, Trash, MagicWand, Plus, TreeStructure, X } from '@phosphor-icons/react';
 import { databaseProviderLabels, type RegisteredDatabase } from '@/lib/clusters/database-overview';
-import { compatibleAdapters, defaultPolicySettings, policyConfigurationSignature, layoutTopology, resolveTopologyPositions, policyTypes, topologyLinkGeometry, policyDatabaseIDs, withShardingMembers, type TopologyGraph, type TopologyEdge, type PortSide } from '@/lib/clusters/topology';
+import { compatibleAdapters, policyConnectionIssue, defaultPolicySettings, policyConfigurationSignature, layoutTopology, resolveTopologyPositions, policyTypes, topologyLinkGeometry, policyDatabaseIDs, withShardingMembers, type TopologyGraph, type TopologyEdge, type PortSide } from '@/lib/clusters/topology';
 import DatabaseProviderIcon from './database-provider-icon';
 import TopologyIcon from './topology-icon';
 import TopologyMinimap from './topology-minimap';
@@ -154,11 +154,18 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     if(unsaved)setPending(current=>current.map(item=>item.id===edge.id?next:item));else if(graph)await save({...graph,edges:graph.edges.map(item=>item.id===edge.id?next:item)});
   }
   function isLocalPolicy(id:string){return pending.some(edge=>edge.id===id)&&!graph?.edges.some(edge=>edge.id===id);}
+  function policyAdapter(node: (typeof nodes)[number]) {
+    return node.adapter === 'pollybase' && node.pollydbIsolation === 'ready' ? 'pollybase-isolated' : node.adapter;
+  }
+  function connectionIssue(edge: TopologyEdge, type = edge.type) {
+    const ids = policyDatabaseIDs(edge);
+    return policyConnectionIssue(type, nodes.filter(node => ids.includes(node.id)).map(policyAdapter));
+  }
   function openEditor(edge: TopologyEdge) {
     if (busy.current) return;
     setEditorDatabaseIDs([...new Set([edge.source,edge.target,...edge.targets??[]].filter(Boolean))]);
     const duplicate = graph?.edges.some(item => item.id !== edge.id && item.source === edge.source && item.target === edge.target && item.type === edge.type);
-    const type = duplicate ? policyTypes.find(type => !graph?.edges.some(item => item.id !== edge.id && item.source === edge.source && item.target === edge.target && item.type === type)) : edge.type;
+    const type = duplicate ? policyTypes.find(type => !connectionIssue(edge,type) && !graph?.edges.some(item => item.id !== edge.id && item.source === edge.source && item.target === edge.target && item.type === type)) : edge.type;
     setError(''); setSaveNotice(''); setEditing(type && type !== edge.type ? {...edge,type,settings:defaultPolicySettings(type)} : edge); dialog.current?.showModal();
   }
   async function addLink(source:string,target:string,fromSide:PortSide='right',toSide:PortSide='left'){
@@ -177,6 +184,9 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
       const attached=[...new Set([next.source,next.target,...next.targets??[]].filter(Boolean))];
       const engines=attached.map(id=>nodes.find(node=>node.id===id)).filter(Boolean);
       if(engines.some(node=>node&&!compatibleAdapters(node.adapter,engines[0]!.adapter))||[next.target,...next.targets??[]].includes(next.source)){setError('Connect distinct databases with compatible engines.');return;}
+      const issue = connectionIssue(next);
+      if(issue){setError(issue);return;}
+      if(next.type==='replication' && next.settings?.mode==='synchronous' && engines.some(node=>node?.adapter==='pollybase')){setError('Switch to asynchronous replication before adding PollyDB.');return;}
       if(next.type==='sharding')next.settings={...next.settings,shards:Math.max(2,attached.length)};
       if(existing&&graph){if(!await save({...graph,edges:graph.edges.map(edge=>edge.id===next.id?next:edge)}))return;}
       else setPending(current=>current.map(edge=>edge.id===next.id?next:edge));
@@ -184,7 +194,8 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     }
     if(!from||!to)return;
     if(!compatibleAdapters(from.adapter,to.adapter)){setError('Connect databases with compatible engines.');return;}
-    const type=policyTypes.find(type=>!graph?.edges.some(edge=>edge.source===source&&edge.target===target&&edge.type===type))??'replication';
+    const type=policyTypes.find(type=>!policyConnectionIssue(type,[policyAdapter(from),policyAdapter(to)])&&!graph?.edges.some(edge=>edge.source===source&&edge.target===target&&edge.type===type));
+    if(!type){setError('These databases already share every supported policy type. Manage their tables in Policies.');return;}
     setPending(current=>[...current,{id:crypto.randomUUID(),source,target,type,name:'',description:'',settings:defaultPolicySettings(type)}]);setKeyboardSource('');setError('');
   }
   function startLink(event: ReactPointerEvent<HTMLButtonElement>, nodeId: string, sourceSide:PortSide='right') {
@@ -285,6 +296,9 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   const wiredPolicy=visibleEdges.find(edge=>edge.id===editing?.id);
   const managedPlan=editing?.type==='sharding'&&policyDatabaseIDs(wiredPolicy??editing).some(id=>nodes.some(node=>node.id===id&&node.adapter==='pollybase'&&node.pollydbIsolation!=='ready'));
   const editedDefinition=editing?.type==='sharding'?withShardingMembers(editing,policyDatabaseIDs(wiredPolicy??editing)):editing;
+  const policyIssue=editedDefinition ? connectionIssue(editedDefinition) : '';
+  const replicationIssue=editedDefinition ? connectionIssue(editedDefinition,'replication') : '';
+  const snapshotReplication=editing?.type==='replication' && nodes.some(node=>node.adapter==='pollybase' && policyDatabaseIDs(editing).includes(node.id));
   const policyChanged=!!editedDefinition&&(!savedPolicy||policyConfigurationSignature(editedDefinition)!==policyConfigurationSignature(savedPolicy));
   const attachedIDs=[...new Set([...editorDatabaseIDs,wiredPolicy?.source,wiredPolicy?.target,...wiredPolicy?.targets??[],savedPolicy?.source,savedPolicy?.target,...savedPolicy?.targets??[],editing?.source,editing?.target,...editing?.targets??[]].filter((id):id is string=>!!id))];
   const attachedDatabases=nodes.filter(node=>attachedIDs.includes(node.id));
@@ -360,7 +374,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
       <div className={styles.dialogBody}>
       <p>{checkingRuntime?'Checking whether this policy has a live collection…':livePolicy?'This policy serves a live API collection. Its type, strategy, and shard key are locked. Manage storage and migration on the Policies page.':'Connect databases using the card circles. Deploy sharding and replication tables in Policies. Routing overrides apply when saved.'}</p>
       <form onChange={()=>setSaveNotice('')} onSubmit={async event=>{
-        event.preventDefault();if(!editing||!graph||checkingRuntime||saving||!policyChanged)return;
+        event.preventDefault();if(!editing||!graph||checkingRuntime||saving||!policyChanged||policyIssue)return;
         const definition=editing.type==='sharding'?withShardingMembers(editing,policyDatabaseIDs(wiredPolicy??editing)):editing;
         const source=nodes.find(node=>node.id===definition.source),target=nodes.find(node=>node.id===definition.target);if((definition.source&&!source)||(definition.target&&!target)||(source&&target&&(source.id===target.id||!compatibleAdapters(source.adapter,target.adapter)))){setError('Connect different databases with compatible engines.');return;}const complete=!!source&&!!target;
         if(complete&&graph.edges.some(edge=>!edge.draft&&edge.id!==definition.id&&edge.source===definition.source&&edge.target===definition.target&&edge.type===definition.type)){setError('This policy type already links these databases.');return;}
@@ -371,7 +385,9 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
         {error&&<p role="alert" className={styles.error}>{error}</p>}
         <fieldset disabled={saving}>
           <label>Name<input placeholder="Policy name" maxLength={160} value={editing?.name??''} onChange={event=>setEditing(value=>value&&({...value,name:event.target.value}))}/></label>
-          <label>Policy type<select disabled={lockedPolicy} value={editing?.type??'replication'} onChange={event=>setEditing(value=>value&&({...value,type:event.target.value,settings:defaultPolicySettings(event.target.value)}))}>{policyTypes.map(type=><option key={type} disabled={graph?.edges.some(edge=>edge.id!==editing?.id&&edge.source===editing?.source&&edge.target===editing?.target&&edge.type===type)}>{type}</option>)}</select></label>
+          <label>Policy type<select disabled={lockedPolicy} value={editing?.type??'replication'} onChange={event=>setEditing(value=>value&&({...value,type:event.target.value,settings:defaultPolicySettings(event.target.value)}))}>{policyTypes.map(type=><option key={type} disabled={!!editing && !!connectionIssue(editing,type) || graph?.edges.some(edge=>edge.id!==editing?.id&&edge.source===editing?.source&&edge.target===editing?.target&&edge.type===type)}>{type}</option>)}</select></label>
+          {editing && (policyIssue || replicationIssue || ['sharding','replication'].includes(editing.type)) &&
+            <p role="status">{policyIssue || replicationIssue || (snapshotReplication ? 'PollyDB refreshes read-only snapshots about once a minute. Cross-provider replication requires Pro or higher. Choose a table outside your sharding policy.' : 'Sharding and replication can share databases when your plan allows both policies. Choose different tables for each. For a sharded table, use Copies per row to add a mirror.')}</p>}
           {editing?.type!=='sharding'&&<div className={styles.endpointFields}>
             <details name="policy-connection-dropdown" className={styles.connectionDropdown}><summary>Source · {nodes.find(node=>node.id===editing?.source)?.name??'Select connected database'}</summary><div className={styles.connectionOptions} role="group" aria-label="Source database">{attachedDatabases.map(node=><label key={node.id}><input type="radio" name="policy-source" disabled={lockedPolicy} checked={editing?.source===node.id} onChange={()=>chooseSource(node.id)}/>{node.name}</label>)}{!attachedDatabases.length&&<p>Connect a database to the policy using its circles.</p>}</div></details>
             <details name="policy-connection-dropdown" className={styles.connectionDropdown}><summary>Targets · {new Set([editing?.target,...editing?.targets??[]].filter(Boolean)).size} selected</summary><div className={styles.connectionOptions} role="group" aria-label="Target databases">{attachedDatabases.filter(node=>node.id!==editing?.source).map(node=><label key={node.id}><input type="checkbox" disabled={lockedPolicy} checked={!!editing&&(editing.target===node.id||!!editing.targets?.includes(node.id))} onChange={event=>chooseTarget(node.id,event.target.checked)}/>{node.name}</label>)}{attachedDatabases.length<2&&<p>Connect another database to this policy to select targets.</p>}</div></details>
@@ -384,14 +400,14 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
             {editing.settings?.keyMode==='auto'?<p><strong>Pollybase-managed routing</strong><br/>{editing.settings?.strategy==='range'?'Choose an existing numeric column when setting up each table on the Policies page.':editing.settings?.strategy==='time'?'Choose an existing date or timestamp column when setting up each table on the Policies page.':'Pollybase detects each table’s primary key when you select the table. It does not need to be named id. No extra column is added.'}</p>:<p><strong>Existing routing field: <code>{editing.settings?.key??'id'}</code></strong><br/>This saved policy keeps its current routing. {lockedPolicy?'Live routing cannot change in place.':<button type="button" onClick={()=>patchSettings({keyMode:'auto',key:''})}>Use Pollybase-managed routing</button>}</p>}
             <p>{policyDatabaseIDs(wiredPolicy??editing).length} databases connected on the canvas. {managedPlan?'This partition needs isolated storage before activation. Finish provisioning or migrate it, then save this policy again.':'Pollybase manages shard placement and rebalancing. Migration starts after table setup on the Policies page.'}</p>
           </>}
-          {editing?.type==='replication'&&<label>Replication mode<select value={editing.settings?.mode??'asynchronous'} onChange={event=>patchSettings({mode:event.target.value})}><option value="asynchronous">Asynchronous</option><option value="synchronous">Synchronous</option></select></label>}
+          {editing?.type==='replication'&&<label>Replication mode<select value={editing.settings?.mode??'asynchronous'} onChange={event=>patchSettings({mode:event.target.value})}><option value="asynchronous">Asynchronous</option><option disabled={snapshotReplication} value="synchronous">Synchronous</option></select></label>}
           {editing?.type==='routing'&&<><label>Routing strategy<select value={editing.settings?.strategy??'read-preferred'} onChange={event=>patchSettings({strategy:event.target.value,readWeight:event.target.value==='primary-only'?0:event.target.value==='round-robin'?50:100})}><option value="read-preferred">Prefer target for reads</option><option value="round-robin">Round robin</option><option value="primary-only">Primary only</option></select></label>
           {editing.settings?.strategy==="read-preferred"&&<label>Replica traffic · {editing.settings.readWeight??100}%<input type="range" min={0} max={100} value={editing.settings.readWeight??100} onChange={event=>patchSettings({readWeight:Number(event.target.value)})}/></label>}
           <p>Only streaming replicas of the requested table can serve reads. Round robin alternates the source with eligible targets. Keep one override per source. Multiple overrides force source-only reads.</p></>}
           {editing?.type==='resilience'&&<p>Read fallback runs automatically. This link documents intent only. To promote a table, open Policies → Resilience and confirm the destination.</p>}
           <label>Description<textarea maxLength={1000} value={editing?.description??''} onChange={event=>setEditing(value=>value&&({...value,description:event.target.value}))}/></label>
         </fieldset>
-        <footer><button type="button" disabled={saving||checkingRuntime} onClick={()=>{if(editing)void requestPolicyDeletion(editing);}}>Delete policy</button><button className={styles.primary} type="submit" disabled={saving||checkingRuntime||!editing||!policyChanged}>{saving?'Saving…':livePolicy?'Save details':'Save policy'}</button></footer>
+        <footer><button type="button" disabled={saving||checkingRuntime} onClick={()=>{if(editing)void requestPolicyDeletion(editing);}}>Delete policy</button><button className={styles.primary} type="submit" disabled={saving||checkingRuntime||!editing||!!policyIssue||!policyChanged}>{saving?'Saving…':livePolicy?'Save details':'Save policy'}</button></footer>
         {saveNotice&&<p role="status">{saveNotice}</p>}
       </form>
       {editing?.type==='sharding'&&<p>Collection setup, migration, and shard storage are managed on the <Link className={styles.inlineLink} href={policiesHref}>Policies</Link> page.</p>}

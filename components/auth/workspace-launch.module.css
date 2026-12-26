@@ -1,6 +1,10 @@
 .screen { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; min-height: 100dvh; padding: 24px; background: #fff; color: #172033; overflow: hidden; }
 :global(html[data-dashboard-theme="dark"]) .screen { background: #090a0c; color: #f8fafc; }
 .brand { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.recovery { position: absolute; top: calc(50% + 48px); inset-inline: 16px; text-align: center; font-size: 14px; }
+.recovery p { opacity: .72; }
+.recovery button { margin-top: 12px; padding: 6px 14px; color: inherit; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 8px; }
+.recovery button:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
 .symbolFrame { position:relative; width: 52px; height: 52px; transform: translateX(var(--start-offset, 0px)); transition: transform 280ms cubic-bezier(0.77, 0, 0.175, 1); }
 .brand[data-revealing="true"] .symbolFrame { transform: translateX(0); }
 .symbol { position:absolute;left:-20px;top:-20px;width:92px;height:92px;max-width:none;object-fit:contain; }
