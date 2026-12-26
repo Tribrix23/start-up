@@ -42,7 +42,6 @@ next-env.d.ts
 
 # Private services, deployment and local runtime data
 /backend/
-/sdk/
 /deploy/
 /.dockerignore
 /data/

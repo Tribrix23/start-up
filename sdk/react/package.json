@@ -1,0 +1,28 @@
+{
+  "name": "@pollybase/react",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md",
+    "next.js",
+    "next.d.ts"
+  ],
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./next": {
+      "types": "./next.d.ts",
+      "default": "./next.js"
+    }
+  },
+  "peerDependencies": {
+    "@pollybase/sdk": "^0.3.0",
+    "react": ">=18"
+  }
+}

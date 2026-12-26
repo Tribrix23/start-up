@@ -1,0 +1,27 @@
+{
+  "name": "@pollybase/sveltekit",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md",
+    "server.js",
+    "server.d.ts"
+  ],
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./server": {
+      "types": "./server.d.ts",
+      "default": "./server.js"
+    }
+  },
+  "peerDependencies": {
+    "@pollybase/sdk": "^0.3.0"
+  }
+}

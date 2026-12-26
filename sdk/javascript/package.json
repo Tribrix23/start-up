@@ -1,0 +1,55 @@
+{
+  "name": "@pollybase/sdk",
+  "version": "0.4.0",
+  "description": "Server-side JavaScript and TypeScript client for the Pollybase cluster gateway",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md",
+    "client.js",
+    "client.d.ts",
+    "server.js",
+    "server.d.ts",
+    "types.js",
+    "types.d.ts",
+    "cli.js",
+    "LICENSE"
+  ],
+  "types": "./index.d.ts",
+  "private": false,
+  "license": "Apache-2.0",
+  "homepage": "https://pollybase.vercel.app/docs",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./client": {
+      "types": "./client.d.ts",
+      "default": "./client.js"
+    },
+    "./server": {
+      "types": "./server.d.ts",
+      "default": "./server.js"
+    },
+    "./types": {
+      "types": "./types.d.ts",
+      "default": "./types.js"
+    }
+  },
+  "engines": {
+    "node": ">=20.3"
+  },
+  "scripts": {
+    "test": "node --test",
+    "prepublishOnly": "npm test"
+  },
+  "bin": {
+    "pollybase-sdk": "./cli.js"
+  }
+}
