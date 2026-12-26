@@ -36,4 +36,15 @@
 .compatibilityBadge[data-status=blocked]{color:#991b1b;background:#fef2f2}
 .compatibilityBadge[data-status=unknown]{color:#92400e;background:#fffbeb}
 .compatibilitySummary{padding-top:8px;border-top:1px solid var(--dashboard-border,#e2e8f0)}
+.compatibility>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.compatibility>summary::-webkit-details-marker{display:none}
+.compatibility>summary strong{margin-right:auto}
+.compatibility>summary::after{content:"";width:6px;height:6px;flex:none;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);transition:transform .2s}
+.compatibility[open]>summary::after{transform:rotate(225deg)}
+.compatibilityBadge{display:inline-flex;align-items:center;gap:5px;transition:color .25s,background-color .25s}
+.compatibilityBadge svg{flex:none}
+.compatibilityBadge path{transition:d .32s ease}
+.compatibilityBadge[data-status=checking] svg{animation:compatSpin .8s linear infinite}
+@keyframes compatSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.compatibilityBadge[data-status=checking] svg{animation:none}.compatibilityBadge path,.compatibility>summary::after{transition:none}}
 .databaseOption{display:grid;gap:2px;min-width:0}.databaseOption>span{overflow:hidden;text-overflow:ellipsis}.databaseOption small{font-size:10px;color:var(--dashboard-muted,#64748b)}

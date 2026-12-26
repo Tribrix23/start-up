@@ -52,7 +52,7 @@
 .draft[open] > .draftHeader .caret { transform:rotate(180deg); }
 .draftHeader .edit { margin-left:auto; }
 .draft > p { margin-top:12px; font-size:12px; line-height:19px; color:var(--dashboard-muted,#64748b); }
-.badge { display:inline-block; font-size:11px; color:#64748b; background:var(--dashboard-subtle,#f1f5f9); border-radius:4px; padding:2px 6px; margin-top:4px; }
+.badge { display:inline-block;max-width:100%;box-sizing:border-box; font-size:11px; color:#64748b; background:var(--dashboard-subtle,#f1f5f9); border-radius:4px; padding:2px 6px; margin-top:4px; }
 .endpoints { display:flex; flex-wrap:wrap; gap:12px; margin-top:18px; }
 .endpoints > div { display:flex; align-items:center; gap:8px; font-size:13px; }
 .endpoints small { color:var(--dashboard-muted,#64748b); }
