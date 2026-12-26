@@ -1,8 +1,8 @@
 .hero {
   position: relative;
   isolation: isolate;
-  text-align: center;
-  padding: clamp(50px, 5.5vw, 82px) 0 12px;
+  text-align: left;
+  padding: clamp(50px, 7vw, 104px) 0 12px;
 }
 .hero::before {
   content: "";
@@ -18,9 +18,15 @@
 .copy {
   position: relative;
   z-index: 1;
+  display: grid;
+  grid-template-columns: 58% minmax(0, 1fr);
+  column-gap: 3.5%;
+  align-content: center;
 }
 .copy h1 {
-  font-size: clamp(46px, 5.45vw, 76px);
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: min(5.55vw, 67px);
   letter-spacing: -0.068em;
   font-weight: 610;
   line-height: 1.065;
@@ -30,20 +36,20 @@
   vertical-align: top;
 }
 .copy p {
-  max-width: 590px;
-  margin: 22px auto 0;
+  align-self: end;
+  margin: 0;
   color: #56627b;
   font-size: clamp(15px, 1.27vw, 17px);
   line-height: 1.68;
   letter-spacing: -0.012em;
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 .actions {
   display: flex;
   align-items: center;
-  justify-content: center;
+  flex-wrap: wrap;
   gap: 12px;
-  margin-top: 27px;
+  margin-top: 20px;
 }
 .actions button {
   display: inline-flex;
@@ -52,26 +58,26 @@
   justify-content: center;
   min-height: 46px;
   border-radius: 9px;
-  border: 1px solid #dbddec;
-  background: #fff;
   font-weight: 550;
   letter-spacing: -0.012em;
   font-size: 14px;
   padding: 0 20px;
+}
+.actions button:not(.start) {
+  border: 1px solid #dbddec;
+  background: #fff;
   box-shadow:
     0 3px 4px #24255606,
     0 1px 2px #24255609;
 }
 .actions .start {
-  background: linear-gradient(180deg, #6757ff, #4938e3);
-  border-color: #5243e7;
   color: #fff;
   box-shadow:
     inset 0 1px 0 #ffffff4f,
     0 3px 5px #3723c41f,
     0 8px 20px #6151ed29;
 }
-.actions button:hover {
+.actions button:not(.start):hover {
   border-color: #9e97ee;
 }
 .actions .start:hover {
@@ -79,7 +85,7 @@
 }
 .scene {
   position: relative;
-  margin: 12px auto 0;
+  margin: clamp(36px, 4vw, 64px) auto 0;
   isolation: isolate;
 }
 .scene::before {
@@ -183,6 +189,16 @@
     stroke-dashoffset: -100;
   }
 }
+@media (max-width: 1040px) {
+  .actions button {
+    font-size: 13px;
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .actions {
+    gap: 8px;
+  }
+}
 @media (max-width: 950px) {
   .desktop text {
     font-size: 18px;
@@ -190,8 +206,17 @@
   .scene {
     margin: 24px 0 18px;
   }
+}
+@media (max-width: 880px) {
+  .copy {
+    display: block;
+  }
+  .copy h1 {
+    font-size: 56px;
+  }
   .copy p {
-    max-width: 520px;
+    max-width: 530px;
+    margin-top: 18px;
   }
 }
 @media (max-width: 700px) {
@@ -218,19 +243,12 @@
     letter-spacing: -0.062em;
   }
   .copy p {
-    margin-top: 18px;
     font-size: 15px;
     line-height: 1.6;
     max-width: 420px;
   }
   .actions {
-    gap: 8px;
     margin-top: 22px;
-  }
-  .actions button {
-    font-size: 13px;
-    gap: 6px;
-    padding-inline: 12px;
   }
 }
 @media (max-width: 360px) {

@@ -2,6 +2,7 @@ import { ViewTransition } from "react";
 import { ArrowRight, BookOpen } from "@phosphor-icons/react";
 import { useSiteActions } from "@/components/site/site-shell";
 import GradientText from "./react-bits/GradientText";
+import ClusterButton from "./cluster-button";
 import ClusterScene from "./cluster-scene";
 import s from "./cluster-hero.module.css";
 
@@ -32,9 +33,16 @@ export default function ClusterHero() {
             shards from one workspace.
           </p>
           <div className={s.actions}>
-            <button className={s.start} onClick={() => open("start")}>
-              {user ? "Open cluster" : "Start your cluster"} <ArrowRight size={17} weight="bold" />
-            </button>
+            <ClusterButton
+              className={s.start}
+              onClick={() => open("start")}
+              label={
+                <>
+                  {user ? "Open cluster" : "Start your cluster"}
+                  <ArrowRight size={17} weight="bold" aria-hidden />
+                </>
+              }
+            />
             <button onClick={() => open("docs")}>
               <BookOpen size={18} />
               Documentation
