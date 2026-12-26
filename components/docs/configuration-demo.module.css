@@ -1,0 +1,22 @@
+@media (prefers-reduced-motion: no-preference) {
+  .ring {
+    animation: sweep 1.4s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+  .cursor {
+    animation: blink 0.65s step-end 4;
+  }
+  [data-play="false"] .ring,
+  [data-play="false"] .cursor {
+    animation-play-state: paused;
+  }
+}
+@keyframes sweep {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}

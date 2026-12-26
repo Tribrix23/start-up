@@ -1,0 +1,35 @@
+.route {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--subtle);
+  font:
+    500 13px/1.6 var(--font-geist-mono, monospace),
+    monospace;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.get,
+.post {
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 2px 7px;
+}
+.get {
+  background: #def7ec;
+  color: #05664c;
+}
+.post {
+  background: #e8e7ff;
+  color: #4137bd;
+}
+.scope {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}

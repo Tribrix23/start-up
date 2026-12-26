@@ -1,23 +1,120 @@
 export const frameworks = [
-  { id: "react", sdk: "@pollybase/react", guide: "Use createAppClient once and pass it to usePollybase(client, \"items\") in a component. Serve /api/items from an authenticated application server.", name: "React", example: "sdk/react/Items.jsx", group: "Web" },
-  { id: "nextjs", sdk: "@pollybase/react/next", guide: "Use the same React package. Put the server example in app/api/items/route.js, connect your auth module and set POLLYBASE_URL and POLLYBASE_API_KEY on the server.", name: "Next.js", example: "sdk/nextjs/route.js", group: "Web" },
-  { id: "vue", sdk: "@pollybase/vue", guide: "Use usePollybase(createAppClient(), \"items\") in setup. Connect /api/items to an authenticated application server.", name: "Vue", example: "sdk/vue/Items.vue", group: "Web" },
-  { id: "vite", sdk: "@pollybase/sdk/client", guide: "Use createAppClient().get(\"items\") with an authenticated same-origin /api/items route. Keep secrets out of VITE_ variables.", name: "Vite", example: "sdk/vite/items.js", group: "Web" },
-  { id: "svelte", sdk: "@pollybase/sveltekit", guide: "Use the /server export in src/routes/api/items/+server.js. Set POLLYBASE_URL and POLLYBASE_API_KEY privately and populate locals.user from a verified session. Use createLoad(\"items\") on the page.", name: "SvelteKit", example: "sdk/svelte/+server.js", group: "Web" },
-  { id: "kotlin", sdk: "Pollybase · Android", guide: "Add sdk/kotlin as an Android library module. Run Pollybase.get(\"items\") on a background thread.", name: "Kotlin", example: "sdk/kotlin/Items.kt", group: "Mobile" },
-  { id: "expo", sdk: "@pollybase/react", guide: "Use the same package as React web. Pass your HTTPS app origin and a getToken callback to createAppClient. Use the client with usePollybase.", name: "Expo React Native", example: "sdk/expo/items.js", group: "Mobile" },
-  { id: "flutter", sdk: "pollybase · Dart", guide: "Add sdk/flutter as a local path dependency in pubspec.yaml. Import package:pollybase/pollybase.dart and call client.get(\"items\").", name: "Flutter", example: "sdk/flutter/items.dart", group: "Mobile" },
-  { id: "swift", sdk: "Pollybase · Swift", guide: "Add sdk/swift in Xcode as a local Swift package. Create a PollybaseClient and decode the response into your Decodable item model.", name: "iOS Swift", example: "sdk/swift/Items.swift", group: "Mobile" },
-  { id: "django", sdk: "pollybase-django", guide: "Install sdk/django with pip. Supply POLLYBASE_URL and POLLYBASE_API_KEY on your server and register the staff-only list_view at /api/items.", name: "Django", example: "sdk/django/views.py", group: "Backend" },
+  {
+    id: "react",
+    title: "React",
+    href: "/docs/frameworks/react",
+    sdk: "@pollybase/react",
+    group: "Web",
+    description:
+      "Build a notes list that handles loading, empty results and failed requests. Keep the client stable so rendering the list doesn’t start another fetch.",
+  },
+  {
+    id: "nextjs",
+    title: "Next.js",
+    href: "/docs/frameworks/nextjs",
+    sdk: "@pollybase/react/next",
+    group: "Web",
+    description:
+      "Give a Next.js App Router project a protected notes route. Keep the cluster key on the server and send only the fields your React component needs.",
+  },
+  {
+    id: "vue",
+    title: "Vue",
+    href: "/docs/frameworks/vue",
+    sdk: "@pollybase/vue",
+    group: "Web",
+    description:
+      "Connect a Vue 3 component to your notes API. Use a reactive resource for server requests and a computed list for instant local filtering.",
+  },
+  {
+    id: "vite",
+    title: "Vite",
+    href: "/docs/frameworks/vite",
+    sdk: "@pollybase/sdk/client",
+    group: "Web",
+    description:
+      "Connect a Vite app to a separate backend during development. Keep the same request path when you deploy and cancel requests when the view closes.",
+  },
+  {
+    id: "svelte",
+    title: "SvelteKit",
+    href: "/docs/frameworks/sveltekit",
+    sdk: "@pollybase/sveltekit",
+    group: "Web",
+    description:
+      "Load notes through a SvelteKit endpoint, check the user in the server handler and pass the result to the page through its load function.",
+  },
+  {
+    id: "expo",
+    title: "React Native & Expo",
+    href: "/docs/frameworks/react-native-expo",
+    sdk: "@pollybase/react",
+    group: "Mobile",
+    description:
+      "Connect a phone to your application server with a short-lived session. Refresh the list without carrying data across accounts.",
+  },
+  {
+    id: "flutter",
+    title: "Flutter",
+    href: "/docs/frameworks/flutter",
+    sdk: "pollybase · Dart",
+    group: "Mobile",
+    description:
+      "Turn a Dart request into a Flutter screen. Keep the request alive across widget rebuilds and let the user choose when to refresh.",
+  },
+  {
+    id: "kotlin",
+    title: "Android",
+    href: "/docs/frameworks/android",
+    sdk: "Pollybase · Kotlin",
+    group: "Mobile",
+    description:
+      "Build a notes screen with Kotlin, a ViewModel and Jetpack Compose. Move network work off the main thread and keep the list through a rotation.",
+  },
+  {
+    id: "swift",
+    title: "iOS",
+    href: "/docs/frameworks/ios",
+    sdk: "Pollybase · Swift",
+    group: "Mobile",
+    description:
+      "Display notes with SwiftUI. Load the first page as the screen appears and keep the last successful list visible during a pull to refresh.",
+  },
+  {
+    id: "django",
+    title: "Django",
+    href: "/docs/frameworks/django",
+    sdk: "pollybase-django",
+    group: "Backend",
+    description:
+      "Serve a staff-only JSON endpoint from Django. Connect a URL to the Python helper, narrow the response and test who can read it.",
+  },
 ] as const;
+
+export function frameworkMetadata(page: (typeof frameworks)[number]) {
+  return { title: page.title + " — Frameworks — Pollybase Docs", description: page.description };
+}
 
 export const coreGuides = [
-  { id: "topology", title: "Cluster Topology", description: "Connect databases and configure routing.", paragraphs: ["Register databases with Connect database, then link them in Topology. Use Policies to deploy table sharding or replication.", "Automatic routing prefers eligible replicas for single-table reads. Strong reads stay on the source. Table promotion requires explicit confirmation."] },
-  { id: "authentication", title: "Authentication & Tokens", description: "Create scoped cluster keys.", paragraphs: ["Open Cluster Settings → API Keys and create a key with only the permissions your server needs. Keep the key on your server.", "Authenticate users in your application and authorize each operation before calling Pollybase. Never forward arbitrary user-supplied queries or expose cluster keys to browsers or mobile apps."] },
-  { id: "api", title: "Table API and JavaScript SDK", description: "Discover, read and insert rows through a cluster endpoint.", paragraphs: ["Create a cluster key with gateway:read for discovery and reads. Add gateway:write only for inserts. Set POLLYBASE_URL and POLLYBASE_API_KEY on your server.", "From the project root, run npm install ./sdk/javascript in your consuming server project using the correct relative path. Import createClient from @pollybase/sdk and call db.tables() to see routable names.", "GET /v1/tables lists tables. POST /v1/select reads a table and POST /v1/insert adds one row. When names overlap, pass databaseId or collectionId to db.from()."] },
+  {
+    id: "topology",
+    title: "Cluster Topology",
+    description: "Connect databases and configure routing.",
+  },
+  {
+    id: "authentication",
+    title: "Authentication & Tokens",
+    description: "Create scoped cluster keys.",
+  },
+  {
+    id: "api",
+    title: "Table API",
+    description: "Inspect columns, check routing, and read rows.",
+  },
 ] as const;
 
-export const agentSnippet = "Help me connect my application server to Pollybase. Use the Pollybase JavaScript SDK supplied with this project. Read POLLYBASE_URL and POLLYBASE_API_KEY from server-only environment variables, then discover available databases and tables. Ask me which data to use before adding an authenticated application route. Keep cluster keys out of browser and mobile code, and never log them.";
+export const agentSnippet =
+  "Help me connect my application server to Pollybase. Use the Pollybase JavaScript SDK supplied with this project. Read POLLYBASE_URL and POLLYBASE_API_KEY from server-only environment variables, then discover available databases and tables. Ask me which data to use before adding an authenticated application route. Keep cluster keys out of browser and mobile code, and never log them.";
 export const cliSnippet = `import { createClient } from '@pollybase/sdk';
 
 const db = createClient(

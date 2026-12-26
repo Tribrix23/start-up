@@ -1,0 +1,226 @@
+.desktop {
+  position: sticky;
+  top: var(--sticky-top);
+  height: calc(100dvh - var(--sticky-top) - 32px);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #dfe3ec transparent;
+  overflow-anchor: none;
+  padding: 0 14px 0 0;
+}
+.tree {
+  --ease: cubic-bezier(0.22, 0.75, 0.22, 1);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.tree .group h2 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+.tree button,
+.tree a {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  border-radius: 7px;
+}
+.tree :is(button, a):focus-visible {
+  outline: 2px solid #9991ff;
+  outline-offset: -2px;
+}
+.tree .toggle {
+  min-height: 39px;
+  padding: 8px;
+  gap: 9px;
+  font-size: 13px;
+  color: #25324a;
+  font-weight: 550;
+  letter-spacing: -0.13px;
+}
+.toggle svg {
+  color: #708098;
+}
+.toggle svg:last-child {
+  margin-left: auto;
+  transition: transform 340ms var(--ease);
+}
+.toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(-180deg);
+}
+.tree .toggle[aria-expanded="true"],
+.toggle[aria-expanded="true"] svg {
+  color: var(--accent);
+}
+.tree :is(button, a):hover {
+  background: #f6f7fb;
+  color: var(--accent);
+}
+.panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 290ms var(--ease) 70ms;
+}
+.clip {
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+.tree .group ul {
+  list-style: none;
+  margin: 3px 0 9px 15px;
+  padding: 0 0 0 7px;
+  border-left: 1px solid var(--line);
+}
+.tree li {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 155ms ease-in var(--exit),
+    transform 200ms ease-in var(--exit);
+}
+.tree li :is(button, a) {
+  min-height: 32px;
+  padding: 6px 9px;
+  color: var(--muted);
+  font-weight: 440;
+  letter-spacing: -0.1px;
+}
+.tree li [aria-current] {
+  background: #efefff;
+  color: var(--accent);
+  font-weight: 550;
+}
+.group[data-open="true"] .panel {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 420ms var(--ease);
+}
+.group[data-open="true"] li {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 230ms ease-out var(--delay),
+    transform 370ms var(--ease) var(--delay);
+}
+/* A single highlight crosses the rows in reverse as the panel closes. */
+.clip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 32%,
+    #afa7ff1a 42%,
+    #ffffffc9 50%,
+    #afa7ff1a 58%,
+    transparent 68%
+  );
+  transform: translateX(-105%);
+  transition: transform 235ms linear;
+}
+.group[data-open="true"] .clip::after {
+  transform: translateX(105%);
+  transition: transform 540ms ease-in-out 35ms;
+}
+.menu {
+  display: none;
+}
+.drawer {
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: white;
+  box-shadow: 0 18px 55px #20204c26;
+  overscroll-behavior: contain;
+}
+.drawer::backdrop {
+  background: #17203342;
+  backdrop-filter: blur(3px);
+}
+.drawer header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+.drawer header button {
+  padding: 7px;
+  border-radius: 7px;
+}
+.drawer header button:hover {
+  background: var(--subtle);
+}
+.drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  margin: 0;
+  width: min(330px, 90vw);
+  max-height: 100dvh;
+  height: 100dvh;
+  overflow-anchor: none;
+}
+.drawer > div {
+  min-height: 100%;
+  padding: 0 14px 22px;
+}
+:global(html):has(.drawer[open]) {
+  overflow: hidden;
+}
+.drawer header {
+  position: sticky;
+  top: 0;
+  background: white;
+  border-bottom: 1px solid var(--line);
+  padding: 13px 8px;
+  z-index: 1;
+  margin-bottom: 8px;
+}
+.drawer .tree :is(a, button) {
+  min-height: 42px;
+  font-size: 14px;
+}
+@media (max-width: 1100px) {
+  .desktop {
+    display: none;
+  }
+  .menu {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 14px 0;
+  }
+}
+@media (min-width: 881px) {
+  .menu {
+    border-bottom: 1px solid var(--line);
+    width: 100%;
+    margin-bottom: 16px;
+    padding-top: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawer[open] {
+    animation: slide 290ms cubic-bezier(0.2, 0.75, 0.2, 1);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tree .group :is(.panel, li, svg) {
+    transition: none;
+  }
+  .clip::after {
+    display: none;
+  }
+}

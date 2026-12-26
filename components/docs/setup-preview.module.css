@@ -1,0 +1,246 @@
+.preview {
+  container-type: inline-size;
+  margin: 28px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: -0.08px;
+}
+.bar,
+.bar > div,
+.bar button,
+.form strong,
+.form dl div,
+.result span {
+  display: flex;
+  align-items: center;
+}
+.bar {
+  justify-content: space-between;
+  min-height: 50px;
+  padding: 7px 13px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 530;
+}
+.bar > span {
+  padding-left: 6px;
+}
+.bar button {
+  padding: 7px 10px;
+  border-radius: 7px;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.bar button[aria-pressed="true"],
+.bar button:hover {
+  background: #efefff;
+  color: var(--accent);
+}
+.bar button:focus-visible {
+  outline-offset: 0;
+}
+.scene {
+  padding: 30px 6%;
+  display: grid;
+  grid-template-columns: 47% 17% 36%;
+  align-items: center;
+  background:
+    radial-gradient(ellipse at 76% 44%, #e9e7ffde, transparent 48%),
+    radial-gradient(#dcdef4 0.85px, transparent 1px) center/16px 16px,
+    #f8f9ff;
+}
+.form {
+  position: relative;
+  border: 1px solid #d6dcf0;
+  background: white;
+  border-radius: 12px;
+  box-shadow:
+    0 10px 24px -14px #27237536,
+    0 2px 4px #21215a05;
+  padding: 0 15px 6px;
+}
+.form strong {
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 14px;
+  letter-spacing: -0.3px;
+}
+.form strong svg {
+  color: var(--accent);
+}
+.form dl,
+.form dd {
+  margin: 0;
+}
+.form dl div {
+  border-top: 1px solid #eef0f8;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 12px;
+}
+.form dt {
+  color: var(--muted);
+}
+.form dd {
+  font-weight: 550;
+  letter-spacing: -0.2px;
+}
+.wire {
+  width: 100%;
+  height: 24px;
+  overflow: visible;
+}
+.packet {
+  stroke-dasharray: 18 110;
+  stroke-dashoffset: 20;
+}
+.result {
+  text-align: center;
+}
+.art {
+  display: block;
+  width: clamp(104px, 20cqw, 145px);
+  margin: 0 auto 6px;
+}
+.result strong {
+  font-size: 15px;
+  letter-spacing: -0.32px;
+}
+.result span {
+  justify-content: center;
+  gap: 4px;
+  color: #097351;
+  font-size: 12px;
+  font-weight: 520;
+  margin-top: 2px;
+}
+.preview figcaption {
+  border-top: 1px solid var(--line);
+  padding: 12px 18px;
+  color: var(--muted);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+@container (max-width:520px) {
+  .scene {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 16px 12px;
+    background-position: center;
+  }
+  .form {
+    width: min(100%, 315px);
+  }
+  .form dl div {
+    padding: 6px 0;
+  }
+  .wire {
+    width: 34px;
+    height: 18px;
+    transform: rotate(90deg);
+    margin: 8px 0;
+  }
+  .art {
+    width: 92px;
+    margin: 0;
+  }
+  .result {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    text-align: left;
+  }
+  .result span {
+    justify-content: start;
+  }
+  .bar {
+    padding-inline: 7px;
+  }
+  .bar button {
+    padding: 9px 7px;
+  }
+  .preview figcaption {
+    font-size: 12px;
+    padding: 11px 14px;
+  }
+}
+@keyframes fill {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes travel {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: -102;
+  }
+}
+@keyframes stack {
+  from {
+    opacity: 0.16;
+    transform: translateY(-9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes verify {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .form dd {
+    animation: fill 0.42s ease-out 0.12s backwards;
+  }
+  .form dl div:nth-child(2) dd {
+    animation-delay: 0.34s;
+  }
+  .form dl div:nth-child(3) dd {
+    animation-delay: 0.56s;
+  }
+  .form dl div:nth-child(4) dd {
+    animation-delay: 0.78s;
+  }
+  .packet {
+    animation: travel 0.72s ease-in-out 1s 2;
+  }
+  .layer {
+    animation: stack 0.56s cubic-bezier(0.22, 0.82, 0.25, 1) 1.45s backwards;
+  }
+  .art > g:nth-of-type(2) .layer {
+    animation-delay: 1.68s;
+  }
+  .art > g:nth-of-type(3) .layer {
+    animation-delay: 1.91s;
+  }
+  .result span {
+    animation: verify 0.4s ease-out 2.32s backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar .replay {
+    display: none;
+  }
+}

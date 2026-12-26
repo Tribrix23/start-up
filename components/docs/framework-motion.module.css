@@ -1,0 +1,166 @@
+.heading {
+  padding: 5px 4px;
+  font-weight: 560;
+}
+.art {
+  fill: #263650;
+  font-variant-numeric: tabular-nums;
+}
+.art text {
+  letter-spacing: -0.2px;
+}
+.sheet {
+  fill: white;
+  stroke: #d6ddef;
+  filter: drop-shadow(0px 4px 4px #2525840f);
+}
+.ink {
+  fill: #5247d9;
+}
+.green {
+  fill: #087960;
+}
+.muted {
+  fill: #576782;
+}
+.orange {
+  fill: #ad4b16;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-play] .enter {
+    animation: enter 0.48s cubic-bezier(0.18, 0.85, 0.33, 1) both;
+  }
+  [data-play] .vanish {
+    animation: vanish 0.3s ease both;
+  }
+  [data-play] .pulse {
+    animation: pulse 0.55s ease-in-out 3 alternate;
+  }
+  [data-play] .trace {
+    stroke-dasharray: 1;
+    animation: trace 1s cubic-bezier(0.26, 0.64, 0.4, 1) both;
+  }
+  [data-play] .zoom {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: zoom 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  }
+  [data-play] .flight {
+    animation: flight 1s cubic-bezier(0.35, 0, 0.23, 1) both;
+  }
+  [data-play] .seal {
+    animation: seal 0.47s cubic-bezier(0.24, 1.6, 0.5, 1) both;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  [data-play] .swipe {
+    animation: swipe 1.65s cubic-bezier(0.21, 0.7, 0.3, 1) both;
+  }
+  [data-play] .spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: spin 0.75s linear 2;
+  }
+  [data-play] .clock {
+    transform-box: fill-box;
+    transform-origin: center;
+    stroke-dasharray: 1;
+    animation: countdown 1.8s linear both;
+  }
+  [data-play] .type {
+    animation: type 0.8s steps(3) both;
+    transform-box: fill-box;
+  }
+  [data-play] .expand {
+    animation: expand 0.95s ease-out both;
+    transform-box: fill-box;
+    transform-origin: left center;
+  }
+  [data-play="false"] .art * {
+    animation-play-state: paused;
+  }
+}
+.vanish {
+  opacity: 0;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes vanish {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+}
+@keyframes flight {
+  from {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+@keyframes seal {
+  from {
+    opacity: 0;
+    transform: rotate(-12deg) scale(1.65);
+  }
+}
+@keyframes swipe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  35%,
+  75% {
+    transform: translateY(26px);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes countdown {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 0.92;
+  }
+}
+@keyframes type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes expand {
+  from {
+    transform: scaleX(0);
+  }
+}

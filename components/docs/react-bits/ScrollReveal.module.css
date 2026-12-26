@@ -1,0 +1,26 @@
+@keyframes rise {
+  from {
+    transform: translateY(0.45em);
+    opacity: 0.4;
+    filter: blur(2px);
+  }
+  to {
+    transform: none;
+    opacity: 1;
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      display: inline-block;
+      view-timeline: --heading block;
+    }
+    .reveal > span {
+      display: inline-block;
+      animation: rise 1s cubic-bezier(0.22, 0.72, 0.28, 1) both;
+      animation-timeline: --heading;
+      animation-range: entry-crossing var(--start) entry-crossing calc(14vh + var(--start));
+    }
+  }
+}

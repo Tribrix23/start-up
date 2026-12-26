@@ -23,7 +23,8 @@ export function useSiteActions() {
 
 export default function SiteShell({ children, user }: { children: ReactNode; user: SiteUser | null }) {
   const pathname = usePathname();
-  const authPage = pathname === "/access-denied" || pathname === "/docs" || pathname === "/login" || pathname === "/register" || pathname.startsWith("/onboarding") || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
+  const docsPage = pathname === "/docs" || pathname.startsWith("/docs/");
+  const authPage = pathname === "/access-denied" || pathname === "/login" || pathname === "/register" || pathname.startsWith("/onboarding") || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -46,11 +47,11 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
     router.prefetch("/authenticate/register");
   }, [pathname, router, user, clusterEntry]);
   function open(next: Panel, plan?: PlanSelection) {
-    if (next === "docs") {
+    if (next === "docs" || (docsPage && next === "faq")) {
       dialog.current?.close();
       setMobile(false);
       setMenu(null);
-      router.push("/docs", { transitionTypes: ["site-navigation"] });
+      router.push(next === "faq" ? "/docs/resources/faq" : "/docs", { transitionTypes: ["site-navigation"] });
       return;
     }
     if (next === "signin" || next === "start") {
@@ -97,10 +98,10 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
 
   return (
     <Actions.Provider value={{ open, showFeature, user }}>
-      {(!authPage || pathname === "/docs") && <header className="site-header">
+      {!authPage && <header className="site-header">
         <div className="nav-container">
           <div className="nav-left">
-            <div className="nav-brand-group"><ViewTransition name="auth-brand" default="none" share={{ "auth-entry": "auth-entry-morph", "cluster-entry": "cluster-brand-morph", default: "none" }}><Brand /></ViewTransition>{pathname === "/docs" && <Link className="nav-docs-label" href="/docs" aria-current="page">Docs</Link>}</div>
+            <div className="nav-brand-group"><ViewTransition name="auth-brand" default="none" share={{ "auth-entry": "auth-entry-morph", "cluster-entry": "cluster-brand-morph", default: "none" }}><Brand /></ViewTransition>{docsPage && <Link className="nav-docs-label" href="/docs" aria-current={pathname === "/docs" ? "page" : undefined}>Docs</Link>}</div>
             <nav ref={navRef} className="desktop-nav" aria-label="Primary">
               {(["platform", "build"] as const).map(name => <NavigationMenu key={name} name={name} expanded={menu === name} onOpen={() => setMenu(name)} onClose={() => setMenu(current => current === name ? null : current)} onToggle={() => setMenu(current => current === name ? null : name)} />)}
               <Link className="nav-link" href="/pricing" transitionTypes={["site-navigation"]} aria-current={pathname === "/pricing" ? "page" : undefined}>Pricing</Link>
@@ -157,7 +158,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
       </header>}
 
       {children}
-      {!authPage && <footer className="site-footer">
+      {!authPage && !docsPage && <footer className="site-footer">
         <div className="footer-container">
           <div className="footer-brand">
             <Brand />
