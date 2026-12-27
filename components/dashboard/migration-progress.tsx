@@ -3,11 +3,12 @@
 import {useEffect,useState} from 'react';
 import styles from './migration-progress.module.css';
 
-export type MigrationSnapshot={id?:string;state:string;schema:string;table:string;phase?:string;imported:number;totalRows?:number|null;etaSeconds?:number|null;message?:string;currentOwner?:string};
+export type MigrationSnapshot={id?:string;state:string;schema:string;table:string;phase?:string;imported:number;totalRows?:number|null;etaSeconds?:number|null;message?:string;currentOwner?:string;retryCount?:number;retryAt?:string|null};
 
 function phaseLabel(progress:MigrationSnapshot){
  const table=`${progress.schema}.${progress.table}`;
  if(progress.state==='succeeded')return `${table} is ready`;
+ if(progress.state==='queued'&&progress.retryAt)return `${table} · Retry ${progress.retryCount} scheduled for ${new Date(progress.retryAt).toLocaleTimeString()}`;
  if(['failed','needs_review'].includes(progress.state))return `${table} needs attention`;
  switch(progress.phase){
   case 'cleaning':return `Moving ${table} · cleaning ${progress.imported.toLocaleString()} / ${progress.totalRows??0} retired buckets`;
@@ -24,7 +25,7 @@ function phaseLabel(progress:MigrationSnapshot){
  }
 }
 export function MigrationBadge({progress}:{progress:MigrationSnapshot}){
- const active=!['failed','needs_review','succeeded'].includes(progress.state);
+ const active=!progress.retryAt&&!['failed','needs_review','succeeded'].includes(progress.state);
  return <FlipText active={active} text={active?'Running · '+phaseLabel(progress):phaseLabel(progress)}/>;
 }
 function FlipText({text,active}:{text:string;active:boolean}){
@@ -37,7 +38,7 @@ function FlipText({text,active}:{text:string;active:boolean}){
 }
 export function MigrationSpinner({size=15}:{size?:number}){return <span className={styles.spinner} style={{width:size,height:size}} aria-hidden="true"/>}
 export default function MigrationProgress({progress,spinner=true}:{progress:MigrationSnapshot;spinner?:boolean}){
- const active=!['succeeded','failed','needs_review'].includes(progress.state);
+ const active=!progress.retryAt&&!['succeeded','failed','needs_review'].includes(progress.state);
  const [elapsed,setElapsed]=useState(0);
  useEffect(()=>{
   if(!active)return;

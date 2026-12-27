@@ -32,6 +32,17 @@
 .menu label:hover,.entries button:hover,.scroll tbody tr:hover { background:var(--shade); }
 .workspace .panel { flex:1 1 0; min-height:340px; padding:0; background:var(--paper); overflow:hidden; text-align:left; align-items:stretch; }
 .workspace .panel > .body { max-width:none; height:100%; display:flex; flex-direction:column; }
+.migrationSlot { max-height:50%; overflow:auto; flex:none; }
+.migration { border-bottom:1px solid var(--line); font-size:12px; }
+.migrationBar,.previewNote { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
+.migrationBar { padding:10px 14px; background:color-mix(in srgb,var(--accent) 5%,var(--paper)); }
+.migrationBar strong,.preview strong { overflow-wrap:anywhere; }
+.migrationBar>span:last-of-type { flex:1 1 256px; color:var(--muted); }
+.migrationBar button,.migrationBar select { max-width:100%; background:var(--paper); color:var(--dashboard-text,#17233c); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+.migrationBar button:hover,.migrationBar button[aria-expanded=true] { border-color:var(--accent); color:var(--accent); }
+.preview { display:grid; grid-template-columns:minmax(0,1fr); padding:12px 14px; gap:14px; }
+.previewNote { justify-content:space-between; color:var(--muted); }
+.preview .scroll { margin-top:7px; border:1px solid var(--line); border-radius:6px; }
 .layout { flex:1; min-height:0; display:grid; grid-template-columns:clamp(205px,18vw,285px) minmax(0,1fr); }
 .layout aside { background:var(--shade); border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; padding:12px; gap:12px; }
 .layout aside label { background:var(--paper); border:1px solid var(--line); border-radius:7px; padding:7px 10px; color:var(--muted); }

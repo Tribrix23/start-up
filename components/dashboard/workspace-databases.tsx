@@ -22,7 +22,7 @@ const adapters = [
   ["mongo","MongoDB Atlas", "SRV URI · Replica sets"],
 ];
 
-type SQLRecovery={policyId:string;revision:number;tables:string[]};
+type SQLRecovery={policyId:string;revision:number;tables:string[];members?:string[]};
 async function listDatabases(clusterId:string,signal?:AbortSignal):Promise<{databases:RegisteredDatabase[];pendingSQL?:SQLRecovery[]}>{
   const response=await fetch(`/api/clusters/${clusterId}/databases`,{cache:'no-store',signal});
   if(!response.ok)throw Error('Could not load saved database connections.');
@@ -36,6 +36,8 @@ export default function WorkspaceDatabases({ connected, connectHref,clusterId }:
   const [loadFailed,setLoadFailed]=useState(false);
   const [recoveries,setRecoveries]=useState<SQLRecovery[]>([]);
   const [review,setReview]=useState('');
+  const pending=confirm?recoveries.find(item=>item.members?.includes(confirm)):undefined;
+  const selected=rows.find(row=>row.id===confirm);
   const noticeToaster=`database-connections-${clusterId}`;
   useEffect(()=>{
     if(!error)return;
@@ -82,11 +84,14 @@ export default function WorkspaceDatabases({ connected, connectHref,clusterId }:
     try{
       const response=await fetch(`/api/clusters/${clusterId}/databases/${id}${remove?'':'/test'}`,{method:remove?'DELETE':'POST',headers:{'Content-Type':'application/json'},body:remove?undefined:'{}'});
       if(!response.ok){
+        if(remove&&response.status===409)refresh=true;
         const result=await response.json().catch(()=>null);
         throw Error(result?.error||'Please try again.');
       }
       if(remove){
         setRows(current=>current.filter(row=>row.id!==id));
+        toast.success('Database disconnected',{id:`${noticeToaster}-connected`,toasterId:noticeToaster,
+          icon:<CheckCircle size={20} weight="fill" className={styles.noticeIcon}/>,description:rows.find(row=>row.id===id)?.name});
         refresh=true;
       }
       setConfirm('');
@@ -132,21 +137,22 @@ export default function WorkspaceDatabases({ connected, connectHref,clusterId }:
       <Link className={styles.primary} href={connectHref}>{connect}</Link>
     </section>
     {recoveries.map(item=><section className={styles.recovery} key={item.policyId}>
-      <div><h2>Restore direct SQL after policy deletion</h2>
+      <div><h2>{pending===item?`Restore direct SQL before disconnecting ${selected?.name}`:'Restore direct SQL after policy deletion'}</h2>
         <p>{item.tables.join(', ')}</p>
-        {review===item.policyId&&<p>Pollybase will rebuild the original tables with all verified rows and restore their permissions. Other databases will keep their local rows. Writes will no longer sync between databases.</p>}
+        {(pending===item||review===item.policyId)&&<p>Pollybase will rebuild the original tables with all verified rows and restore their permissions. Other databases will keep their local rows. Writes will no longer sync between databases.</p>}
+        {pending===item&&<p role="status">Once all affected tables are restored, confirm the disconnection below.</p>}
       </div>
-      {review===item.policyId?<div>
-        <button disabled={!!busy} onClick={()=>setReview('')}>Cancel</button>
+      {pending===item||review===item.policyId?<div>
+        <button disabled={!!busy} onClick={()=>{setReview('');setConfirm('')}}>Cancel</button>
         <button className={styles.primary} disabled={!!busy} onClick={()=>void restoreSQL(item)}>{busy===item.policyId?'Restoring…':'Confirm restore'}</button>
-      </div>:<button className={styles.primary} disabled={!!busy} onClick={()=>setReview(item.policyId)}>Restore direct SQL</button>}
+      </div>:<button className={styles.primary} disabled={!!busy} onClick={()=>{setConfirm('');setReview(item.policyId)}}>Restore direct SQL</button>}
     </section>)}
     {connected ? <DatabaseHealthTable /> : loading?<DatabaseTableSkeleton/>:loadFailed&&!rows.length?
       <section className={styles.empty}>
         <h2>Database list unavailable</h2>
         <button className={styles.primary} onClick={()=>{setError(null);setLoadFailed(false);setLoading(true);setAttempt(value=>value+1)}}>Retry</button>
       </section>
-    :rows.length?<div className={styles.table}><table><thead><tr><th>Database</th><th>Provider / region</th><th>Last verification</th><th>Actions</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td><strong className={styles.providerName}><DatabaseProviderIcon adapter={row.adapter} size={18}/>{row.name}</strong><small>{row.host} · {row.database}</small></td><td>{databaseProviderLabels[row.adapter]??row.adapter}<small>{row.region||'No region specified'}</small></td><td>{row.status==='connected'?'Verified':'Unreachable'} · {row.latencyMs} ms<small>{new Date(row.verifiedAt).toLocaleString()} · {row.adapter==='pollybase'?'PollyDB managed storage':row.status==='connected'?'TLS verified':'Last successful verification'}</small></td><td><button disabled={!!busy} onClick={()=>void act(row.id)}>{busy===row.id?'Working…':'Test connection'}</button>{confirm===row.id?<><button disabled={!!busy} onClick={()=>void act(row.id,true)}>Confirm disconnect</button><button disabled={!!busy} onClick={()=>setConfirm('')}>Cancel</button></>:<button disabled={!!busy} onClick={()=>setConfirm(row.id)}>Disconnect</button>}</td></tr>)}</tbody></table></div>:<section className={styles.empty}>
+    :rows.length?<div className={styles.table}><table><thead><tr><th>Database</th><th>Provider / region</th><th>Last verification</th><th>Actions</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td><strong className={styles.providerName}><DatabaseProviderIcon adapter={row.adapter} size={18}/>{row.name}</strong><small>{row.host} · {row.database}</small></td><td>{databaseProviderLabels[row.adapter]??row.adapter}<small>{row.region||'No region specified'}</small></td><td>{row.status==='connected'?'Verified':'Unreachable'} · {row.latencyMs} ms<small>{new Date(row.verifiedAt).toLocaleString()} · {row.adapter==='pollybase'?'PollyDB managed storage':row.status==='connected'?'TLS verified':'Last successful verification'}</small></td><td><button disabled={!!busy} onClick={()=>void act(row.id)}>{busy===row.id?'Working…':'Test connection'}</button>{confirm===row.id?<>{pending?<small>Restore direct SQL above first</small>:<button disabled={!!busy} onClick={()=>void act(row.id,true)}>Confirm disconnect</button>}<button disabled={!!busy} onClick={()=>setConfirm('')}>Cancel</button></>:<button disabled={!!busy} onClick={()=>{setReview('');setConfirm(row.id)}}>Disconnect</button>}</td></tr>)}</tbody></table></div>:<section className={styles.empty}>
       <span className={styles.icon}><ConnectionIcon /></span>
       <div><h2>No databases connected yet</h2><p>Add an external PostgreSQL, Neon, Supabase, or MongoDB Atlas instance via connection string or host credentials. Database changes require explicit policy approval.</p></div>
       <Link className={styles.primary} href={connectHref}>{connect}</Link>

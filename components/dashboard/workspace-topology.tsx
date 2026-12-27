@@ -129,7 +129,18 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     if(needsCheck){try{
       const response=await fetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store',signal:AbortSignal.timeout(20000)});
       if(!response.ok)throw Error('Could not verify policy status. Close this dialog and try again.');
-      const data=await response.json();setRemovalLive(data.collections.some((item:{policyId:string})=>item.policyId===edge.id));
+      const data:{supportsTableRelease?:boolean;collections:{policyId:string;table?:unknown;importState?:string;groupState?:string}[]}=await response.json();
+      const collections=data.collections.filter(item=>item.policyId===edge.id);
+      setRemovalLive(collections.length>0);
+      // The dashboard and Go API deploy independently. Older APIs remove the
+      // edge without restoring the source or releasing the database guards.
+      const tables=collections.filter(item=>item.table);
+      if(tables.length && data.supportsTableRelease!==true){
+        throw Error('This server needs an update before it can restore direct SQL. The policy is still in place.');
+      }
+      if(tables.some(item=>item.importState!=='succeeded'||(item.groupState && item.groupState!=='active'))){
+        throw Error('Wait for the table migration to finish or resume it in Policies before deleting this policy.');
+      }
     }catch(reason){setRemovalError((reason as Error).message);setRemovalBlocked(true);}finally{setCheckingRemoval(false);}}
   }
   async function confirmRemoval(){
@@ -366,8 +377,8 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
       </div>}
     </div>
     <dialog ref={removalDialog} className={`${styles.dialog} ${styles.removeDialog}`} role="alertdialog" aria-labelledby={`${markerId}-remove-title`} aria-describedby={`${markerId}-remove-description`} onCancel={event=>{if(saving)event.preventDefault();else setRemovingEdge(null);}}>
-      <header><h2 id={`${markerId}-remove-title`}>{checkingRemoval?'Checking policy…':removalBlocked?'Could not verify policy':'Delete policy?'}</h2><button type="button" disabled={saving} aria-label="Close removal dialog" onClick={()=>{removalDialog.current?.close();setRemovingEdge(null);}}><X size={20}/></button></header>
-      <p id={`${markerId}-remove-description`}>{checkingRemoval?'Checking whether a live collection uses this policy…':removalBlocked?'Policy status could not be verified. Please try again.':removalLive?'Deleting stops routing. For completed table migrations, Pollybase restores all verified rows and original permissions on the source. Other databases keep their local rows and stop syncing. Unfinished migrations remain protected.':`Remove “${removingEdge?.name||'Policy'}” and its connections from the canvas? Database records will not be deleted.`}</p>
+      <header><h2 id={`${markerId}-remove-title`}>{checkingRemoval?'Checking policy…':removalBlocked?'Cannot delete policy yet':'Delete policy?'}</h2><button type="button" disabled={saving} aria-label="Close removal dialog" onClick={()=>{removalDialog.current?.close();setRemovingEdge(null);}}><X size={20}/></button></header>
+      <p id={`${markerId}-remove-description`}>{checkingRemoval?'Checking whether a live collection uses this policy…':removalBlocked?'Deletion is paused to protect your data.':removalLive?'Deleting stops routing. For sharded tables, Pollybase restores all verified rows and original permissions on the source before removing the policy. Other databases keep their local rows and stop syncing.':`Remove “${removingEdge?.name||'Policy'}” and its connections from the canvas? Database records will not be deleted.`}</p>
       <label><span>Type <strong>{removingEdge?.name||'Policy'}</strong> to confirm</span><input autoComplete="off" spellCheck={false} value={deleteName} disabled={saving||checkingRemoval} onChange={event=>setDeleteName(event.target.value)}/></label>{removalError&&<p role="alert" className={styles.error}>{removalError}</p>}
       <footer><button type="button" className={styles.cancelRemoval} disabled={saving} onClick={()=>{removalDialog.current?.close();setRemovingEdge(null);}} autoFocus>{removalBlocked?'Close':'Cancel'}</button>{!checkingRemoval&&!removalBlocked&&<button type="button" className={styles.confirmRemoval} disabled={saving||checkingRemoval||deleteName!==(removingEdge?.name||'Policy')} onClick={()=>void confirmRemoval()}>{saving?'Deleting…':'Delete policy'}</button>}</footer>
     </dialog>

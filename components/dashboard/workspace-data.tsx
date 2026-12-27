@@ -6,6 +6,7 @@ import { ArrowsClockwise, CaretDown, Database, MagnifyingGlass, Trash, Plus } fr
 import PollybaseRecords from "./pollybase-records";
 import DatabaseProviderIcon from "./database-provider-icon";
 import DatabaseLoadingItem from "./database-loading-item";
+import ExplorerMigration from "./explorer-migration";
 import {databaseProviderLabels, type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import useExplorerSelection from "./use-explorer-selection";
 import {resolveExplorerTable} from "@/lib/clusters/explorer-table-selection";
@@ -104,13 +105,13 @@ export default function WorkspaceData({clusterId, databases, databasesHref}: Pro
         <button className={base.edit} disabled={!active.length} aria-label="Refresh Explorer" title="Refresh Explorer" onClick={()=>refresh(n=>n+1)}><ArrowsClockwise size={16}/></button>
       </div>
     </header>
-    <Explorer rowRevision={rowRevision} notify={notify} refresh={()=>refresh(n=>n+1)} databases={databases} databasesHref={databasesHref} revision={revision} selection={selection} cluster={clusterId} empty={
+    <Explorer setSelected={setSelected} rowRevision={rowRevision} notify={notify} refresh={()=>refresh(n=>n+1)} databases={databases} databasesHref={databasesHref} revision={revision} selection={selection} cluster={clusterId} empty={
       !databases?<Skeleton/>:!databases.length?<Link className={base.primary} href={databasesHref}>Connect database</Link>:"Select one or more databases to browse their tables."
     }/>
   </div>;
 }
 
-function Explorer({notify,refresh,revision,rowRevision,selection,cluster,empty,databases,databasesHref}:Omit<Props,"clusterId">&{notify:(message:string)=>void;refresh:()=>void;revision:number;rowRevision:number;selection:string;cluster:string;empty:React.ReactNode}) {
+function Explorer({notify,refresh,revision,rowRevision,selection,setSelected,cluster,empty,databases,databasesHref}:Omit<Props,"clusterId">&{notify:(message:string)=>void;refresh:()=>void;revision:number;rowRevision:number;selection:string;setSelected:(ids:string[])=>void;cluster:string;empty:React.ReactNode}) {
   const [loaded,setCatalog]=useState<{revision:number;selection:string;groups:Group[];schemas:string[];errors:string[];pending:boolean;completed:string[];loadRevision:number}|null>(null);
   const catalog=loaded?.selection===selection?loaded:null;
   const catalogRefreshing=!!catalog&&catalog.revision!==revision;
@@ -184,6 +185,13 @@ function Explorer({notify,refresh,revision,rowRevision,selection,cluster,empty,d
 
   const placeholder=remembered[1]&&catalog?.errors.length&&!table?"Could not verify the selected table. Retry loading tables.":selection==="[]"?empty:catalog?.errors.length&&!groups.length?"Could not load tables from the selected databases.":current&&!groups.some(group=>group.schema===current)?`No readable tables in ${current} yet. Create a table or check this connection’s permissions.`:!groups.length?"No readable tables found.":"No matching tables.";
   const panel=(view:string)=> <div className={styles.body}>
+    <ExplorerMigration key={cluster} cluster={cluster} sources={catalogSources} databases={databases??[]}
+      revision={revision} refresh={refresh} openTable={(ids,schema,name)=>{
+        setFilter("");
+        setSelected(ids);
+        remember([schema,name,""]);
+        refresh();
+      }}/>
     {!!catalog?.errors.length&&<div role="alert" className={styles.warning}>{catalog.errors.join(" · ")}</div>}
     {schemas.length>0||groups.length>0||pending.length>0||waiting.length>0?<div className={styles.layout}>
       <aside>

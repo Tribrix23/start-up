@@ -59,7 +59,11 @@ export default function Page() {
           body: (
             <>
               <p>
-                Enter a unique password between 12 and 128 characters. Save it in your password manager.
+                Choose a unique password rated <strong>High</strong> or <strong>Very high</strong>.
+                Use at least 12 characters with uppercase and lowercase letters, a number and a symbol.
+                You can also use a passphrase of at least 20 characters with spaces or punctuation.
+                Avoid common passwords and repeated patterns. The limit is 128 bytes.
+                Save it in your password manager.
                 Pollybase uses this password for control-plane connections and VPC agents.
               </p>
               <p>
