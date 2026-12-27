@@ -18,7 +18,7 @@ function CompatibilityBadge({status,label}:{status:string;label:string}){
  </span>
 }
 
-type Table={schema:string;name:string;oid:number;key:string;columns:string[];blockers:string[];related?:boolean;family?:number[];resume?:{group:string;nodes:string[];copies:number;online?:boolean}};
+type Table={schema:string;name:string;oid:number;key:string;columns:string[];generatedColumns?:string[];blockers:string[];related?:boolean;family?:number[];resume?:{group:string;nodes:string[];copies:number;online?:boolean}};
 export type EnrolledShardTable={id:string;table:null|{schema:string;table:string;key:string;colocation?:{group:string}};copies:number;generation:number;movingBuckets:number;retiredBuckets:number;repairingRecords:number;importState?:string;groupState?:string};
 export type ShardedTableAllowance={plan:string;limit:number;used:number;remaining:number};
 
@@ -89,7 +89,8 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
  const compatibilityBlocker=checking?'Checking related-table compatibility.':readinessError||`Related-table sharding is unavailable${readiness?.checks.some(check=>!check.ready)?` on ${readiness.checks.filter(check=>!check.ready).map(check=>check.id==='control'?'the Pollybase service':check.name).join(', ')}`:''}. See the compatibility check above.`;
  function tableOption(item:Table){
   const base={value:String(item.oid),label:item.schema+'.'+item.name};
-  if(!item.related)return {...base,blockers:item.blockers};
+  const calculated=item.generatedColumns?.length?`PostgreSQL calculates ${item.generatedColumns.join(', ')} on each shard.`:'';
+  if(!item.related)return {...base,description:!item.blockers.length?calculated:'',blockers:item.blockers};
   const members=tables.filter(t=>item.family?.includes(t.oid));
   if(members.length<2||members.length!==item.family?.length||members.some(t=>!t.related)){
    return {...base,blockers:['The related table list is incomplete. Refresh the source database.']};
@@ -98,15 +99,21 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
   const blockers:string[]=[];
   if(!familyAllowed)blockers.push('Choose a new hash policy to shard these tables together.');
   else if(item.resume&&!matchesOwners(item.resume))blockers.push('Use the same databases as the stopped migration.');
-  else if(members.length>selectionLimit)blockers.push(`These tables need ${members.length} slots. You have ${selectionLimit} available.`);
   else if(!readiness?.ready)blockers.push(compatibilityBlocker);
-  return {...base,description:`${item.resume?'Resume migration with':'Shards together with'} ${linked.join(', ')}`,blockers};
+  else if(!tableAllowance)blockers.push('Checking your plan limits…');
+  else if(members.length>selectionLimit){
+   const {plan,remaining,limit}=tableAllowance;
+   const action=!limit?'Check your subscription.':plan.toLowerCase()==='enterprise'?'Request a higher table limit.':members.length>limit?'Upgrade to a plan with a higher table limit.':'Free up slots or upgrade your plan.';
+   blockers.push(`Foreign keys are supported. These tables need ${members.length} slots. Your ${plan} plan has ${remaining} of ${limit} available. ${action}`);
+   return {...base,description:`Shards together with ${linked.join(', ')}. ${calculated}`,blockers,showPlans:!!limit&&plan.toLowerCase()!=='enterprise'};
+  }
+  return {...base,description:`${item.resume?'Resume migration with':'Shards together with'} ${linked.join(', ')}. ${calculated}`,blockers};
  }
  function toggleTable(value:string){
   const item=tables.find(table=>String(table.oid)===value);
   if(familyAllowed&&item?.related&&item.family){
    const members=item.family.map(String);
-   if(members.length>selectionLimit)return;
+   if(tableOption(item).blockers.length>0)return;
    const next=chosenTables.includes(value)?[]:members;
    if(item.resume)setCopies(next.length?item.resume.copies:1);
    setChosenTables(next);setSelected(next[0]??'');setRoutingColumn('');return;
@@ -177,7 +184,7 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
      placeholder={loading?"Loading tables…":"Choose tables"} onToggle={toggleTable}/>
     <small>{family?`Selected together — ${tables.filter(t=>chosenTables.includes(String(t.oid))).map(t=>t.schema+'.'+t.name).join(', ')}`:chooseRoutingColumn?'Choose one table to configure its routing column.':collectionId?'This collection accepts one source table.':`Choose up to ${selectionLimit} tables based on your remaining account allowance.`}</small>
    </div>
-   {chosenTables.length>1&&<p>{family?'The parent and its children share shard owners. Foreign keys, supported checks, and updated_at behavior are preserved. Reassigning a child uses a recoverable gateway transaction.':'Each table uses its own primary key. No column is added or renamed.'}</p>}{table&&chosenTables.length===1&&<><p>Primary key: <code>{table.key}</code>. {keyMode==='auto'&&strategy==='hash'?<>Pollybase automatically uses this key to distribute rows. No column is added or renamed.</>:keyMode!=='auto'?<>This existing policy routes by <code>{policyKey??'id'}</code>.</>:null}</p>{chooseRoutingColumn&&<label>{strategy==='range'?'Numeric routing column':'Date or timestamp routing column'}<select required value={routingColumn} onChange={event=>setRoutingColumn(event.target.value)}><option value="">Choose a column from this table</option>{table.columns.map(column=><option key={column} value={column}>{column}</option>)}</select><small>{strategy==='range'?'Requires a NOT NULL integer or numeric column.':'Requires a NOT NULL date or timestamp with timezone column.'} Pollybase verifies the column before starting migration.</small></label>}</>}
+   {chosenTables.length>1&&<p>{family?'The parent and its children share shard owners. Foreign keys, supported checks, and updated_at behavior are preserved. Reassigning a child uses a recoverable gateway transaction.':'Each table uses its own primary key. No column is added or renamed.'}</p>}{table&&chosenTables.length===1&&<><p>Primary key: <code>{table.key}</code>. {keyMode==='auto'&&strategy==='hash'?<>Pollybase automatically uses this key to distribute rows. No column is added or renamed.</>:keyMode!=='auto'?<>This existing policy routes by <code>{policyKey??'id'}</code>.</>:null}</p>{chooseRoutingColumn&&<label>{strategy==='range'?'Numeric routing column':'Date or timestamp routing column'}<select required value={routingColumn} onChange={event=>setRoutingColumn(event.target.value)}><option value="">Choose a column from this table</option>{table.columns.filter(column=>!table.generatedColumns?.includes(column)).map(column=><option key={column} value={column}>{column}</option>)}</select><small>{strategy==='range'?'Requires a NOT NULL integer or numeric column.':'Requires a NOT NULL date or timestamp with timezone column.'} Pollybase verifies the column before starting migration.</small></label>}</>}
    {(family||existing&&enrolled?.table?.colocation)&&<p className={ui.formNote}>Use the Pollybase API for consistent related-table reads. Reads pause during recovery. Direct SQL reads can see an operation while it is completing.</p>}
    {!family&&table?.blockers.length? <p>{table.blockers.join(' ')}</p>:null}</>}
    {(!initialize||!!mode)&&<><label><span id={`${copiesHelp}-label`}>Copies per row</span><RoundedSelect aria-labelledby={`${copiesHelp}-label`} value={copies} disabled={busy||!!resume} onChange={event=>setCopies(Number(event.target.value))}><option value={1}>1 · distribute rows, without a mirror</option><option value={2}>2 · primary and mirror</option>{nodes.length>=3&&<option value={3}>3 · primary and two mirrors</option>}</RoundedSelect></label>

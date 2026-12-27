@@ -11,6 +11,7 @@
 .option>span{min-width:0;overflow-wrap:anywhere}
 .menu .option>span>small{display:block;color:var(--dashboard-muted,#64748b);margin:3px 0 0;font-size:11px;line-height:1.6}
 .option:has(input:disabled){cursor:not-allowed;color:var(--dashboard-muted,#64748b)}
+.menu .option a{color:var(--dashboard-accent,#6554ef);text-decoration:underline;text-underline-offset:2px;white-space:nowrap;font-weight:600}
 .menu p{padding:10px;margin:0;font-size:12px}
 .menu{transform-origin:top left;transition:opacity 160ms cubic-bezier(.23,1,.32,1),transform 180ms cubic-bezier(.23,1,.32,1)}
 .menu[data-side=above]{transform-origin:bottom left}
