@@ -2,6 +2,7 @@
 .editor:focus-within { border-bottom-color:var(--accent); }
 .editor pre,.editor textarea { box-sizing:border-box; position:absolute; inset:0; width:100%;height:100%;margin:0;border:0!important;border-radius:0;padding:18px; font:13px/1.7 ui-monospace,monospace;letter-spacing:normal;tab-size:4;white-space:pre;overflow:auto;scrollbar-gutter:stable; }
 .editor pre { pointer-events:none;background:var(--paper);color:var(--dashboard-text,#142438); }
+.editor pre code { display:block;font:inherit;letter-spacing:inherit;white-space:inherit;color:inherit;background:transparent;border:0;padding:0; }
 .editor textarea { resize:none;background:transparent!important;color:transparent!important;-webkit-text-fill-color:transparent;caret-color:var(--dashboard-text,#142438);outline:none!important;box-shadow:none!important; }
 .editor textarea::selection { background:rgba(108,76,255,.23); }
 .editor textarea::placeholder { color:var(--muted,#718096);-webkit-text-fill-color:var(--muted,#718096); }

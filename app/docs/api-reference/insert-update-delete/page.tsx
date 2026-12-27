@@ -171,6 +171,12 @@ export default function Page() {
 Idempotency-Key: 8e962dc2-345a-4d81-a540-e5511c788cb2`}</CodeSample>
               <p>
                 Ordinary PostgreSQL updates use filters for preconditions and reject <code>If-Match</code>.
+                {" "}For PostgreSQL inserts, updates and deletes, send a unique <code>Idempotency-Key</code>
+                {" "}of 8–128 visible ASCII characters. Retry with the same target, key and request.
+                If you see <code>COMMIT_UNKNOWN</code> or <code>WRITE_ROUTE_CHANGED</code>, check the
+                original write before issuing another one. A new key can cause a duplicate.
+              </p>
+              <p>
                 For the built-in PollyDB <code>records</code> table, use PUT or DELETE on the{" "}
                 <Link href="/docs/api-reference/cluster-endpoints">keyed database route</Link>.
               </p>

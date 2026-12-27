@@ -24,7 +24,7 @@ function LogDetails({entry,close}:{entry:LogEntry;close:()=>void}){
  return <dialog ref={dialog} className={styles.details} onCancel={close} aria-labelledby="log-detail-title">
   <header><div><span>Event details</span><h2 id="log-detail-title">{entry.source}</h2></div><button type="button" aria-label="Close event details" onClick={close}><X size={18}/></button></header>
   <div className={styles.detailBody}><span className={styles.level} data-level={entry.severity}><i/>{entry.severity}</span><p>{entry.message}</p>
-   <dl>{[['Timestamp',new Date(entry.at).toLocaleString()],['Event ID',entry.id],['Request ID',entry.requestId],['Method',entry.method],['Route',entry.path],['Status',entry.status],['Duration',entry.durationMs===null?null:`${entry.durationMs.toFixed(2)} ms`]].filter(([,value])=>value!==null&&value!==undefined).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+   <dl>{[['Timestamp',new Date(entry.at).toLocaleString()],['Event ID',entry.id],['Request ID',entry.requestId],['Method',entry.method],['Route',entry.path],['Status',entry.status],['Read path',entry.trace?.route],['Admission wait',entry.trace && entry.trace.admissionMs+' ms'],['Provider checkouts',entry.trace?.checkouts],['Total checkout time',entry.trace && entry.trace.checkoutMs+' ms'],['Checkout issue',entry.trace?.problem],['Connection ID',entry.trace?.connectionId],['Duration',entry.durationMs===null?null:`${entry.durationMs.toFixed(2)} ms`]].filter(([,value])=>value!==null&&value!==undefined).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
    <details><summary>Event JSON</summary><pre>{JSON.stringify(entry,null,2)}</pre></details>
   </div><footer><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(JSON.stringify(entry,null,2));setCopied(true)}catch{setCopied(false)}}}>{copied?<Check size={15}/>:<Copy size={15}/>} {copied?'Copied':'Copy JSON'}</button><button type="button" onClick={close}>Close</button></footer>
  </dialog>;
@@ -33,6 +33,33 @@ function LogDetails({entry,close}:{entry:LogEntry;close:()=>void}){
 const LogRow=memo(function LogRow({entry,select}:{entry:LogEntry;select:(entry:LogEntry)=>void}){
  return <tr className={styles.logRow} onClick={()=>select(entry)}><td><time dateTime={entry.at} title={fullDateFormatter.format(new Date(entry.at))}><span>{dayFormatter.format(new Date(entry.at))}</span>{time(entry.at)}</time></td><td><span className={styles.level} data-level={entry.severity}><i/>{entry.status??entry.severity}</span></td><td><span className={styles.sourceTag}>{entry.source}</span></td><td><code className={styles.method}>{entry.method??'—'}</code></td><td><button type="button" className={styles.message} onClick={e=>{e.stopPropagation();select(entry)}} title={entry.message}>{entry.path&&<code>{entry.path}</code>}<span>{entry.message}</span></button></td><td><code className={styles.duration}>{entry.durationMs===null?'—':`${durationFormatter.format(entry.durationMs)} ms`}</code></td><td><button type="button" className={styles.iconButton} aria-label={`Inspect event ${entry.id}`} onClick={e=>{e.stopPropagation();select(entry)}}><CaretRight size={14}/></button></td></tr>;
 });
+
+function RequestHealth({health,recovery}:LogSnapshot) {
+ if(!health) return null;
+ const {requests,failed,throttled,p95,providerIssues}=health;
+ return <section className={styles.health} aria-label="Matching HTTP requests and cluster recovery">
+  <dl>
+   <div><dt>Matching requests</dt><dd>{requests.toLocaleString()}</dd></div>
+   <div><dt>95th percentile</dt><dd>{p95===null?'—':Math.round(p95)+' ms'}</dd></div>
+   <div><dt>Server errors</dt><dd>{failed}</dd></div>
+   <div><dt>Throttled</dt><dd>{throttled}</dd></div>
+   <div><dt>Checkout issues</dt><dd>{providerIssues}</dd></div>
+  </dl>
+  {recovery && recovery.pending>0 && <div role="status">
+   <strong>Cluster-wide · {recovery.pending} unconfirmed table writes over 30 seconds old</strong>
+   {recovery.oldest && <> · Oldest since {new Date(recovery.oldest).toLocaleString()}.</>}
+   {recovery.requestId && <> Search for request <code>{recovery.requestId}</code>.</>} Verify the destination before retrying. Use the original idempotency key and payload.
+  </div>}
+  {recovery?.cascade && <div role="status">
+   <strong>Cluster-wide · Related write awaiting completion</strong> · {recovery.cascade.state} since {new Date(recovery.cascade.since).toLocaleString()}.
+   Check the recovery worker and participating databases for job <code>{recovery.cascade.jobId}</code> ({recovery.cascade.attempts} attempts). Avoid manual writes until it finishes.
+  </div>}
+  {(providerIssues>0||failed>0||throttled>0) && <div role="status">
+   {providerIssues>0?'Check the connection ID and checkout issue in event details. A cooldown means repeated connection failures. ':failed>0?'Inspect failed requests by request ID and check the affected service. ':''}
+   {throttled>0 && 'Reduce parallel requests and follow the Retry-After header.'}
+  </div>}
+ </section>
+}
 
 export default function LiveLogViewer({clusterId}:{clusterId:string}){
  const online=useSyncExternalStore(subscribeOnline,()=>navigator.onLine,()=>true);
@@ -135,6 +162,7 @@ export default function LiveLogViewer({clusterId}:{clusterId:string}){
    <div className={styles.results}>
     <div className={styles.resultHeading}><div><span className={styles.eyebrow}>Event stream</span><strong>{snapshot?snapshot.total.toLocaleString():'—'}<span> matching events</span></strong></div><span className={styles.connection} role="status"><i data-state={!online||error?'error':live?'live':'paused'}/>{!online?'Offline · waiting for connection':error?(live?'Reconnecting':'Refresh failed'):!live?'Live updates paused':refreshing?'Checking for events…':'Refreshes every 3 seconds'}</span></div>
     <section className={styles.timeline} aria-label="Log activity timeline"><div className={styles.bars}>{buckets.map((bucket,i)=><button type="button" key={i} disabled={!snapshot||!bucket.count} title={`${shortTime(from+(to-from)*i/24)} · ${bucket.count} events · ${bucket.errors} errors`} aria-label={`Filter timeline bucket ${i+1}, ${bucket.count} events`} onClick={()=>{change({range:'custom',from:new Date(from+(to-from)*i/24).toISOString(),to:new Date(from+(to-from)*(i+1)/24).toISOString()});setLive(false)}}><span style={{transform:`scaleY(${bucket.count/maximum})`}} data-loading={!snapshot} data-level={bucket.errors?'error':bucket.warnings?'warning':'info'}/></button>)}</div><div className={styles.timelineTicks}>{[0,1,2,3,4].map(i=><span key={i}>{snapshot?shortTime(from+(to-from)*i/4):'—'}</span>)}</div></section>
+    {snapshot&&<RequestHealth {...snapshot}/>}
     {error&&<div role="alert" className={styles.error}><span>{error} {rows.length>0?'Showing the last successful results.':''}</span><button type="button" onClick={()=>void load()}>Retry</button></div>}
     {newCount>0&&<button type="button" className={styles.newEvents} onClick={()=>{const merged=mergeLogEntries(unseen.current,rowState.current);unseen.current=[];rowState.current=merged;setRows(merged);setNewCount(0);scrollOffset.current=0;setScrollTop(0);if(tableFrame.current)tableFrame.current.scrollTop=0}}>{newCount.toLocaleString()} new events · Show newest</button>}
     <div ref={tableFrame} className={styles.tableFrame} onScroll={event=>{scrollOffset.current=event.currentTarget.scrollTop;if(scrollAnimation.current===null)scrollAnimation.current=requestAnimationFrame(()=>{scrollAnimation.current=null;setScrollTop(scrollOffset.current)})}} aria-busy={refreshing&&!snapshot}><table aria-rowcount={rows.length+1}><colgroup><col style={{width:115}}/><col style={{width:105}}/><col style={{width:135}}/><col style={{width:70}}/><col/><col style={{width:95}}/><col style={{width:56}}/></colgroup><thead><tr><th>Timestamp</th><th>Level / status</th><th>Source</th><th>Method</th><th>Event message</th><th>Duration</th><th><span className={styles.srOnly}>Details</span></th></tr></thead><tbody>{!snapshot&&!error?Array.from({length:8},(_,i)=><tr key={i} className={styles.skeleton} aria-hidden="true">{Array.from({length:7},(_,j)=><td key={j}><span/></td>)}</tr>):<>{renderWindow.top>0&&<tr className={styles.spacer} aria-hidden="true"><td colSpan={7} style={{height:renderWindow.top}}/></tr>}{rows.slice(renderWindow.start,renderWindow.end).map(entry=><LogRow key={entry.id} entry={entry} select={selectEntry}/>)}{renderWindow.bottom>0&&<tr className={styles.spacer} aria-hidden="true"><td colSpan={7} style={{height:renderWindow.bottom}}/></tr>}</>}</tbody></table>{snapshot&&!rows.length&&<div className={styles.empty}><Receipt size={26}/><h3>No events in this view</h3><p>Try a wider time range or reset your filters. {live?'New matching events will appear automatically.':''}</p>{activeFilters&&<button type="button" onClick={()=>setFilters(defaultLogFilters())}>Reset filters</button>}</div>}</div>

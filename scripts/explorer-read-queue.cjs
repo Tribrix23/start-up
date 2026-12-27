@@ -1,7 +1,7 @@
 const assert=require('assert/strict'),fs=require('fs'),ts=require('typescript'),Module=require('module');
 const compiled=ts.transpileModule(fs.readFileSync('lib/clusters/explorer-request.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const mod=new Module('explorer-request-test',module);mod._compile(compiled,'explorer-request-test.js');
-const {readExplorer}=mod.exports,original=global.fetch;
+const {readExplorer,collectExplorer}=mod.exports,original=global.fetch;
 (async()=>{
  let active=0,maximum=0,calls=0;
  global.fetch=async()=>{
@@ -10,7 +10,7 @@ const {readExplorer}=mod.exports,original=global.fetch;
   return Response.json({tables:[]});
  };
  await Promise.all(Array.from({length:4},(_,i)=>readExplorer('cluster','db'+i,{},new AbortController().signal)));
- assert.equal(calls,4);assert.equal(maximum,1);
+ assert.equal(calls,4);assert.equal(maximum,2);
  maximum=0;
  await Promise.all(['one','two'].map(cluster=>readExplorer(cluster,'db',{},new AbortController().signal)));
  assert.equal(maximum,2);
@@ -37,5 +37,27 @@ const {readExplorer}=mod.exports,original=global.fetch;
  await assert.rejects(readExplorer('catalog-deny','db',{catalog:true},new AbortController().signal),/Forbidden/);assert.equal(calls,1);
  const abort=new AbortController();abort.abort();
  await assert.rejects(readExplorer('abort','db',{},abort.signal));assert.equal(calls,1);
- console.log('PASS Explorer serializes cluster reads, keeps clusters independent, retries busy reads, supports legacy and current catalogs, and preserves permission errors and cancellation');
+ let finishSlow,sawFast=false;
+ const pendingCatalog=collectExplorer([{id:'slow',name:'Slow'},{id:'fast',name:'Fast'}],
+  source=>source.id==='slow'?new Promise(resolve=>{finishSlow=resolve}):Promise.resolve({tables:[]}),
+  new AbortController().signal,data=>{if(data.items.length===1){assert.equal(data.items[0].source.id,'fast');sawFast=true}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(sawFast,true);
+ finishSlow({tables:[]});
+ const catalog=await pendingCatalog;
+ assert.equal(catalog.pending,false);assert.deepEqual(catalog.completed,['slow','fast']);assert.deepEqual(catalog.items.map(x=>x.source.id),['slow','fast']);
+ assert.deepEqual(await collectExplorer([],async()=>{},new AbortController().signal),{items:[],errors:[],pending:false,completed:[]});
+ let unblock;
+ const held=new Promise(resolve=>{unblock=resolve});
+ global.fetch=async()=>{await held;return Response.json({})};
+ const inFlight=[readExplorer('cancel-wait','one',{},new AbortController().signal),readExplorer('cancel-wait','two',{},new AbortController().signal)];
+ const canceled=new AbortController();
+ const waiting=readExplorer('cancel-wait','third',{},canceled.signal);
+ canceled.abort();
+ await assert.rejects(waiting);
+ unblock();await Promise.all(inFlight);
+ calls=0;global.fetch=async()=>{calls++;return Response.json({error:'Busy'},{status:429,headers:{'retry-after':'1'}})};
+ await assert.rejects(readExplorer('bounded-retry','db',{},new AbortController().signal),/Busy/);
+ assert.equal(calls,3);
+ console.log('PASS Explorer bounds parallel cluster reads, keeps clusters independent, retries busy reads, supports legacy and current catalogs, and preserves permission errors and cancellation');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>global.fetch=original);

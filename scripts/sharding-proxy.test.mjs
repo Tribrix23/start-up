@@ -38,3 +38,25 @@ test('groups proxy preserves readiness, policy and node queries through the real
  const invalid=await route.GET(new Request('https://app.example.com/api/clusters/invalid/sharding/groups?'+query),{params:Promise.resolve({id:'invalid'})});
  assert.equal(invalid.status,404);assert.equal(calls.length,3);
 });
+
+test('backup export preserves request correlation and omits absent idempotency keys',async()=>{
+ const calls=[];
+ const {forwardGo}=load('../lib/clusters/proxy.ts',{
+  'server-only':{},'./backend.mjs':{backendURL:path=>new URL(path,'http://127.0.0.1:18081')},
+  './client-address':{clientAddress:()=>''},'@/lib/security/headers':{isProgrammaticShardToken:()=>false,isCrossOriginWrite:()=>false}
+ },{process:{env:{}},fetch:async(url,options)=>{
+  calls.push({url,options});
+  return Response.json({sql:'COMMIT;\n'},{headers:{'X-Pollybase-Request-ID':'trace-1'}});
+ }});
+ const route=load('../app/api/clusters/[id]/backups/[[...path]]/route.ts',{'@/lib/clusters/proxy':{forwardGo}});
+ const id='aaaaaaaa-1111-4222-8333-aaaaaaaaaaaa',job='bbbbbbbb-1111-4222-8333-bbbbbbbbbbbb';
+ const path='/api/clusters/'+id+'/backups/'+job+'/export';
+ const request=new Request('https://app.example.com'+path,{method:'POST',body:'{}'});
+ const result=await route.POST(request,{params:Promise.resolve({id,path:[job,'export']})});
+ assert.equal(calls[0].url.pathname,path);
+ assert.equal(calls[0].options.method,'POST');
+ assert.equal(new Headers(calls[0].options.headers).has('idempotency-key'),false);
+ assert.equal(result.headers.get('x-pollybase-request-id'),'trace-1');
+ assert.equal(result.headers.get('cache-control'),'no-store');
+ assert.equal((await result.json()).sql,'COMMIT;\n');
+});

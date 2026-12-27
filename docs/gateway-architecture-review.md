@@ -55,6 +55,24 @@ These results use disposable PostgreSQL 19 databases on Windows. The release gat
 - [ ] Benchmark a full migration through the public endpoint under representative concurrent traffic. Measure activation duration, failed and duplicate writes, timeouts and provider latency. Compare repeated warm runs under the same load.
 - [ ] Exercise the [staging read probe](../deploy/check-ha.mjs) against two independent hosts during a drain and a host outage. Reconcile test writes separately. Track database failover separately from gateway failover.
 
+### Priorities 4–6 implemented and tested locally
+
+- [x] **SEC-01 · Tenant isolation.** Validate browser cluster ownership before dispatch, bind personal token scopes to actual route segments and recheck token and cluster key grants at use. [Two gateway handlers](../backend/tenant_credentials_test.go) tested foreign identifiers, denied data access, scope restrictions, network rules and revocation against the same control database.
+- [x] **SEC-02 · Credential rotation and recovery.** [Versioned keys](../backend/credential_ring.go) read legacy and named envelopes. [Maintenance commands](../backend/credential_maintenance.go) verify the catalog and re-encrypt each cluster transactionally. An interrupted rotation rolled back. A fresh process used only the new key and a dump restored on another local PostgreSQL server to read a provider test record.
+- [x] **CONS-01 · Write guarantees.** Added [durable Table API receipts](../backend/gateway_receipts.go) and the [operation matrix](gateway-safeguards.md#write-outcomes). [Two-handler tests](../backend/gateway_receipts_test.go) covered competing inserts, changed requests, lost confirmation after provider commit, cutover and replay of edits and deletes after a row disappeared.
+
+### Priorities 7–9 implemented for rehearsal
+
+- [x] **ROUTE-01 · Route validation.** Bind PostgreSQL Table API discovery and pagination to a relation and credential version. Recheck ownership, physical table reservations and online source state before execution. Revalidate live replica grants and routing edges after connecting. See the [route change tests](../backend/gateway_route_changes_test.go).
+- [x] **REC-01 · Populated restore.** [A two-process rehearsal](../backend/populated_recovery_test.go) shut down the original database servers, restored two synthetic accounts and their providers on fresh servers, reopened encrypted artifacts and checked relationships, isolation and replay through HTTP.
+- [x] **SCALE-01 · Capacity harness.** Run [authenticated HTTP workloads](../backend/gateway_capacity_test.go) through one and two gateway processes. Short bursts can wait up to 150 ms for a Table API slot within the existing deadline. Full queues return a retry delay. See the [results and staging procedure](gateway-rehearsal.md).
+
+### Priorities 10–12 implemented for rehearsal
+
+- [x] **ISO-01 · Fault isolation.** Bound active and waiting compute requests per account on each gateway. Repeated PostgreSQL connection failures trigger a cooldown with one recovery probe per pool. The [isolation drill](../backend/gateway_isolation_test.go) exercises separate customers on disposable PostgreSQL.
+- [x] **OPS-01 · Operational visibility.** Logs & Alerts shows filtered HTTP counts, p95 duration, checkout issues and throttles. Open an event for timing and route details. Cluster-wide warnings identify old unconfirmed provider writes and unfinished related writes.
+- [x] **EXIT-01 · Independent access.** Export SQL from verified backups and import into PostgreSQL. [Reconstruction tests](../backend/backup_export_test.go) cover typed PollyDB data, mirrored rows, deletions, relationships and independent writes. Follow the [operations and exit guide](gateway-operations-and-exit.md) before changing application writers.
+
 ### Pending implementation or strengthening
 
 Every item here corresponds to the backlog and its completion criteria. Some extend existing code and others require new infrastructure or operational evidence.
@@ -62,15 +80,15 @@ Every item here corresponds to the backlog and its completion criteria. Some ext
 - [ ] **ONLINE-01 · FIRST PRIORITY** · Prove recovery, sustained traffic, retry safety and a measured cutover budget before promoting online initialization beyond preview.
 - [ ] **HA-01 · Multi-instance topology** · Rehearse concurrent startup and takeover in staging, including worker session loss during each kind of side effect.
 - [ ] **HA-02 · Gateway redundancy** · Deploy independent staging targets and measure host loss, rolling updates and rollback through the real load balancer.
-- [ ] **SEC-01 · Tenant isolation evidence.** Complete cross-tenant access coverage for all resource types across serving instances.
-- [ ] **SEC-02 · Key lifecycle.** Implement and rehearse encryption-key rotation and recovery without the original host.
-- [ ] **CONS-01 · Write guarantees.** Publish the operation matrix and complete distributed interruption and retry drills.
-- [ ] **ROUTE-01 · Routing correctness.** Verify ownership moves, revoked access, ambiguous targets and stale state across gateways.
-- [ ] **REC-01 · Complete recovery.** Restore populated synthetic tenants, provider state, artifacts and independently held secrets.
-- [ ] **SCALE-01 · Capacity measurements.** Establish sustainable workload, overload behavior and scaling thresholds.
-- [ ] **ISO-01 · Fault isolation.** Strengthen fair admission and prove that a failing provider or busy tenant does not exhaust unrelated service.
-- [ ] **OPS-01 · Operational visibility.** Complete request-path dashboards, actionable alerts and pending-recovery diagnostics.
-- [ ] **EXIT-01 · Independent access.** Publish and rehearse export, sharded reconstruction and writer cutover procedures.
+- [ ] **SEC-01 · Tenant isolation evidence.** Extend the matrix to every nested resource, background job and administrative path. Repeat it on every deployed gateway using actual service roles.
+- [ ] **SEC-02 · Key custody.** Verify independent secret recovery, a staged rotation and a restore including historical backup artifacts on a replacement host.
+- [ ] **CONS-01 · Distributed interruptions.** Test host loss, dropped acknowledgements and control database failover under load. Monitor unresolved receipts and validate retention and reconciliation before pruning.
+- [ ] **ROUTE-01 · Deployment evidence.** Overlap promotion and movement with traffic through different deployed gateways. Validate access changes, stale requests and fallback against the actual providers.
+- [ ] **REC-01 · Independent recovery.** Restore off-host snapshots, provider state, artifacts and independently escrowed secrets on replacement infrastructure. Time the entire handoff and measure any lost acknowledgements.
+- [ ] **SCALE-01 · Production capacity.** Repeat the [load report](gateway-rehearsal.md) on production-sized staging infrastructure. Measure sustained load, shard scans, coordinated writes and remaining capacity after host loss.
+- [ ] **ISO-01 · Deployment evidence.** Measure healthy customer tail latency during sustained overload, provider timeouts, failed jobs and host loss on multiple gateways.
+- [ ] **OPS-01 · Operational drills.** Exercise external paging, cross-host request correlation, missing event detection and operator reconciliation during an outage.
+- [ ] **EXIT-01 · Full handoff.** Rehearse a production-sized application cutover with independently retained artifacts, credentials and rollback after losing the original host.
 - [ ] **DATA-01 · Deployment gates.** Extend schema compatibility and readiness coverage through interruption and resume.
 - [ ] **DATA-02 · Copy availability.** Verify one-copy and multiple-copy behavior during owner failure.
 - [ ] **REPL-01 · Target freshness.** Strengthen per-target freshness, error reporting, mode compatibility and plan validation.
@@ -105,11 +123,11 @@ For a completed improvement, add the implementing change reference, verification
 | --- | --- | --- | --- |
 | Single point of failure | ALB deployment instructions, graceful shutdown, metadata health check | Supplied deployment has one application host. Redundancy and failover across hosts are unproven. | P0 |
 | Scalability | Concurrent Go handlers, bounded admission, reusable provider pools, shared reservations | No measured capacity envelope or verified multi-instance deployment and worker coordination. | P1 |
-| Security | Credential encryption, verified TLS, ownership checks, API scopes, isolated PollyDB storage | Prove deployment-wide tenant isolation, independent key recovery and credential rotation. | P0 |
-| Data consistency | Conditional writes, idempotency and durable related-table recovery protocols | Publish operation-specific guarantees and prove recovery during actual process and dependency failures. | P0 |
+| Security | Versioned credential encryption, verified TLS, ownership checks, API scopes, isolated PollyDB storage | Prove deployment-wide tenant isolation, independent key recovery and credential rotation. | P0 |
+| Data consistency | Conditional writes, keyed provider receipts and durable related-table recovery protocols | Prove recovery during actual process and dependency failures. | P0 |
 | Routing correctness | Explicit targets, persisted ownership, replica eligibility checks and health-aware selection | Test stale state, target ambiguity, revocation and ownership moves across multiple gateways. | P0 |
 | Fault isolation | Tenant-scoped pools, deadlines, admission limits and replica backoff | Shared process and metadata capacity can still spread failures across customers. | P1 |
-| Vendor dependency | External providers retain their databases | Direct access has different semantics for sharded data, snapshots and recovery. A tested exit procedure is needed. | P1 |
+| Vendor dependency | External databases remain independently accessible. Verified snapshots support PostgreSQL export. | Rehearse the full application switch and rollback off-host. | P1 |
 
 Encryption and transaction recovery already exist. The main work is to strengthen deployment architecture, define precise guarantees and collect repeatable evidence.
 
@@ -145,6 +163,7 @@ Stop one serving process, terminate one application host, interrupt metadata con
 - [Provider leases](../backend/provider_leases.go) coordinate reservations across participating gateways.
 - [Compute admission](compute-admission.md) limits active work per cluster across API processes. Starter Edge permits two active requests with a brief bounded wait.
 - [Process admission](../backend/request_admission.go) separately caps admitted requests in one process.
+- The [HTTP capacity rehearsal](gateway-rehearsal.md) measures queue wait, read and write latency, accepted throughput, controlled rejection and recovery. It uses disposable databases on a single machine.
 - Related-table coordination includes cluster-wide serialization. The local synthetic observations in [the coordinator notes](atomic-coordinator.md) are not an HTTP or production capacity benchmark.
 
 ### Build and strengthen
@@ -170,7 +189,7 @@ Retain workload shape, instance sizes, regions, row sizes, shard counts and serv
 ### Build and strengthen
 
 - Create an access matrix covering account, cluster, database, table, collection, key, backup, log and job ownership. Exercise identifiers copied from another tenant on every relevant API path.
-- Review credential access, key custody and role privileges in the actual deployment. Design versioned encryption-key rotation with old-key recovery and a restart-safe migration process.
+- Review credential access, key custody and role privileges in the actual deployment. Rehearse the [rotation and restore procedure](gateway-safeguards.md#credential-rotation).
 - Verify that revoked keys, changed scopes and modified network rules take effect on every serving instance.
 - Exercise restored credentials and isolated database ownership using populated fixtures. Verify redaction in error responses, metrics and logs.
 - Preserve authorization checks on every request when adding caches. A performance cache must not extend access after revocation.
@@ -189,7 +208,7 @@ The [SDK](../sdk/javascript/README.md) describes single-row operations and condi
 
 | Operation path | Guarantee to preserve | Boundary to explain |
 | --- | --- | --- |
-| Ordinary provider table operation | Provider transaction behavior plus gateway validation and any supported write filters | Does not create an arbitrary transaction across databases. |
+| Ordinary PostgreSQL Table API write | A keyed request reserves a receipt before DML. A confirmed replay returns the original result. | An unknown commit requires reconciliation. See [write outcomes](gateway-safeguards.md#write-outcomes). |
 | Conditional sharded edit | Version preconditions and supported idempotent retry handling | A conflict requires reading and reconciling the current record. |
 | Gateway-managed related family, protocol 2 | Durable decision, provider receipts, recovery and atomic visibility through API barriers | Local provider commits are independent. Direct SQL readers may observe intermediate changes. An unavailable participant can block family access. |
 | Legacy prepared coordinator, protocol 1 | Recorded prepared-transaction protocol and recovery evidence | Pending operations retain their original server requirements. |
@@ -213,7 +232,7 @@ Never report success before the operation's documented completion condition. API
 
 [Gateway routing](../backend/gateway_routing.go) queries persisted replication membership and policy state, filters candidates by readiness and lag, and rechecks subscription membership in the serving transaction. It keeps process-local replica health and backoff. [Routing tests](../backend/gateway_routing_test.go) cover selection behavior and parsed relations.
 
-Catalog discovery still reads provider catalogs. General metadata and policy caches were not identified in the reviewed request paths.
+Catalog discovery still reads provider catalogs. PostgreSQL Table API requests carry a private relation OID and connection fingerprint through execution. A changed relation or connection invalidates its page cursor. The replica path rechecks persisted membership, policy state and credential versions after acquiring the connection.
 
 ### Build and strengthen
 
@@ -231,13 +250,13 @@ Across multiple gateways, no request reaches another tenant's database or a stal
 
 ### Current evidence
 
-Provider pools are scoped and bounded. Replica selection backs off unhealthy destinations. However, API handlers, workers, the process admission ceiling and the control database still share resources.
+Each authenticated account can hold up to 12 active or waiting compute requests per gateway. Each PostgreSQL pool backs off after three connection failures and permits one recovery probe. Replica selection has separate backoff. The pre-authentication ceiling and control database remain shared. [Logs & Alerts](gateway-operations-and-exit.md#troubleshoot-a-slow-or-failed-request) reports checkout failures, capacity pressure and unresolved work.
 
 ### Build and strengthen
 
 - Add or verify fair request admission across tenants and destinations so one slow provider cannot occupy all service capacity.
 - Bound provider connection attempts, DNS/TLS work, retries and pending queues within the request deadline.
-- Evaluate circuit breakers for provider paths that repeatedly fail, extending the existing replica backoff where appropriate. Use limited recovery probes.
+- Measure cooldowns during sustained faults across gateways. Evaluate equivalent protection for provider paths outside the PostgreSQL pool.
 - Separate expensive scans, imports, backups and recovery work from interactive serving capacity.
 - Track saturation and failures per tenant and destination without exposing credentials or private queries.
 
@@ -253,11 +272,11 @@ Make one test database unreachable and saturate one test customer while exercisi
 
 External databases stay with their providers. Direct provider clients can access them when their own credentials and network paths permit. Sharding placement, gateway read barriers and API credentials add semantics that direct SQL does not reproduce.
 
-PollyDB users need a documented supported export or handover path. The presence of underlying PostgreSQL storage does not establish that a customer has independent database access.
+PollyDB users can [export a verified snapshot or restore it into their own PostgreSQL database](gateway-operations-and-exit.md#move-an-application-off-the-gateway). A shared server login is never required.
 
 ### Build and strengthen
 
-- Publish separate exit procedures for ordinary external tables, replicated tables, sharded families and PollyDB.
+- Rehearse the published exit procedures for ordinary external tables, replicated tables, sharded families and PollyDB against deployed providers.
 - Export schemas, typed rows and relationships in usable formats. Include the logical-to-physical mapping required to reconstruct sharded tables.
 - Define a quiesce and reconciliation procedure for moving writes away from the gateway. Resolve pending operations before changing the writer.
 - Describe how to verify counts, keys, relationships and selected values after export or reconstruction.
@@ -350,7 +369,7 @@ The [December 24 RDS rehearsal](rds-recovery-result-2026-12-24.md) records an ac
 
 The restored instance had no customer records, custom tables, saved provider credentials, MFA secrets or managed backup artifacts to exercise. The rehearsal did not prove off-host key recovery, restoration of filesystem artifacts or total-host-loss recovery. Its interrupted duration is not a measured recovery-time objective.
 
-Extend this evidence with populated synthetic tenants and a complete restore of metadata, provider state, backup artifacts and separately held secrets. Capture recovery duration, last recovered write and post-restore isolation checks.
+The [populated local rehearsal](gateway-rehearsal.md#recovery) adds synthetic tenants, provider state, backup artifacts, a separate test key and recovery timing. Real secret custody and replacement-host recovery remain open.
 
 ## Implementation backlog
 

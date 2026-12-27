@@ -4,6 +4,12 @@ Users choose Pollybase managed storage or their own connected PostgreSQL,
 Supabase or Neon database. Restores publish a verified copy in a new schema.
 Jobs and progress survive application restarts.
 
+On a **Verified** backup, **Export SQL** downloads an unencrypted PostgreSQL
+snapshot up to 3 MiB of generated SQL. For larger snapshots, restore to a
+new schema in an independently controlled PostgreSQL database. See the
+[exit procedure](gateway-operations-and-exit.md#move-an-application-off-the-gateway)
+for sharded families, verification and writer handoff.
+
 ## Storage and allowances
 
 | Plan | Shared managed storage | Retained backups |
@@ -51,7 +57,9 @@ without buffering the whole archive. Schema, row counts and content are verified
 before publishing the artifact. An unverified completed archive is preserved
 for investigation rather than automatically overwritten.
 
-Preserve DATABASE_ENCRYPTION_KEY and independently protect the control database.
+Preserve the active DATABASE_ENCRYPTION_KEY and every historical key ID and value
+required by retained artifacts. [Rotating catalog credentials](gateway-safeguards.md#credential-rotation)
+leaves archived ciphertext unchanged. Independently protect the control database.
 Losing the key prevents decryption. Managed archives share the control database's
 failure domain; replicate and independently back up this database for disaster
 recovery. External archives still require Pollybase's key and job metadata.

@@ -75,7 +75,10 @@ request did not run. Wait and retry. Pollybase checks for
 remaining changes under a source lock and keeps the original as a frozen
 backup. If activation is interrupted, wait for recovery in Policies. Avoid
 writing directly to either copy. Check the result of a timed-out write before
-retrying it. Plain source writes have no cross-cutover deduplication guarantee.
+retrying it. For keyed PostgreSQL Table API writes, a retained source receipt
+blocks reuse on the sharded route with `WRITE_ROUTE_CHANGED`. Check the original
+result before deciding whether another write is needed. Unkeyed writes and
+direct SQL lack this protection. See [write outcomes](gateway-safeguards.md#write-outcomes).
 Heavy writes can delay activation and grow the change journal. Allow room for
 the original, the copies, their history and the journal.
 

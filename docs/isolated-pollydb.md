@@ -44,9 +44,10 @@ POLLYDB_PROVISIONER_DATABASE_URL=postgresql://PROVISIONER:ENCODED_PASSWORD@RDS_E
 ```
 
 The existing Compose service reads `api.env` and mounts `/certs/rds.pem`. Keep
-`DATABASE_ENCRYPTION_KEY` backed up separately: restricted partition credentials
-are sealed with it in the control database. Losing that key prevents reopening
-the partition connections after restoring the control database.
+the active `DATABASE_ENCRYPTION_KEY`, its ID and all required historical keys backed
+up separately. Restricted partition credentials are sealed with these keys in the
+control database. Follow the [rotation procedure](gateway-safeguards.md#credential-rotation)
+to preserve access across restores.
 
 ## New partitions
 

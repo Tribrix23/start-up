@@ -16,6 +16,9 @@ assert.equal(mergeLogEntries([{...early}],[early])[0],early,'Unchanged events mu
 const historical=Array.from({length:200},(_,i)=>row('history-'+i,new Date(now-i*1000).toISOString()));
 const newest=row('new-live-event',new Date(now+1000).toISOString());
 const liveAndHistory=mergeLogEntries([newest,...historical.slice(0,99)],historical);
+const traced={...newest,trace:{checkouts:2,checkoutMs:132,admissionMs:14}};
+assert.equal(mergeLogEntries([structuredClone(traced)],[traced])[0],traced);
+assert.equal(mergeLogEntries([{...traced,trace:{...traced.trace,problem:'cooldown'}}],[traced])[0].trace.problem,'cooldown');
 assert.equal(liveAndHistory.length,201);assert.ok(liveAndHistory.some(r=>r.id==='history-199'));assert.equal(liveAndHistory[0].id,'new-live-event');
 for(const scroll of [0,60,4000,1000000]){const window=logRenderWindow(2000,scroll);assert.ok(window.end-window.start<=40);assert.ok(window.start>=0&&window.end<=2000);assert.equal(window.top+(window.end-window.start)*60+window.bottom,120000);}
 console.log('PASS log filter validation, time windows, none-selected sources, invalid range rejection, microsecond ordering, deduplication and exact history cursors');

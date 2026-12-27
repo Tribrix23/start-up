@@ -218,3 +218,14 @@
 .newTableGlyph{position:relative;display:grid;place-items:center;width:22px;height:22px}.newTableGlyph>svg:last-child{position:absolute;right:-2px;bottom:0;background:var(--paper);border-radius:2px}
 
 .tablePending{display:flex;align-items:center;gap:10px;min-height:57px;padding:9px;border-radius:6px}.tablePending>i{width:16px;height:16px;flex:none}.tablePending>span{display:grid;gap:8px;flex:1}.tablePending i{display:block;border-radius:4px;background:var(--line);animation:tableEntryPulse 1s ease-in-out infinite alternate}.tablePending span i:first-child{width:52%;height:10px}.tablePending span i:last-child{width:82%;height:8px}.tableLoadError{padding:9px;font-size:12px;color:#b4232b}.tableLoadError small{display:block;font-size:11px;overflow-wrap:anywhere;margin-top:4px}.tableLoadError button{width:auto;margin-top:6px;text-decoration:underline}@keyframes tableEntryPulse{from{opacity:.4}to{opacity:.85}}@media(prefers-reduced-motion:reduce){.tablePending i{animation:none}}
+
+.loadedEntry{animation:tableArrive 240ms ease-out both}
+.databasePending{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows 240ms cubic-bezier(.2,.7,.2,1),opacity 180ms ease}
+.databasePending>div{min-height:0;overflow:hidden}
+.databasePending[data-loading="false"]{grid-template-rows:0fr;opacity:0;pointer-events:none}
+.databasePending .tablePending i,.schemaPending{background:linear-gradient(100deg,var(--line) 15%,var(--paper) 45%,var(--line) 75%);background-size:220% 100%;animation:databaseShimmer 1.6s ease-in-out infinite}
+.schemaPending{height:38px;flex:1;border-radius:7px}
+@keyframes databaseShimmer{from{background-position:150% 0}to{background-position:-70% 0}}
+@keyframes tableArrive{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){.databasePending{min-width:132px;flex:none;transition:width 240ms ease,opacity 180ms ease; width:160px}.databasePending[data-loading="false"]{width:0;min-width:0}.databasePending .tablePending{min-width:132px}}
+@media(prefers-reduced-motion:reduce){.loadedEntry,.databasePending .tablePending i,.schemaPending{animation:none}.databasePending{transition:none}}

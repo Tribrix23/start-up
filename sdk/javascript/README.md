@@ -60,8 +60,15 @@ For a read after a write, specify the source database and strong consistency.
 Table reads return 1–100 rows, default 25. Pass `nextCursor` back as `cursor` with the same table target, filters, columns, and ordering. Pages are not snapshots: concurrent writes can change later results. PostgreSQL pagination uses a stable primary-key tie-breaker and an offset cursor, capped at one million rows. Equality-only sharded reads without explicit ordering retain record-key continuation and may return an empty page with a continuation. Explicit column ordering or other filters on typed sharded tables use query-bound offset cursors over a global committed-row evaluation.
 
 Use `await items.insert({id: 101, name: 'Demo'})` to insert one row. Include the primary and
-partition fields on sharded tables. Only collection inserts support an idempotency key as a
-second argument, for example `{idempotencyKey: 'order-101-create'}`. An insert is create-only.
+partition fields on sharded tables. An insert is create-only.
+
+For PostgreSQL Table API writes, pass a unique key in the options for each logical
+insert, update or delete, for example `await items.insert({id: 101, name: 'Demo'}, {idempotencyKey: 'order-101-create'})`.
+Use 8–128 visible ASCII characters. Keep the same key, target, filters, body and version
+on a retry. Sharded updates and deletes also require `ifMatch`. The SDK leaves Table API
+retries to the caller. If you receive `COMMIT_UNKNOWN` or `WRITE_ROUTE_CHANGED`, check
+the original operation on the source before deciding whether to issue another write.
+An unresolved provider receipt can continue to block a retry.
 
 ## Built-in PollyDB records
 

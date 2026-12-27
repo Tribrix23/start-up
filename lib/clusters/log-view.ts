@@ -1,6 +1,6 @@
-export type LogEntry={id:string;at:string;severity:'info'|'warning'|'error';source:string;message:string;method:string|null;path:string|null;status:number|null;durationMs:number|null;requestId:string|null};
+export type LogEntry={trace?:{admissionMs:number;checkouts:number;checkoutMs:number;problem?:string;connectionId?:string;route?:string}|null;id:string;at:string;severity:'info'|'warning'|'error';source:string;message:string;method:string|null;path:string|null;status:number|null;durationMs:number|null;requestId:string|null};
 export type LogFilters={range:string;q:string;levels:string[];sources:string[]|null;method:string;status:string;from:string;to:string};
-export type LogSnapshot={entries:LogEntry[];total:number;hasMore:boolean;sources:{source:string;count:number}[];levels:Record<string,number>;histogram:{bucket:number;count:number;errors:number;warnings:number}[];from:string;to:string;observedAt:string;pollIntervalMs:number};
+export type LogSnapshot={health?:{requests:number;failed:number;throttled:number;p95:number|null;providerIssues:number};recovery?:{cascade?:{jobId:string;state:string;since:string;attempts:number}|null;pending:number;oldest:string|null;requestId:string|null};entries:LogEntry[];total:number;hasMore:boolean;sources:{source:string;count:number}[];levels:Record<string,number>;histogram:{bucket:number;count:number;errors:number;warnings:number}[];from:string;to:string;observedAt:string;pollIntervalMs:number};
 export const logRanges=[{value:'15',label:'Last 15 minutes'},{value:'60',label:'Last 60 minutes'},{value:'1440',label:'Last 24 hours'},{value:'10080',label:'Last 7 days'}];
 export const defaultLogFilters=():LogFilters=>({range:'60',q:'',levels:[],sources:null,method:'',status:'',from:'',to:''});
 export function logQuery(filters:LogFilters,now:number,before?:LogEntry){
@@ -17,7 +17,14 @@ export function logQuery(filters:LogFilters,now:number,before?:LogEntry){
  return query;
 }
 export function mergeLogEntries(incoming:LogEntry[],previous:LogEntry[],max=2000){
- const rows=new Map(previous.map(row=>[row.id,row]));for(const row of incoming){const existing=rows.get(row.id);if(!existing||Object.keys(row).some(key=>row[key as keyof LogEntry]!==existing[key as keyof LogEntry]))rows.set(row.id,row);}
+ const rows=new Map(previous.map(row=>[row.id,row]));
+ for(const row of incoming){
+  const existing=rows.get(row.id);
+  // Polls deserialize the same trace into a fresh object every three seconds.
+  if(!existing||Object.keys(row).some(key=>key==='trace'
+   ? JSON.stringify(row.trace)!==JSON.stringify(existing.trace)
+   : row[key as keyof LogEntry]!==existing[key as keyof LogEntry]))rows.set(row.id,row);
+ }
  const fraction=(at:string)=>(at.match(/\.(\d+)/)?.[1]??'').padEnd(9,'0');
  return [...rows.values()].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||fraction(b.at).localeCompare(fraction(a.at))||b.id.localeCompare(a.id)).slice(0,max);
 }
