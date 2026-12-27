@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useEffectEvent,useId} from "react";
-import {Toaster,toast} from "sonner";
+import {Toaster} from "sonner";
+import {toast} from "@/lib/notifications/toast";
 import styles from "./cascade-progress.module.css";
 type Job={id:string;mode:string;state:string;progress:number;total:number;error:string;records:number;created:string};
 export default function CascadeProgress({cluster,onComplete}:{cluster:string;onComplete:()=>void}){

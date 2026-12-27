@@ -2,7 +2,8 @@
 
 import Link from "./workspace-link";
 import {useEffect,useState} from "react";
-import {Toaster,toast} from 'sonner';
+import {Toaster} from "sonner";
+import {toast} from "@/lib/notifications/toast";
 import {CheckCircle} from '@phosphor-icons/react';
 import {takeDatabaseNotice} from '@/lib/clusters/database-notice';
 import noticeStyles from './sharding-runtime-panel.module.css';

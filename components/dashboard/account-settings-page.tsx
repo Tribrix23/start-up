@@ -15,6 +15,7 @@ import { workspacePath } from "@/lib/dashboard/cluster-config";
 import { getServerThemeSnapshot, readThemeSnapshot, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
 import { useDashboard } from "./dashboard-shell";
 import { workspaceNavigation } from "./workspace-navigation";
+import NotificationSoundSettings from "./notification-sound-settings";
 import NavigationIcon from "./navigation-icon";
 import workspaceStyles from "./cluster-workspace.module.css";
 import motion from "./navigation-motion.module.css";
@@ -638,6 +639,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                 <h1 className={styles.pageTitle}>Notifications</h1>
                 <p className={styles.pageSubtitle}>Control account-level email digests, failover alerts, security notices, and delivery channels.</p>
               </div>
+              <NotificationSoundSettings/>
 
               <section className={styles.section}>
                 <div className={styles.pageHeader}>

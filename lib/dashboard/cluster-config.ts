@@ -28,6 +28,11 @@ export const isValidUserId = (value: string) => /^[a-zA-Z0-9_-]{1,64}$/.test(val
 export const clusterPath = (userId: string) => `/dashboard/${encodeURIComponent(userId)}/cluster`;
 export const workspacePath = (userId: string, clusterId: string, view = "home") => `/dashboard/${encodeURIComponent(userId)}/${encodeURIComponent(clusterId)}/workspace?=${encodeURIComponent(view)}`;
 
+// Resolve stable identity before supporting an older display-name URL.
+export function resolveCluster<T extends ClusterDraft>(clusters:readonly T[],reference:string){
+  return clusters.find(cluster=>cluster.id===reference)??clusters.find(cluster=>cluster.name===reference);
+}
+
 export function validateClusterDraft(value: ClusterDraft): string | null {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9 _-]{1,62}$/.test(value.name)) return "Use 2–63 letters, numbers, spaces, hyphens, or underscores for the cluster name.";
   if (!clusterPlans.some(plan => plan.value === value.plan)) return "Select an available plan.";

@@ -4,6 +4,7 @@ import { ViewTransition, createContext, useContext, useEffect, useRef, useState,
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, Database, GridFour, List, LockKey, TerminalWindow, X } from "@phosphor-icons/react";
+import NotificationSounds from "./notification-sounds";
 import Brand from "@/components/brand/polybase-brand";
 import NavigationMenu, { type NavigationMenuName } from "./navigation-menu";
 import { features } from "@/lib/landing/content";
@@ -98,6 +99,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
 
   return (
     <Actions.Provider value={{ open, showFeature, user }}>
+      <NotificationSounds/>
       {!authPage && <header className="site-header">
         <div className="nav-container">
           <div className="nav-left">

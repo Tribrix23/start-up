@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "./workspace-link";
 import { useSearchParams } from "next/navigation";
-import {Toaster,toast} from "sonner";
+import {Toaster} from "sonner";
+import {toast} from "@/lib/notifications/toast";
 import runtimeStyles from "./sharding-runtime-panel.module.css";
 import { ArrowsClockwise, CaretDown, Columns, Path, ShieldCheck } from "@phosphor-icons/react";
 import { type RegisteredDatabase } from "@/lib/clusters/database-overview";

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from 'react';
 import type { RegisteredDatabase } from '@/lib/clusters/database-overview';
-import {toast} from 'sonner';
+import {toast} from "@/lib/notifications/toast";
 import { CheckCircle, Database, X } from '@phosphor-icons/react';
 import { PolicyRuntimeSkeleton } from './policy-skeleton';
 import DatabaseProviderIcon from './database-provider-icon';

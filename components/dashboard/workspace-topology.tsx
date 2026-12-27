@@ -5,7 +5,8 @@ import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type P
 import WorkspaceLaunch from '../auth/workspace-launch';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Toaster, toast } from 'sonner';
+import {Toaster} from "sonner";
+import {toast} from "@/lib/notifications/toast";
 import { ArrowsOut, Cursor, Hand, Scissors, Trash, MagicWand, Plus, TreeStructure, X } from '@phosphor-icons/react';
 import { databaseProviderLabels, type RegisteredDatabase } from '@/lib/clusters/database-overview';
 import { compatibleAdapters, policyConnectionIssue, defaultPolicySettings, policyConfigurationSignature, layoutTopology, resolveTopologyPositions, policyTypes, topologyLinkGeometry, policyDatabaseIDs, withShardingMembers, type TopologyGraph, type TopologyEdge, type PortSide } from '@/lib/clusters/topology';
@@ -21,7 +22,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   const [error, setError] = useState('');
   const [saveNotice,setSaveNotice]=useState('');
   const notificationId=`topology-policy-${clusterId}`;
-  useEffect(()=>()=>{toast.dismiss(`${notificationId}-saved`);toast.dismiss(`${notificationId}-error`);},[notificationId]);
+  useEffect(()=>()=>{toast.dismiss(`${notificationId}-saved`);toast.dismiss(`${notificationId}-deleted`);toast.dismiss(`${notificationId}-error`);},[notificationId]);
   useEffect(()=>{
     if(!error){toast.dismiss(`${notificationId}-error`);return;}
     toast.error('Topology needs attention',{id:`${notificationId}-error`,toasterId:notificationId,description:error,duration:Infinity,action:{label:'Reload topology',onClick:()=>window.location.reload()}});
@@ -140,6 +141,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
       catch(reason){setRemovalError((reason as Error).message);return;}finally{busy.current=false;setSaving(false);}
     }
     removalDialog.current?.close();if(editing?.id===removingEdge.id){dialog.current?.close();setEditing(null);}setRemovingEdge(null);
+    toast.success('Deleted Successfully',{id:`${notificationId}-deleted`,toasterId:notificationId,description:removingEdge.name||'Policy'});
   }
   async function cutConnection(edge:TopologyEdge,nodeId:string){
     if(busy.current)return;

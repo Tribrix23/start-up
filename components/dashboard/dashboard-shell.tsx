@@ -8,7 +8,7 @@ import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscrib
 import { appearanceColors, normalizePreferences, type Preferences } from '@/lib/dashboard/appearance';
 import Brand from "@/components/brand/polybase-brand";
 import { useSiteActions } from "@/components/site/site-shell";
-import { clusterPath, validateClusterDraft, type ClusterDraft } from "@/lib/dashboard/cluster-config";
+import { resolveCluster, clusterPath, validateClusterDraft, type ClusterDraft } from "@/lib/dashboard/cluster-config";
 import styles from "./cluster-dashboard.module.css";
 import DashboardTools from "./dashboard-tools";
 import WorkspaceSwitcher from "./workspace-switcher";
@@ -61,7 +61,7 @@ export default function DashboardShell({ userId, profile, children, initialClust
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [drafts, setDrafts] = useState<ClusterDraft[]>(initialClusters);
-  const currentWorkspace=drafts.find(draft=>draft.id===clusterId||draft.name===clusterId);
+  const currentWorkspace=clusterId?resolveCluster(drafts,clusterId):undefined;
   const paidPlans=["Pro","Business Basic","Business Pro","Enterprise"];
   const plan=currentWorkspace?.plan??drafts.find(draft=>paidPlans.includes(draft.plan))?.plan;
   const paid=!!plan&&paidPlans.includes(plan);

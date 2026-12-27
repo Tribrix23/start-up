@@ -5,7 +5,7 @@ import Link from "./workspace-link";
 import { useSearchParams } from "next/navigation";
 import { ChartBar, CheckCircle, Circle, Database, List, X } from "@phosphor-icons/react";
 import { databaseSetupProgress, type RegisteredDatabase } from "@/lib/clusters/database-overview";
-import { workspacePath } from "@/lib/dashboard/cluster-config";
+import { workspacePath,resolveCluster } from "@/lib/dashboard/cluster-config";
 import { useDashboard } from "./dashboard-shell";
 import { workspaceNavigation } from "./workspace-navigation";
 import styles from "./cluster-workspace.module.css";
@@ -40,7 +40,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
   const requested = query.get("") ?? query.get("view") ?? "home";
   const current = workspaceNavigation.find(item => item.id === (requested === "connect" ? "databases" : requested)) ?? workspaceNavigation[0];
   const { drafts, preferences } = useDashboard();
-  const cluster = drafts.find(item => (!!clusterUUID&&item.id===clusterUUID)||item.name===clusterId||item.id===clusterId);
+  const cluster = resolveCluster(drafts,clusterUUID??clusterId);
   const name = cluster?.name ?? clusterId;
   const persistentId=clusterUUID??cluster?.id??clusterId;
   const [snapshot,setSnapshot]=useState<{clusterId:string;databases:RegisteredDatabase[]}|null>(null);

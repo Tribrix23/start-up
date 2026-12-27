@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useId,useRef} from "react";
-import {Toaster,toast} from "sonner";
+import {Toaster} from "sonner";
+import {toast} from "@/lib/notifications/toast";
 import styles from "./action-notice.module.css";
 
 /** A nonmodal top-layer host keeps notifications above native form dialogs. */

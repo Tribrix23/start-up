@@ -71,7 +71,7 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
     finally {setBusy(false);}
   }
   async function action(work:()=>Promise<void>){if(busy)return;setBusy(true);setStatus('');try{await work();}catch(error){setStatus((error as Error).message);}finally{setBusy(false);}}
-  async function save(){const result=await api('/settings','PATCH',draft);const persisted={name:result.name,description:result.description};setSaved(persisted);setDraft(persisted);updateCluster(clusterId,{name:result.name});setStatus('Cluster settings saved.');if(result.name!==name){router.replace(workspacePath(userId,result.name,'settings')+'&option='+sections[selected].id);router.refresh();}}
+  async function save(){const result=await api('/settings','PATCH',draft);const persisted={name:result.name,description:result.description};setSaved(persisted);setDraft(persisted);updateCluster(clusterId,{name:result.name});setStatus('Cluster settings saved.');if(result.name!==name){router.replace(workspacePath(userId,clusterId,'settings')+'&option='+sections[selected].id);router.refresh();}}
   function openAction(next:string){setStatus('');setNotice(next);setCidr('');setCidrDescription('');setConfirmation('');setRemoveRule(null);dialog.current?.showModal();}
   async function confirmAction(){
    if(notice==='Revoke API key'&&keyToRevoke){await api(`/keys/${keyToRevoke.id}`,'DELETE');const data=await api('/keys');setKeys(data.keys);}
@@ -122,7 +122,7 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
       </section>
       <section className={styles.section} hidden={selected !== 1} role="tabpanel" tabIndex={0} id={`${id}-panel-infrastructure`} aria-labelledby={`${id}-tab-infrastructure`}>
         <InfrastructurePanel data={infrastructure} loading={!loaded && !loadError} busy={busy}
-          access={clusterState} topologyHref={workspacePath(userId,saved.name,'topology')} databasesHref={workspacePath(userId,saved.name,'databases')} onSave={saveInfrastructure} />
+          access={clusterState} topologyHref={workspacePath(userId,clusterId,'topology')} databasesHref={workspacePath(userId,clusterId,'databases')} onSave={saveInfrastructure} />
       </section>
       <section className={styles.section} hidden={selected !== 2} role="tabpanel" tabIndex={0} id={`${id}-panel-security`} aria-labelledby={`${id}-tab-security`}>
         <header><h1>Security</h1><p>TLS enforcement, network IP allowlists, and credential encryption policies for this cluster.</p></header>
