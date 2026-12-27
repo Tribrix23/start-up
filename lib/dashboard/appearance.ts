@@ -2,7 +2,9 @@ import type { ThemePreference } from './theme';
 
 export type Preferences = { theme: ThemePreference; tint: number; contrast: number; brightness: number; layerContrast: number; sidebar: 'Open' | 'Closed' | 'Expand on hover'; shortcuts: Record<string, boolean> };
 export const defaultPreferences: Preferences = { theme: 'system', tint: 0, contrast: 23, brightness: 100, layerContrast: 100, sidebar: 'Expand on hover', shortcuts: {} };
-export function normalizePreferences(input: Partial<Preferences> = {}): Preferences {
+export function normalizePreferences(saved?: Partial<Preferences> | null): Preferences {
+  // The dashboard's settings subquery returns SQL NULL until the first save.
+  const input = saved ?? {};
   const number = (key: 'tint' | 'contrast' | 'brightness' | 'layerContrast') => Number.isFinite(input[key]) ? Math.round(Math.max(0, Math.min(100, input[key]!))) : defaultPreferences[key];
   return { theme: ['light', 'dark', 'system'].includes(input.theme ?? '') ? input.theme! : 'system', tint: number('tint'), contrast: number('contrast'), brightness: number('brightness'), layerContrast: number('layerContrast'), sidebar: ['Open', 'Closed', 'Expand on hover'].includes(input.sidebar ?? '') ? input.sidebar! : 'Expand on hover', shortcuts: input.shortcuts ?? {} };
 }

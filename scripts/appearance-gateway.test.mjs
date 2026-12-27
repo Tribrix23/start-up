@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {appearanceColors,defaultPreferences,normalizePreferences} from '../lib/dashboard/appearance.ts';
 import {endpointHostReference,endpointURL} from '../lib/clusters/endpoint.ts';
 
+test('a dashboard with no saved account preferences gets the defaults',()=>{
+ assert.deepEqual(normalizePreferences(null),defaultPreferences);
+});
+
 test('saved preferences preserve zero values and normalize old or invalid settings',()=>{
  assert.equal(normalizePreferences({brightness:0,tint:100,sidebar:'Closed'}).brightness,0);
  assert.deepEqual(normalizePreferences(),defaultPreferences);
