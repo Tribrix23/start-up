@@ -18,6 +18,7 @@ import motion from "./navigation-motion.module.css";
 import workspaceStyles from "./cluster-workspace.module.css";
 import { workspacePath } from "@/lib/dashboard/cluster-config";
 import type { AuthenticatedUser } from "@/lib/auth/sessions";
+import ActionNotice from './action-notice';
 
 type DashboardState = { preferences: Preferences; updatePreferences: (patch: Partial<Preferences>) => void; preferencesStatus: string; updateCluster:(id:string,changes:Partial<ClusterDraft>)=>void; removeCluster: (id:string) => void; userId: string; profile: AuthenticatedUser; drafts: ClusterDraft[]; addDraft: (draft: ClusterDraft, password: string, blueprint?: string) => Promise<string | null> };
 const DashboardContext = createContext<DashboardState | null>(null);
@@ -61,6 +62,12 @@ export default function DashboardShell({ userId, profile, children, initialClust
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [drafts, setDrafts] = useState<ClusterDraft[]>(initialClusters);
+  const [deletionNotice,setDeletionNotice]=useState({message:'',sequence:0});
+  function removeCluster(id:string){
+    const cluster=drafts.find(item=>item.id===id);
+    setDrafts(previous=>previous.filter(item=>item.id!==id));
+    setDeletionNotice(previous=>({message:cluster?`${cluster.name} was deleted. Connected provider databases were kept.`:'Cluster deleted. Connected provider databases were kept.',sequence:previous.sequence+1}));
+  }
   const currentWorkspace=clusterId?resolveCluster(drafts,clusterId):undefined;
   const paidPlans=["Pro","Business Basic","Business Pro","Enterprise"];
   const plan=currentWorkspace?.plan??drafts.find(draft=>paidPlans.includes(draft.plan))?.plan;
@@ -123,7 +130,8 @@ export default function DashboardShell({ userId, profile, children, initialClust
     finally { setSigningOut(false); }
   }
 
-  return <DashboardContext.Provider value={{ preferences, updatePreferences, preferencesStatus, userId, profile, drafts, addDraft,updateCluster:(id,changes)=>setDrafts(previous=>previous.map(cluster=>cluster.id===id?{...cluster,...changes}:cluster)), removeCluster: id => setDrafts(previous => previous.filter(cluster => cluster.id !== id)) }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme} style={appearanceColors(preferences, resolvedTheme === "dark")}>
+  return <DashboardContext.Provider value={{ preferences, updatePreferences, preferencesStatus, userId, profile, drafts, addDraft,updateCluster:(id,changes)=>setDrafts(previous=>previous.map(cluster=>cluster.id===id?{...cluster,...changes}:cluster)), removeCluster }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme} style={appearanceColors(preferences, resolvedTheme === "dark")}>
+    <ActionNotice title="Deleted Successfully" message={deletionNotice.message} sequence={deletionNotice.sequence} tone="success"/>
     <header className={styles.header} data-dashboard-header>
       <div className={styles.identity}><ViewTransition name="auth-brand" default="none" share={{ "cluster-entry": "cluster-brand-morph", default: "none" }}><Brand /></ViewTransition><span className={styles.separator}>/</span>{clusterId ? <><WorkspaceSwitcher clusterId={clusterId} /><Link className={workspaceStyles.headerConnect} href={workspacePath(userId, clusterId, "connect") + (search.get("preview") === "connected" ? "&preview=connected" : "")}><ConnectionIcon />Connect database</Link></> : <Link href={clusterPath(userId)} transitionTypes={["cluster-navigation"]} className={styles.pageLabel}>Dashboard</Link>}</div>
       <div className={styles.actions}>
