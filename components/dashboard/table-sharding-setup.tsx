@@ -87,6 +87,21 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
   return check?.ready?'Ready':check?.code==='ATOMIC_TRANSACTIONS_UNSUPPORTED'?'Not supported':check?.code==='SERVICE_TRANSACTION_SETUP_REQUIRED'?'Service unavailable':'Could not verify';
  };
  const compatibilityBlocker=checking?'Checking related-table compatibility.':readinessError||`Related-table sharding is unavailable${readiness?.checks.some(check=>!check.ready)?` on ${readiness.checks.filter(check=>!check.ready).map(check=>check.id==='control'?'the Pollybase service':check.name).join(', ')}`:''}. See the compatibility check above.`;
+ function tableOption(item:Table){
+  const base={value:String(item.oid),label:item.schema+'.'+item.name};
+  if(!item.related)return {...base,blockers:item.blockers};
+  const members=tables.filter(t=>item.family?.includes(t.oid));
+  if(members.length<2||members.length!==item.family?.length||members.some(t=>!t.related)){
+   return {...base,blockers:['The related table list is incomplete. Refresh the source database.']};
+  }
+  const linked=members.filter(t=>t.oid!==item.oid).map(t=>t.schema+'.'+t.name);
+  const blockers:string[]=[];
+  if(!familyAllowed)blockers.push('Choose a new hash policy to shard these tables together.');
+  else if(item.resume&&!matchesOwners(item.resume))blockers.push('Use the same databases as the stopped migration.');
+  else if(members.length>selectionLimit)blockers.push(`These tables need ${members.length} slots. You have ${selectionLimit} available.`);
+  else if(!readiness?.ready)blockers.push(compatibilityBlocker);
+  return {...base,description:`${item.resume?'Resume migration with':'Shards together with'} ${linked.join(', ')}`,blockers};
+ }
  function toggleTable(value:string){
   const item=tables.find(table=>String(table.oid)===value);
   if(familyAllowed&&item?.related&&item.family){
@@ -155,7 +170,13 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
    </details>}
    {initialize&&<section className={ui.dialogSection}><span className={ui.sectionLabel}>{nodes.length} connected databases</span><div className={ui.connectionChips}>{nodes.map(node=><span key={node.id}><DatabaseProviderIcon adapter={node.adapter} size={16}/>{node.name}</span>)}</div><label>Table to initialize<select required value={mode} onChange={event=>{const value=event.target.value;setMode(value);const found=enrolledTables.find(item=>item.id===value)??null;setEnrolled(found);setCopies(found?.copies??1);setError('');void inspect('');}}><option value="">Choose a table</option>{enrolledTables.filter(item=>item.table).map(item=><option key={item.id} value={item.id}>{item.table!.schema}.{item.table!.table}</option>)}<option value="new" disabled={atTableLimit}>Add another table{tableAllowance?` · ${tableAllowance.remaining} available`:""}</option></select></label></section>}
    {!existing&&<><label><span id={`${copiesHelp}-source`}>Existing table database</span><RoundedSelect aria-labelledby={`${copiesHelp}-source`} value={source} disabled={busy||!!started} onChange={event=>void inspect(event.target.value)} renderOption={(value,label)=><span className={layout.databaseOption}><span>{label}</span>{value&&showCompatibility&&<small>{compatibilityLabel(value)} for related tables</small>}</span>}><option value="">Choose a connected database</option>{nodes.map(node=><option key={node.id} value={node.id}>{node.name}</option>)}</RoundedSelect></label>
-   <div className={layout.tableField}><span>Source tables</span><TableChecklist options={tables.map(item=>({value:String(item.oid),label:item.schema+"."+item.name+(familyAllowed&&item.related?item.resume?' · resume migration':' · related family':''),blockers:familyAllowed&&item.related?[...(item.resume&&!matchesOwners(item.resume)?["Use the same databases as the stopped migration."]:[]),...((item.family?.length??0)>selectionLimit?[`This related family requires ${item.family?.length} table slots; ${selectionLimit} available.`]:[]),...(!readiness?.ready?[compatibilityBlocker]:[])]:item.blockers}))} selected={chosenTables} limit={selectionLimit} disabled={busy||!!started||!source||loading||!tables.length} placeholder={loading?"Loading tables…":"Choose tables"} onToggle={toggleTable}/><small>{family?'Selecting a related table includes its complete family. Every logical table uses one account slot.':chooseRoutingColumn?'Choose one table to configure its routing column.':collectionId?'This collection accepts one source table.':`Choose up to ${selectionLimit} tables based on your remaining account allowance.`}</small></div>
+   <div className={layout.tableField}>
+    <span>Source tables</span>
+    <TableChecklist options={tables.map(tableOption)} selected={chosenTables} limit={selectionLimit}
+     disabled={busy||!!started||!source||loading||!tables.length}
+     placeholder={loading?"Loading tables…":"Choose tables"} onToggle={toggleTable}/>
+    <small>{family?`Selected together — ${tables.filter(t=>chosenTables.includes(String(t.oid))).map(t=>t.schema+'.'+t.name).join(', ')}`:chooseRoutingColumn?'Choose one table to configure its routing column.':collectionId?'This collection accepts one source table.':`Choose up to ${selectionLimit} tables based on your remaining account allowance.`}</small>
+   </div>
    {chosenTables.length>1&&<p>{family?'The parent and its children share shard owners. Foreign keys, supported checks, and updated_at behavior are preserved. Reassigning a child uses a recoverable gateway transaction.':'Each table uses its own primary key. No column is added or renamed.'}</p>}{table&&chosenTables.length===1&&<><p>Primary key: <code>{table.key}</code>. {keyMode==='auto'&&strategy==='hash'?<>Pollybase automatically uses this key to distribute rows. No column is added or renamed.</>:keyMode!=='auto'?<>This existing policy routes by <code>{policyKey??'id'}</code>.</>:null}</p>{chooseRoutingColumn&&<label>{strategy==='range'?'Numeric routing column':'Date or timestamp routing column'}<select required value={routingColumn} onChange={event=>setRoutingColumn(event.target.value)}><option value="">Choose a column from this table</option>{table.columns.map(column=><option key={column} value={column}>{column}</option>)}</select><small>{strategy==='range'?'Requires a NOT NULL integer or numeric column.':'Requires a NOT NULL date or timestamp with timezone column.'} Pollybase verifies the column before starting migration.</small></label>}</>}
    {(family||existing&&enrolled?.table?.colocation)&&<p className={ui.formNote}>Use the Pollybase API for consistent related-table reads. Reads pause during recovery. Direct SQL reads can see an operation while it is completing.</p>}
    {!family&&table?.blockers.length? <p>{table.blockers.join(' ')}</p>:null}</>}
