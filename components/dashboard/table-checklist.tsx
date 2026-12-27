@@ -44,7 +44,11 @@ export default function TableChecklist({options,selected,limit,disabled,placehol
   }}>
    {options.map(option=>{const checked=selected.includes(option.value),blocked=option.blockers.length>0;return <label key={option.value} className={styles.option}>
     <input type="checkbox" checked={checked} disabled={disabled||!checked&&(blocked||selected.length>=limit)} onChange={()=>onToggle(option.value)}/>
-    <span>{option.label}{option.description&&<small>{option.description}</small>}{blocked&&<small>{option.blockers.join(' ')}{option.showPlans&&<> <a href="/pricing" target="_blank" rel="noopener noreferrer">Compare plans ↗</a></>}</small>}</span>
+    <span>{option.label}{option.description&&<small>{option.description}</small>}
+     {option.blockers.map((message,index)=><small key={index}>{message}
+      {option.showPlans&&index===option.blockers.length-1&&<> <a href="/pricing" target="_blank" rel="noopener noreferrer">Compare plans ↗</a></>}
+     </small>)}
+    </span>
    </label>})}
    {!options.length&&<p>No tables loaded.</p>}
   </div>

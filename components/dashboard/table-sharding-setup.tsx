@@ -18,9 +18,16 @@ function CompatibilityBadge({status,label}:{status:string;label:string}){
  </span>
 }
 
-type Table={schema:string;name:string;oid:number;key:string;columns:string[];generatedColumns?:string[];blockers:string[];related?:boolean;family?:number[];resume?:{group:string;nodes:string[];copies:number;online?:boolean}};
+type Table={schema:string;name:string;oid:number;key:string;columns:string[];generatedColumns?:string[];blockers:string[];related?:boolean;family?:number[];linkedTableCount?:number;resume?:{group:string;nodes:string[];copies:number;online?:boolean}};
 export type EnrolledShardTable={id:string;table:null|{schema:string;table:string;key:string;colocation?:{group:string}};copies:number;generation:number;movingBuckets:number;retiredBuckets:number;repairingRecords:number;importState?:string;groupState?:string};
 export type ShardedTableAllowance={plan:string;limit:number;used:number;remaining:number};
+
+function groupLimit(count:number,allowance:ShardedTableAllowance){
+ const {plan,remaining,limit}=allowance;
+ const custom=plan.toLowerCase()==='enterprise';
+ const action=!limit?'Check your subscription.':custom?'Request a higher table limit.':count>limit?'Upgrade your plan for more table slots.':'Free up slots or upgrade your plan.';
+ return {message:`These tables need ${count} slots. Your ${plan} plan has ${remaining} of ${limit} available. ${action}`,showPlans:limit>0&&!custom};
+}
 
 type Props={tableAllowance?:ShardedTableAllowance;clusterId:string;policyId:string;policyName:string;collectionId?:string;nodes:RegisteredDatabase[];strategy?:string;keyMode?:'auto';policyKey?:string;label?:string;triggerClassName?:string;initialize?:boolean;enrolledTables?:EnrolledShardTable[];onConfigured:(collectionId?:string)=>void};
 export default function TableShardingSetup({tableAllowance,clusterId,policyId,policyName,collectionId,nodes,onConfigured,strategy='hash',keyMode,policyKey,label='Set up table sharding',triggerClassName='',initialize=false,enrolledTables=[]}:Props){
@@ -90,7 +97,14 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
  function tableOption(item:Table){
   const base={value:String(item.oid),label:item.schema+'.'+item.name};
   const calculated=item.generatedColumns?.length?`PostgreSQL calculates ${item.generatedColumns.join(', ')} on each shard.`:'';
-  if(!item.related)return {...base,description:!item.blockers.length?calculated:'',blockers:item.blockers};
+  if(!item.related){
+   const count=item.linkedTableCount;
+   if(familyAllowed&&item.blockers.length&&count&&tableAllowance&&count>tableAllowance.remaining){
+    const {message,showPlans}=groupLimit(count,tableAllowance);
+    return {...base,blockers:[...item.blockers,message+' A higher limit won’t resolve the issue above.'],showPlans};
+   }
+   return {...base,description:!item.blockers.length?calculated:'',blockers:item.blockers};
+  }
   const members=tables.filter(t=>item.family?.includes(t.oid));
   if(members.length<2||members.length!==item.family?.length||members.some(t=>!t.related)){
    return {...base,blockers:['The related table list is incomplete. Refresh the source database.']};
@@ -102,10 +116,9 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
   else if(!readiness?.ready)blockers.push(compatibilityBlocker);
   else if(!tableAllowance)blockers.push('Checking your plan limits…');
   else if(members.length>selectionLimit){
-   const {plan,remaining,limit}=tableAllowance;
-   const action=!limit?'Check your subscription.':plan.toLowerCase()==='enterprise'?'Request a higher table limit.':members.length>limit?'Upgrade to a plan with a higher table limit.':'Free up slots or upgrade your plan.';
-   blockers.push(`Foreign keys are supported. These tables need ${members.length} slots. Your ${plan} plan has ${remaining} of ${limit} available. ${action}`);
-   return {...base,description:`Shards together with ${linked.join(', ')}. ${calculated}`,blockers,showPlans:!!limit&&plan.toLowerCase()!=='enterprise'};
+   const {message,showPlans}=groupLimit(members.length,tableAllowance);
+   blockers.push('Foreign keys are supported. '+message);
+   return {...base,description:`Shards together with ${linked.join(', ')}. ${calculated}`,blockers,showPlans};
   }
   return {...base,description:`${item.resume?'Resume migration with':'Shards together with'} ${linked.join(', ')}. ${calculated}`,blockers};
  }
