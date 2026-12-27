@@ -1,6 +1,6 @@
 # Colocated related-table sharding
 
-Automatic family enrollment, maintenance migration, shared-group rebalancing and atomic child reparenting are implemented for the supported relationship shape below. Both `categories` and `items` are sharded logical tables. Each category and its referencing items share a partition and owners. Categories are not replicated to every database unless that follows from the selected copy count.
+Automatic family enrollment supports online initialization or maintenance migration, shared-group rebalancing and atomic child reparenting for the relationship shape below. Both `categories` and `items` are sharded logical tables. Each category and its referencing items share a partition and owners. Categories are replicated to every database only when the selected copy count requires it.
 
 ## Supported source family
 
@@ -55,7 +55,9 @@ Consistent related-table reads must use the Pollybase API.
 
 ## Migration and shared rebalance
 
-The worker prepares and fences the whole family before copying. Parents are copied before children; native foreign keys and CHECK constraints validate destinations. Original relations remain frozen private `pollybase_tables.original_<collection>` backups. Workers resume from durable checkpoints after interruption. API access does not open after only the parent finishes.
+With [online initialization](table-sharding.md#online-initialization), the v1 Table API continues to use the original parent and child tables during copying. For example, changing an item's category updates the source and records its key for replay. The worker checks every change journal while holding all source locks in one transaction. Requests can wait during the final switch. Pollybase activates routing for the family in one control transaction after the destinations and references are ready. An interrupted switch can delay the family until recovery.
+
+With **Maintenance**, the worker prepares and fences the whole family before copying. Parents are copied before children. Native foreign keys and CHECK constraints validate destinations. Original relations remain frozen private `pollybase_tables.original_<collection>` backups. Workers resume from durable checkpoints after interruption. API access waits for every member.
 
 Changing membership or copy count through any member's existing membership endpoint stages one shared target map for the entire family. The worker prepares targets, copies bounded pages, independently verifies immutable versions and public projections, then switches every member generation and owner map in one control transaction. Missing projections can be repaired from verified committed history before cutover. Old public children are removed before parents. Old immutable history waits for the one-hour read grace before retirement; original migration backups are retained.
 

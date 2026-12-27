@@ -18,7 +18,7 @@ function CompatibilityBadge({status,label}:{status:string;label:string}){
  </span>
 }
 
-type Table={schema:string;name:string;oid:number;key:string;columns:string[];blockers:string[];related?:boolean;family?:number[];resume?:{group:string;nodes:string[];copies:number}};
+type Table={schema:string;name:string;oid:number;key:string;columns:string[];blockers:string[];related?:boolean;family?:number[];resume?:{group:string;nodes:string[];copies:number;online?:boolean}};
 export type EnrolledShardTable={id:string;table:null|{schema:string;table:string;key:string;colocation?:{group:string}};copies:number;generation:number;movingBuckets:number;retiredBuckets:number;repairingRecords:number;importState?:string;groupState?:string};
 export type ShardedTableAllowance={plan:string;limit:number;used:number;remaining:number};
 
@@ -56,6 +56,10 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
  const familyAllowed=strategy==='hash'&&!collectionId;
  const family=tables.find(item=>item.related&&chosenTables.includes(String(item.oid)));
  const resume=family?.resume;
+ const [initialization,setInitialization]=useState<'online'|'snapshot'>('online');
+ const online=resume?!!resume.online:initialization==='online';
+ const unsupportedOnline=!existing&&online&&tables.some(item=>chosenTables.includes(String(item.oid))&&
+  (item.schema!=='public'||!/^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/.test(item.name)));
  const matchesOwners=(transfer:NonNullable<Table['resume']>)=>transfer.nodes.length===nodes.length&&nodes.every(node=>transfer.nodes.includes(node.id));
  const needsReadiness=!!family||!!(existing&&enrolled?.table?.colocation);
  const [dialogOpen,setDialogOpen]=useState(false);
@@ -108,14 +112,14 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
  }
  function open(){setMode(initialize?'':'new');setEnrolled(null);setCopies(1);retryReadiness(attempt=>attempt+1);setDialogOpen(true);void inspect('');dialog.current?.showModal();}
  async function save(){
-  if(busy||started||readinessBlocked||addsTable&&atTableLimit||existing&&(!enrolled||waiting)||!existing&&(!table||chosenTables.length>selectionLimit||chooseRoutingColumn&&!table.columns.includes(routingColumn)))return;
+  if(busy||started||unsupportedOnline||readinessBlocked||addsTable&&atTableLimit||existing&&(!enrolled||waiting)||!existing&&(!table||chosenTables.length>selectionLimit||chooseRoutingColumn&&!table.columns.includes(routingColumn)))return;
   setBusy(true);setError('');
   let completed=0,lastId:string|undefined;
   try{
    if(family&&!existing){
     const selected=tables.filter(item=>chosenTables.includes(String(item.oid)));
     if(!familyAllowed||selected.length!==family.family?.length||selected.some(item=>!family.family!.includes(item.oid)))throw Error('Choose the complete related family by itself. Every table uses one account slot.');
-    const response=await fetch(`/api/clusters/${clusterId}/sharding/groups`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policyId,resumeGroup:resume?.group,sourceId:source,nodes:nodes.map(node=>node.id),copies,confirmMaintenance:true,tables:selected.map(table=>({schema:table.schema,table:table.name}))}),signal:AbortSignal.timeout(25000)});
+    const response=await fetch(`/api/clusters/${clusterId}/sharding/groups`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policyId,resumeGroup:resume?.group,sourceId:source,nodes:nodes.map(node=>node.id),copies,confirmMaintenance:!online,confirmOnline:online,tables:selected.map(table=>({schema:table.schema,table:table.name}))}),signal:AbortSignal.timeout(25000)});
     const data=await response.json();if(!response.ok)throw Error(data.error||'Could not start related-table migration.');
     setStarted(selected.length);dialog.current?.close();onConfigured();return;
    }
@@ -125,7 +129,7 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
    let url=`/api/clusters/${clusterId}/sharding`,method='POST',body:unknown;
    if(existing&&enrolled){url+=`/${enrolled.id}/members`;method='PUT';body={nodes:nodes.map(node=>node.id),copies,generation:enrolled.generation};}
    else if(table){
-    const input={source:{sourceId:source,schema:table.schema,table:table.name,key:table.key,...(chooseRoutingColumn?{shardKey:routingColumn}:{}),mode:'snapshot',relational:true,confirmMaintenance:true}};
+    const input={source:{sourceId:source,schema:table.schema,table:table.name,key:table.key,...(chooseRoutingColumn?{shardKey:routingColumn}:{}),mode:initialization,relational:true,confirmOnline:online,confirmMaintenance:!online}};
     if(collectionId){url+=`/${collectionId}/table`;body={...input,copies};}
     else body={...input,policyId,name:(policyName.replace(/[^a-zA-Z0-9 _-]/g,'').replace(/^[^a-zA-Z0-9]+/,'').trim()+' '+table.name).slice(0,53)+' '+crypto.randomUUID().slice(0,8),nodes:nodes.map(node=>node.id),copies};
    }
@@ -161,9 +165,14 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
     : copies===2
     ? 'Each row is stored on two different databases: a primary and one mirror. This adds redundancy and uses approximately twice the row storage.'
     : 'Each row is stored on three different databases: a primary and two mirrors. This adds more redundancy and uses approximately three times the row storage.'}</p>
-   {resume?<div className={ui.formNote}><strong>Resume the stopped migration</strong><p>This policy will take over both the saved progress and the frozen source tables. The original copy count stays in place. Each table uses one account slot. The deleted policy stays stopped.</p></div>:<div className={ui.formNote}><strong>{existing?'Initialize the updated connections':'Maintenance migration'}</strong><p>{existing?enrolled?.table?.colocation?'This updates the entire related family. Gateway access pauses while parents and children are copied, verified, and switched together. Existing API endpoints are preserved.':'The selected table stays available while its rows are copied and verified on the new shard owners. Existing data and its API endpoint are preserved.':'Starting freezes source writes while rows are copied and verified. Original tables are kept as backups. After activation, send application reads and writes through Pollybase.'}</p>{!existing&&<p>Destination tables must be empty and compatible. Supported unique keys are enforced across all shards.</p>}</div>}</>}
+   {!existing&&!resume&&<label>Initialization<RoundedSelect value={initialization} disabled={busy||!!started} onChange={event=>setInitialization(event.target.value==='snapshot'?'snapshot':'online')}>
+    <option value="online">Online preview · keep using the source</option>
+    <option value="snapshot">Maintenance · pause writes</option>
+   </RoundedSelect></label>}
+   {unsupportedOnline&&<p role="alert" className={styles.error}>Online initialization requires public tables with names supported by the Table API. Choose Maintenance to continue with this selection.</p>}
+   {resume?<div className={ui.formNote}><strong>Resume the stopped migration</strong><p>This policy will resume the saved {online?'online':'maintenance'} migration from its last checkpoint. The original copy count stays in place. Each table uses one account slot. The deleted policy stays stopped.</p></div>:<div className={ui.formNote}><strong>{existing?'Initialize the updated connections':online?'Online initialization':'Maintenance migration'}</strong><p>{existing?enrolled?.table?.colocation?'This updates the entire related family. Gateway access pauses while parents and children are copied, verified, and switched together. Existing API endpoints are preserved.':'The selected table stays available while its rows are copied and verified on the new shard owners. Existing data and its API endpoint are preserved.':online?'Use the Pollybase table API while rows copy. Reads and writes stay on the source. Pollybase captures changes and switches automatically after verification. Requests can wait or time out during the switch. Use the table name without a database ID after activation.':'Starting freezes source writes while rows are copied and verified. Original tables are kept as backups. After activation, send application reads and writes through Pollybase.'}</p>{!existing&&<p>Destination tables must be empty and compatible. Supported unique keys are enforced across all shards.</p>}</div>}</>}
    {waiting&&<p role="status" className={ui.formNote}>This table is finishing migration, recovery, or old-copy cleanup. Wait for completion, or choose another source table.</p>}
    {error&&<p role="alert" className={styles.error}>{error}</p>}
-  </fieldset></div><div className={ui.setupActions}><button type="button" className={styles.edit} disabled={busy} onClick={()=>dialog.current?.close()}>Cancel</button><button className={styles.primary} disabled={busy||!!started||readinessBlocked||addsTable&&atTableLimit||copies>nodes.length||(existing?!enrolled||waiting:!table||chosenTables.length>selectionLimit||chooseRoutingColumn&&!routingColumn)}>{busy?`Starting ${started+1} of ${existing?1:chosenTables.length}…`:resume?'Resume migration':initialize?'Initialize sharding':chosenTables.length>1?`Shard ${chosenTables.length} tables`:'Start table sharding'}</button></div></form>
+  </fieldset></div><div className={ui.setupActions}><button type="button" className={styles.edit} disabled={busy} onClick={()=>dialog.current?.close()}>Cancel</button><button className={styles.primary} disabled={busy||!!started||unsupportedOnline||readinessBlocked||addsTable&&atTableLimit||copies>nodes.length||(existing?!enrolled||waiting:!table||chosenTables.length>selectionLimit||chooseRoutingColumn&&!routingColumn)}>{busy?`Starting ${started+1} of ${existing?1:chosenTables.length}…`:resume?'Resume migration':initialize?'Initialize sharding':chosenTables.length>1?`Shard ${chosenTables.length} tables`:'Start table sharding'}</button></div></form>
  </dialog></>;
 }

@@ -21,13 +21,11 @@ Relational rows are not stored in `pollybase_shards.records`.
    timestamp-with-timezone column for time. The server validates it before migration.
    Hash policies need no manual routing-column entry. Applications still supply the
    actual primary-key value when creating records; this does not generate row IDs.
-3. Confirm a maintenance window and application cutover. The worker validates
-   destinations, freezes source writes using a statement trigger, preserves the original, and
-   publishes fenced same-named tables before copying typed rows into them.
-   These tables show partial progress in the provider console. The worker
-   verifies all rows through the committed routing catalog before activation. Migration is unavailable to client record requests
-   until every member has activated.
-4. Switch application reads and writes to the Pollybase record gateway. Existing
+3. Choose **Online** to keep using the original table through the Pollybase
+   Table API while private copies are prepared. **Maintenance** freezes
+   source writes and gates application access throughout copying. In that
+   mode provider consoles can show partial progress in the new tables.
+4. After verification, use the logical table through Pollybase. Existing
    source/destination relations are retained, not truncated or dropped. They are
    moved into `pollybase_tables.original_<collection UUID without hyphens>` and
    retain their source write fence. Do not remove these backups automatically.
@@ -37,6 +35,49 @@ destinations are rejected; there is no automatic merge or duplicate-key winner.
 A nonempty legacy document collection is preserved and cannot be silently
 converted. An empty collection without an import/rebalance can explicitly enroll
 a real table using the same setup screen.
+
+## Online initialization
+
+Use a unique public table name in the v1 Table API. For example, reads and
+edits to `notes` go to the source while the migration runs. A source
+`databaseId` identifies a physical connection and stops selecting the logical
+table after activation. Rediscover the table and use its collection ID when
+names overlap. Use the normal sharded write preconditions after activation.
+The gateway's read-only `/v1/query` endpoint keeps using the original
+`databaseId` for supported online tables. During copying it reads the source.
+After activation it reconstructs committed rows from the shard owners and
+evaluates the restricted SELECT on the original member. This transfers the
+queried tables' rows to that member for evaluation. The combined input limit
+is 10,000 live rows and 16 MiB, even with LIMIT. An oversized query fails with
+413. A different member or a join mixing logical and ordinary tables can
+return 409. Use the Table API for larger tables and key lookups.
+
+In Data Workspace, select the source while copying. Grid edits and deletes
+use the original row tokens. Inserts and confirmed SQL changes require the
+owning policy. Wait for activation before changing the schema. Refresh the
+grid after the switch to get fresh tokens. Explorer and SQL Editor results
+remain scoped to the selected databases, so a single member can show only
+part of a sharded table. Direct provider SQL and legacy collection calls
+have their own routing rules.
+
+The source must allow Pollybase to install triggers. Every committed insert,
+update or delete records the changed keys in the same transaction. A second
+edit replaces the key's token, so acknowledging an older copy cannot erase
+the new work. The worker copies in batches, reads back changes, and verifies
+each owner's rows against its stored history. Leave the schema and triggers
+unchanged. TRUNCATE is blocked during capture.
+
+The worker prepares destination changes in parallel before switching the
+source. If new writes arrive, it can retry with a short admission pause.
+Requests that encounter activation wait up to five seconds within their
+own deadline. A `503 TABLE_SWITCHING` with `Retry-After: 1` means the
+request did not run. Wait and retry. Pollybase checks for
+remaining changes under a source lock and keeps the original as a frozen
+backup. If activation is interrupted, wait for recovery in Policies. Avoid
+writing directly to either copy. Check the result of a timed-out write before
+retrying it. Plain source writes have no cross-cutover deduplication guarantee.
+Heavy writes can delay activation and grow the change journal. Allow room for
+the original, the copies, their history and the journal.
 
 The automatic subset supports owned standalone tables with one text/varchar,
 UUID or integer primary-key column, up to 64 supported built-in scalar/JSON
