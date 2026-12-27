@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import DocsSidebar from "./docs-sidebar";
+import { ExplainWithChatGPT } from "./explain-with-chatgpt";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -15,9 +16,9 @@ import {
 import { useSiteActions } from "@/components/site/site-shell";
 import s from "./getting-started.module.css";
 
-function pageText() {
+export function pageText() {
   const blocks = document.querySelectorAll(
-    "article[data-guide] :is(header, section) :is(h1,h2,p,li,pre,summary)",
+    "article[data-guide] :is(h1,h2,p,li,pre,summary,figcaption)",
   );
   return Array.from(blocks, (block) => {
     const text = block.textContent;
@@ -137,6 +138,7 @@ export function ReaderLayout({
         <DocsSidebar mobile current={current} />
         <Outline entries={entries} active={active} />
         <ClusterLink />
+        <ExplainWithChatGPT key={current} current={current} getText={pageText} />
       </aside>
     </main>
   );
