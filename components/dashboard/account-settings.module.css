@@ -2,7 +2,7 @@
   flex: 1;
   display: flex;
   min-height: 0;
-  background: var(--dashboard-surface, #fff);
+  background: var(--dashboard-canvas, #fff);
   color: var(--dashboard-text, #111827);
 }
 
@@ -1034,7 +1034,7 @@
 .range {
   width: 100%;
   margin-top: 4px;
-  accent-color: #4f46e5;
+  accent-color: var(--dashboard-accent, #4f46e5);
   cursor: pointer;
 }
 

@@ -10,10 +10,22 @@ test('saved preferences preserve zero values and normalize old or invalid settin
  assert.equal(normalizePreferences({brightness:NaN,contrast:-10,tint:150}).tint,100);
 });
 test('all four appearance controls change actual palette properties in both themes',()=>{
- for(const dark of [false,true])for(const key of ['tint','contrast','brightness','layerContrast']){
-  const base=appearanceColors(defaultPreferences,dark);
-  const changed=appearanceColors({...defaultPreferences,[key]:defaultPreferences[key]===100?0:100},dark);
-  assert.notDeepEqual(changed,base,`${key} should affect ${dark?'dark':'light'} theme`);
+ const effects={tint:['surface','text','border'],contrast:['text','border','muted'],brightness:['surface','canvas'],layerContrast:['subtle']};
+ for(const dark of [false,true])for(const [key,roles] of Object.entries(effects)){
+  const base=appearanceColors({...defaultPreferences,[key]:0},dark);
+  const changed=appearanceColors({...defaultPreferences,[key]:100},dark);
+  for(const role of roles) assert.notEqual(changed['--dashboard-'+role],base['--dashboard-'+role],`${key} should affect ${role} in ${dark?'dark':'light'} mode`);
+  if(key==='layerContrast'){
+   assert.equal(base['--dashboard-canvas'],base['--dashboard-surface']);
+   assert.equal(changed['--dashboard-surface'],base['--dashboard-surface']);
+   if(dark) assert.notEqual(changed['--dashboard-canvas'],changed['--dashboard-surface']);
+   else assert.equal(changed['--dashboard-canvas'],changed['--dashboard-surface']);
+  }
+ }
+});
+test('the light dashboard stays white at default brightness and tint',()=>{
+ for(const layerContrast of [0,50,100]){
+  assert.equal(appearanceColors({...defaultPreferences,layerContrast},false)['--dashboard-canvas'],'rgb(255 255 255)');
  }
 });
 test('only exact provisioned endpoint host syntax matches',()=>{

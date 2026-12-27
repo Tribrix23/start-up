@@ -1,0 +1,123 @@
+.performance {
+  --aqua:#008e9e;
+  --green:#0a996c;
+  --rollback:#dd7937;
+  --paper:var(--dashboard-surface,#fff);
+  --ink:var(--dashboard-text,#12213b);
+  --muted:var(--dashboard-muted,#65748c);
+  --border:var(--dashboard-border,#dde3ed);
+  --hairline:color-mix(in srgb,var(--border) 65%,var(--paper));
+  --gap:clamp(14px,1.4vw,22px);
+  --pad:clamp(16px,1.6vw,24px);
+  container-type:inline-size;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:var(--gap);
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+}
+:global([data-theme=dark]) .performance {--aqua:#4fd1df;--green:#45cf9c;--rollback:#ffad69}
+.summaries {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
+.performance .summary,.tableCard,.unavailable {
+  background:var(--dashboard-surface,#fff);
+  border:1px solid var(--dashboard-border,#dde3ed);
+  border-radius:13px;
+  min-width:0;
+  box-shadow:0 2px 4px #24304504;
+  overflow:hidden;
+}
+.unavailable {padding:24px;font-size:13px}
+.performance .summary {
+  --spotlight-card-border:transparent!important;
+  padding:20px var(--pad);
+  background:radial-gradient(ellipse at 98% 100%,color-mix(in srgb,var(--tone) 7%,transparent),transparent 65%),var(--paper);
+}
+.performance h2,.tableCard header,.key,.key span,.meter,.tableCard th button,.tableCard th div {display:flex;align-items:center;gap:8px}
+.performance .summary h2 {font-size:13px;line-height:20px;color:var(--muted);font-weight:500;letter-spacing:0}
+.summary h2 svg {color:var(--tone);flex:none}
+.value {font-weight:600;font-size:clamp(25px,2.3cqi,32px);line-height:1.2;letter-spacing:-.045em;margin:10px 0 6px;max-width:65%;overflow-wrap:anywhere}
+.value span {font-size:.62em;letter-spacing:0;color:var(--muted);margin-left:4px;font-weight:500}
+.caption,.key,.tableCard footer {font-size:12px;color:var(--muted);line-height:18px}
+.caption {max-width:65%}
+.mini,.ring {position:absolute;width:30%;max-width:140px;top:50%;right:var(--pad);translate:0 -44%;color:var(--tone)}
+.ring {width:23%;max-width:78px}
+.column {transform-box:fill-box;transform-origin:bottom}
+.tableCard header {justify-content:space-between;padding:18px var(--pad);flex-wrap:wrap}
+.tableCard h2 {font-size:15px;letter-spacing:-.025em}
+.tableCard h2 svg {color:var(--dashboard-accent)}
+.key {gap:16px}
+.key span {gap:6px}
+.key span::before {content:"";width:8px;height:8px;border-radius:2px;background:var(--border)}
+.key span:first-child::before,.history [data-result=passed] {background:var(--green)}
+.key span:nth-child(2)::before,.history [data-result=failed] {background:#e26361}
+.tableCard table {width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+.tableCard th,.tableCard td {padding:14px var(--pad);border-top:1px solid var(--hairline);font-weight:500}
+.tableCard thead th {padding-block:10px;color:var(--muted);font-size:12px;background:color-mix(in srgb,var(--dashboard-subtle) 46%,var(--paper))}
+.tableCard th:first-child {width:20%}
+.tableCard th:nth-child(2),.tableCard th:nth-child(3) {width:24%}
+.tableCard th:last-child,.tableCard td:last-child {text-align:right;width:14%}
+.tableCard th button {font:inherit;gap:6px;cursor:pointer}
+.tableCard th button:hover,.tableCard th button:focus-visible,.tableCard th:not([aria-sort=none]) button {color:var(--dashboard-accent)}
+.tableCard th div span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tableCard th div :is(img,svg) {flex:none}
+.tableCard tbody tr:hover {background:color-mix(in srgb,var(--dashboard-accent) 3%,var(--paper))}
+.tableCard footer {border-top:1px solid var(--hairline);padding:13px var(--pad)}
+.history {display:flex;gap:2px}
+.history i {flex:1;max-width:10px;height:18px;border-radius:2px;background:var(--border)}
+.meter {gap:14px;--tone:var(--dashboard-accent)}
+td:nth-child(3) .meter {--tone:var(--aqua)}
+.meter span {height:6px;background:color-mix(in srgb,var(--tone) 10%,var(--paper));flex:1;border-radius:10px}
+.meter i {height:100%;display:block;transform-origin:left;border-radius:10px;background:linear-gradient(90deg,var(--tone),color-mix(in srgb,var(--tone) 72%,var(--paper)))}
+.meter b {font-weight:500;white-space:nowrap;text-align:right;min-width:68px}
+.meter small,.missing {color:var(--muted);font-size:12px}
+.missing {display:block;text-align:right}
+@media(prefers-reduced-motion:no-preference) {
+  .column,.meter i {animation:grow .48s cubic-bezier(.25,.8,.3,1) backwards}
+  .meter i {animation-name:fill;transition:transform .4s}
+  .trace {animation:draw .78s ease-out}
+  .arc {animation:measure .85s cubic-bezier(.2,.8,.3,1);transition:stroke-dashoffset .45s}
+  .history {animation:draw .65s ease-out}
+}
+@media(prefers-reduced-motion:reduce){.summary :global(.spotlight-card__light){display:none}}
+@keyframes grow {from{transform:scaleY(0)}}
+@keyframes fill {from{transform:scaleX(0)}}
+@keyframes draw {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes measure {from{stroke-dashoffset:100}}
+@container(max-width:1040px){
+  .performance .summary {padding:16px}
+  .mini,.ring {right:14px;width:23%}
+  .mini {translate:0 -25%}
+  .caption {max-width:none}
+  .ring {width:19%}
+  .tableCard :is(th,td){padding-inline:12px}
+}
+@container(max-width:810px){
+  .summaries {grid-template-columns:1fr;gap:10px}
+  .performance .summary {padding:12px 16px}
+  .value {margin:4px 0 2px;font-size:23px}
+  .caption {max-width:71%;font-size:11px}
+  .mini,.ring {translate:0 -50%;right:16px}
+  .mini {width:24%;max-width:118px}
+  .ring {width:18%;max-width:62px}
+  .tableCard table,.tableCard tbody {display:block}
+  .tableCard thead {display:block;padding:8px 16px;border-top:1px solid var(--hairline)}
+  .tableCard thead tr {display:flex;flex-wrap:wrap;gap:6px 14px}
+  .tableCard thead th:nth-child(n){width:auto;border:0;padding:0;background:transparent;font-size:11px}
+  .tableCard thead th:nth-child(n+4){display:none}
+  .tableCard th button {min-height:30px;gap:3px}
+  .tableCard tbody tr {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:14px 16px;gap:10px;border-top:1px solid var(--hairline)}
+  .tableCard tbody :is(th,td):nth-child(n){display:flex;align-items:center;gap:8px;width:auto;padding:0;border:0;font-size:12px}
+  .tableCard tbody td:not(:last-child){grid-column:1/-1}
+  .tableCard tbody td:last-child{grid-row:1;grid-column:2;justify-content:flex-end}
+  .tableCard td::before{content:attr(data-label);color:var(--muted);font-size:11px;font-weight:400;min-width:96px}
+  .tableCard td:last-child::before{min-width:0}
+  .meter,.history,.missing {flex:1}
+  .history i {max-width:none;height:12px}
+  .tableCard th div {min-width:0}
+}
+@container(max-width:360px){
+  .summary h2{max-width:75%}
+  .key {gap:10px}
+  .mini,.ring {right:10px;width:19%}
+}

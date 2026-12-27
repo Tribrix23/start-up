@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS pollybase_google_identities (
   user_id uuid NOT NULL REFERENCES pollybase_users(id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(client_id,subject), UNIQUE(client_id,user_id)
 );
+ALTER TABLE pollybase_google_identities ADD COLUMN IF NOT EXISTS avatar_url text;
 CREATE TABLE IF NOT EXISTS pollybase_google_flows (
   id text PRIMARY KEY, client_id text NOT NULL, browser_hash text NOT NULL, verifier text NOT NULL, nonce text NOT NULL,
   intent text NOT NULL CHECK(intent IN ('login','register','link')), return_to text,

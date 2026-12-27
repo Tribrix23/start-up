@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import Image from 'next/image';
-import {useSearchParams} from 'next/navigation';
+import {useRouter,useSearchParams} from 'next/navigation';
 import {EnvelopeSimple,Key,Password,DeviceMobile,CaretRight} from '@phosphor-icons/react';
 import {startAuthentication} from '@simplewebauthn/browser';
 import VerificationCodeFields from '../auth/verification-code-fields';
@@ -11,6 +11,7 @@ import motion from './account-mfa.module.css';
 import google from './account-github.module.css';
 
 export default function AccountGoogle({placement='security'}:{placement?:'preferences'|'security'}){
+ const router=useRouter();
  const [state,setState]=useState<{linked:boolean;configured:boolean}|null>(null),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [intent,setIntent]=useState<'link'|'unlink'>('link'),[notice,setNotice]=useState('');
  const [stage,setStage]=useState<'password'|'mfa'>('password'),[method,setMethod]=useState<'authenticator'|'email'|'passkey'|'recovery'>('authenticator'),[code,setCode]=useState(''),[emailSent,setEmailSent]=useState(false),[cooldown,setCooldown]=useState(0);
@@ -28,6 +29,7 @@ export default function AccountGoogle({placement='security'}:{placement?:'prefer
   if(!response.ok)throw Error(result.error||'Could not connect Google.');
   setPassword('');
   if(intent==='unlink'){
+   router.refresh();
    const response=await fetch('/api/auth/google',{cache:'no-store',signal:AbortSignal.timeout(10000)});
    if(!response.ok)throw Error('Google was disconnected, but its status could not be refreshed. Reload this page.');
    const current=await response.json();setState(current);setNotice('Google disconnected. You can still sign in with your email and password.');setCode('');setStage('password');dialog.current?.close();return;

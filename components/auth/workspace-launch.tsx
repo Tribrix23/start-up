@@ -5,7 +5,6 @@ import Image from "next/image";
 import SmokeRevealText from "@/components/brand/smoke-reveal-text";
 import { subscribeTheme, readThemeSnapshot, getServerThemeSnapshot } from "@/lib/dashboard/theme";
 import styles from "./workspace-launch.module.css";
-import {acquireLoadingSound} from '@/lib/notifications/loading-sound';
 
 export default function WorkspaceLaunch({ ready=false,onComplete,onRetry }: { ready?:boolean;onComplete?:()=>void;onRetry?:()=>void }) {
   const [showRetry,setShowRetry]=useState(false);
@@ -16,7 +15,6 @@ export default function WorkspaceLaunch({ ready=false,onComplete,onRetry }: { re
     return ()=>window.clearTimeout(timer);
   },[reconnecting]);
   const [exiting, setExiting] = useState(false);
-  useEffect(()=>{if(!exiting)return acquireLoadingSound();},[exiting]);
   const navigated = useRef(false);
   const [revealed, setRevealed] = useState(false);
   const [logoReady, setLogoReady] = useState(false);

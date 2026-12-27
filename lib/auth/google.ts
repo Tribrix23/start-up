@@ -7,13 +7,14 @@ import { VerificationError } from './errors.ts';
 import { tokenHash } from './sessions.ts';
 import { hashPassword } from './passwords.ts';
 import { dashboardReturnTo } from './navigation.ts';
+import { googleAvatarUrl } from './avatar.ts';
 
 export const googleCookie = process.env.NODE_ENV === 'production' ? '__Host-pollybase_google' : 'pollybase_google';
 export const googleCookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/', maxAge: 600 };
 export const googleMfaCookie = 'pollybase_google_mfa';
 export const googleMfaCookieOptions = { ...googleCookieOptions, path: '/authenticate/google', maxAge: 300 };
 export type GoogleFlow = { client_id: string; verifier: string; nonce: string; intent: 'login' | 'register' | 'link'; return_to: string | null; link_user: string | null; link_session_hash: string | null; link_version: string | number };
-export type GoogleIdentity = { clientId: string; subject: string; email: string; firstName: string; lastName: string };
+export type GoogleIdentity = { clientId: string; subject: string; email: string; firstName: string; lastName: string; avatarUrl: string | null };
 const keys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'), { timeoutDuration: 5000, cooldownDuration: 30000 });
 
 export function googleConfiguration(env: NodeJS.ProcessEnv = process.env) {
@@ -64,7 +65,7 @@ export async function verifyGoogleToken(idToken: string, nonce: string, clientId
   if (payload.email_verified !== true || typeof payload.email !== 'string' || payload.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) throw new VerificationError('Google did not provide a verified email address.',400);
   const clean = (value: unknown) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,100) : '';
   const name = clean(payload.name).split(/\s+/);
-  return { clientId, subject: payload.sub, email: payload.email.toLowerCase(), firstName: clean(payload.given_name) || name[0] || 'Google', lastName: clean(payload.family_name) || name.slice(1).join(' ') || 'User' };
+  return { clientId, subject: payload.sub, email: payload.email.toLowerCase(), firstName: clean(payload.given_name) || name[0] || 'Google', lastName: clean(payload.family_name) || name.slice(1).join(' ') || 'User', avatarUrl: googleAvatarUrl(payload.picture) };
 }
 
 export async function exchangeGoogle(code: string, flow: GoogleFlow) {
@@ -93,17 +94,23 @@ export async function resolveGoogle(identity: GoogleIdentity, flow: GoogleFlow) 
       if (existing && existing.user_id !== flow.link_user) throw new VerificationError('This Google account already belongs to another Pollybase account.',409);
       const own = (await client.query('SELECT subject FROM pollybase_google_identities WHERE client_id=$1 AND user_id=$2', [identity.clientId,flow.link_user])).rows[0];
       if (own && own.subject !== identity.subject) throw new VerificationError('A different Google account is already connected.',409);
-      await client.query('INSERT INTO pollybase_google_identities(client_id,subject,user_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [identity.clientId,identity.subject,flow.link_user]);
+      await client.query(`INSERT INTO pollybase_google_identities(client_id,subject,user_id,avatar_url) VALUES($1,$2,$3,$4)
+        ON CONFLICT (client_id,subject) DO UPDATE SET avatar_url=EXCLUDED.avatar_url
+        WHERE pollybase_google_identities.user_id=EXCLUDED.user_id`, [identity.clientId,identity.subject,flow.link_user,identity.avatarUrl]);
       await client.query('COMMIT'); return flow.link_user;
     }
-    if (existing) { await client.query('COMMIT'); return existing.user_id as string; }
+    if (existing) {
+      await client.query('UPDATE pollybase_google_identities SET avatar_url=$4 WHERE client_id=$1 AND subject=$2 AND user_id=$3 AND avatar_url IS DISTINCT FROM $4',
+        [identity.clientId,identity.subject,existing.user_id,identity.avatarUrl]);
+      await client.query('COMMIT'); return existing.user_id as string;
+    }
     // Even a verified email is not permission to merge an existing account.
     if ((await client.query('SELECT id FROM pollybase_users WHERE email=$1', [identity.email])).rowCount) throw new VerificationError('Sign in with your original method, then connect Google in Account → Security.',409);
     if (flow.intent !== 'register') throw new VerificationError('Choose Sign up to create your Pollybase account with Google.',404);
     const userId = randomUUID();
     await client.query('INSERT INTO pollybase_users(id,email,password_hash) VALUES($1,$2,$3)', [userId,identity.email,await hashPassword(randomBytes(32).toString('hex'))]);
     await client.query('INSERT INTO pollybase_profiles(user_id,first_name,last_name) VALUES($1,$2,$3)', [userId,identity.firstName,identity.lastName]);
-    await client.query('INSERT INTO pollybase_google_identities(client_id,subject,user_id) VALUES($1,$2,$3)', [identity.clientId,identity.subject,userId]);
+    await client.query('INSERT INTO pollybase_google_identities(client_id,subject,user_id,avatar_url) VALUES($1,$2,$3,$4)', [identity.clientId,identity.subject,userId,identity.avatarUrl]);
     await client.query('COMMIT'); return userId;
   } catch (error) {
     await client.query('ROLLBACK');

@@ -24,5 +24,6 @@ export default async function DashboardLayout({ children, params }: { children: 
     if(!(error instanceof ClusterServiceUnavailableError)) throw error;
     return <DashboardSessionBoundary userId={userId}><PageTransition><DashboardReady/><ClusterServiceUnavailable/></PageTransition></DashboardSessionBoundary>;
   }
-  return <DashboardSessionBoundary userId={userId}><PageTransition><DashboardReady/><DashboardShell key={userId} userId={userId} profile={user} initialClusters={clusters} initialPreferences={preferences}>{children}</DashboardShell></PageTransition></DashboardSessionBoundary>;
+  const {avatarUrls, ...initialPreferences} = preferences;
+  return <DashboardSessionBoundary userId={userId}><PageTransition><DashboardReady/><DashboardShell key={userId} userId={userId} profile={user} avatarUrls={avatarUrls} initialClusters={clusters} initialPreferences={initialPreferences}>{children}</DashboardShell></PageTransition></DashboardSessionBoundary>;
 }

@@ -1,32 +1,82 @@
 "use client";
-import { useState } from 'react';
-import { ChartLine } from '@phosphor-icons/react';
-import type { MetricPoint } from '@/lib/clusters/database-metrics';
-import styles from './connected-overview.module.css';
-import hoverStyles from './database-metric-chart.module.css';
+
+import { useId, useState, type PointerEvent } from "react";
+import { ChartLine } from "@phosphor-icons/react";
+import type { MetricPoint } from "@/lib/clusters/database-metrics";
+import s from "./database-metric-chart.module.css";
+
+function geometry(points: MetricPoint[], padding: number) {
+  const first=points[0].at, last=points[points.length-1].at;
+  const values=points.map(p=>p.value);
+  const low=Math.min(...values), high=Math.max(...values);
+  const margin=Math.max(1,(high-low)*padding);
+  const floor=Math.max(0,Math.floor(low-margin));
+  const ceiling=floor+4*Math.max(1,Math.ceil((high+margin-floor)/4));
+  const x=(at:number)=>first===last?50:100*(at-first)/(last-first);
+  const y=(v:number)=>100*(ceiling-v)/(ceiling-floor);
+  const path=points.map(({at,value},i)=>(i?"L":"M")+x(at).toFixed(3)+","+y(value).toFixed(3)).join(" ");
+  return {first,last,floor,ceiling,x,y,path};
+}
+
+export function Sparkline({points}:{points:MetricPoint[]}) {
+  if(points.length<2)return null;
+  const {path}=geometry(points,0.1);
+  return <svg className={s.spark} aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <path d={path} fill="none" stroke="currentColor" strokeWidth="1.7" vectorEffect="non-scaling-stroke"/>
+  </svg>;
+}
+
+const time=(at:number,seconds=false)=>new Date(at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit",second:seconds?"2-digit":undefined});
 
 export default function DatabaseMetricChart({points,label,empty,unit}:{points:MetricPoint[];label:string;empty:string;unit:string}) {
   const [hover,setHover]=useState<number|null>(null);
-  const [pointer,setPointer]=useState<number|null>(null);
-  if(!points.length)return <div className={styles.chartPlaceholder}><svg viewBox="0 0 900 185" preserveAspectRatio="none" aria-hidden="true">{[12,95,178].map(y=><line key={y} x1="0" y1={y} x2="900" y2={y} className={styles.gridLine}/>)}</svg><div><ChartLine size={24}/><strong>{empty}</strong><p>Refresh measurements to request the statistics available from your database.</p></div></div>;
-  const first=points[0].at,last=points[points.length-1].at,max=Math.max(1,...points.map(point=>point.value))*1.1;
-  const x=(at:number)=>last===first?450:(at-first)/(last-first)*900;
-  const y=(value:number)=>178-value/max*166;
-  const path=points.map((point,index)=>`${index?'L':'M'}${x(point.at).toFixed(2)},${y(point.value).toFixed(2)}`).join(' ');
-  const format=(value:number)=>unit?`${Math.round(value).toLocaleString()} ${unit}`:Math.round(value).toLocaleString();
-  const active=hover===null?null:points[Math.min(hover,points.length-1)];
-  const cursor=pointer===null?(active?x(active.at):0):pointer*900;
-  const anchor=hover===null?0:Math.min(hover,points.length-1);
-  const left=Math.max(0,cursor<x(points[anchor].at)?anchor-1:anchor);
-  const right=Math.min(points.length-1,left+1);
-  const span=x(points[right].at)-x(points[left].at);
-  const fraction=span?Math.max(0,Math.min(1,(cursor-x(points[left].at))/span)):0;
-  const markerY=y(points[left].value)+(y(points[right].value)-y(points[left].value))*fraction;
-  return <><div className={styles.chart}><div className={styles.ticks}>{[max,max/2,0].map((value,index)=><span key={index}>{format(value)}</span>)}</div><div className={hoverStyles.plot} tabIndex={0} role="group" aria-label={`${label}. Use left and right arrow keys to inspect readings.`}
-    onPointerMove={event=>{const svg=event.currentTarget.querySelector('svg');if(!svg)return;const bounds=svg.getBoundingClientRect();const ratio=Math.max(0,Math.min(1,(event.clientX-bounds.left)/bounds.width));setPointer(ratio);const at=first+ratio*(last-first);let low=0,high=points.length-1;while(low<high){const mid=(low+high)>>1;if(points[mid].at<at)low=mid+1;else high=mid;}if(low>0&&at-points[low-1].at<points[low].at-at)low--;setHover(low);}}
-    onPointerLeave={()=>{setHover(null);setPointer(null);}} onFocus={()=>{setPointer(null);setHover(points.length-1);}} onBlur={()=>{setHover(null);setPointer(null);}}
-    onKeyDown={event=>{setPointer(null);if(event.key==='Escape'){setHover(null);return;}if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();setHover(current=>event.key==='Home'?0:event.key==='End'?points.length-1:Math.max(0,Math.min(points.length-1,(current??points.length-1)+(event.key==='ArrowLeft'?-1:1))));}}>
-    <svg viewBox="0 0 900 185" preserveAspectRatio="none" role="img" aria-label={`${label}: ${points.length} measured snapshots`}>{[12,95,178].map(row=><line key={row} x1="0" y1={row} x2="900" y2={row} className={styles.gridLine}/>)}{points.length>1&&<path d={`${path} L${x(last)},178 L${x(first)},178 Z`} className={styles.chartArea}/>}<path d={path} className={styles.chartLine}/>{points.length===1&&<circle cx={x(first)} cy={y(points[0].value)} r="4" fill="currentColor"/>}{active&&<><line className={hoverStyles.cursor} x1={cursor} x2={cursor} y1={12} y2={178}/><circle className={hoverStyles.dot} cx={cursor} cy={markerY} r={4}/></>}</svg>
-    {active&&<div className={hoverStyles.tooltip} aria-label="Nearest recorded sample" style={{left:`clamp(4px, calc(${cursor/9}% - ${cursor>450?212:-12}px), calc(100% - 204px))`}}><time>{new Date(active.at).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time><div><span>{label}</span><strong>{format(active.value)}</strong></div></div>}
-  </div></div><div className={styles.times}>{(last===first?[first]:[first,(first+last)/2,last]).map((time,index)=><span key={index}>{new Date(time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>)}</div></>;
+  const gradient=useId();
+  if(!points.length)return <div className={s.empty}><ChartLine size={26}/>{empty}</div>;
+  const {first,last,floor,ceiling,x,y,path}=geometry(points,0.12);
+  const format=(v:number)=>v.toLocaleString(undefined,{maximumFractionDigits:2})+(unit?" "+unit:"");
+  const index=hover===null?points.length-1:Math.min(hover,points.length-1);
+  const active=points[index], left=x(active.at)+"%";
+  function inspect(event:PointerEvent<HTMLDivElement>){
+    const rect=event.currentTarget.getBoundingClientRect();
+    const at=first+(event.clientX-rect.left)/rect.width*(last-first);
+    let lo=0,hi=points.length-1;
+    while(lo<hi){const mid=(lo+hi)>>1;if(points[mid].at<at)lo=mid+1;else hi=mid;}
+    if(lo>0&&at-points[lo-1].at<points[lo].at-at)lo--;
+    setHover(lo);
+  }
+  const count=last===first?1:last-first<240000?3:5;
+  return <div className={s.chart}>
+    <div className={s.ticks}>{[4,3,2,1,0].map(i=><span key={i}>{format(floor+i*(ceiling-floor)/4)}</span>)}</div>
+    <div className={s.plot} tabIndex={0} role="slider" aria-label={label+" reading"}
+      aria-valuemin={1} aria-valuemax={points.length} aria-valuenow={index+1} aria-valuetext={time(active.at,true)+", "+format(active.value)}
+      onPointerDown={inspect} onPointerMove={inspect} onPointerCancel={()=>setHover(null)}
+      onPointerLeave={event=>{if(event.pointerType==="mouse")setHover(null);}}
+      onFocus={event=>{if(event.currentTarget.matches(":focus-visible"))setHover(points.length-1);}} onBlur={()=>setHover(null)}
+      onKeyDown={event=>{
+        if(event.key==="Escape"){setHover(null);return;}
+        const next=({ArrowLeft:index-1,ArrowDown:index-1,ArrowRight:index+1,ArrowUp:index+1,Home:0,End:points.length-1} as Record<string,number>)[event.key];
+        if(next===undefined)return;
+        event.preventDefault();setHover(Math.max(0,Math.min(points.length-1,next)));
+      }}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="currentColor" stopOpacity=".2"/><stop offset="1" stopColor="currentColor" stopOpacity=".015"/>
+        </linearGradient></defs>
+        {[0,25,50,75,100].map(v=><line key={v} x2="100" y1={v} y2={v} stroke="var(--line)" strokeDasharray="3 4"/>)}
+        <g className={s.reveal}>
+          <path d={path+" L"+x(last)+",100 L"+x(first)+",100 Z"} fill={"url(#"+gradient+")"}/>
+          <path d={path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+        </g>
+      </svg>
+      <span className={s.marker} style={{left,top:y(active.value)+"%"}}/>
+      {hover!==null&&<>
+        <span className={s.cursor} style={{left}}/>
+        <div className={s.tooltip} style={{left:"clamp(0px, calc("+left+" - 80px), 100% - 160px)"}}>
+          <time>{new Date(active.at).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · {time(active.at,true)}</time>
+          <strong>{format(active.value)}</strong>
+        </div>
+      </>}
+      <div className={s.times}>{Array.from({length:count},(_,i)=><span key={i}>{time(first+(last-first)*i/Math.max(count-1,1),last-first<240000)}</span>)}</div>
+    </div>
+  </div>;
 }

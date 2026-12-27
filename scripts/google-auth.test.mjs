@@ -22,8 +22,11 @@ test('Google configuration requires credentials and an exact safe public origin'
 });
 
 test('Google tokens require valid signatures, nonce, audience, issuer, dates and verified email', async () => {
-  const valid = await token();
+  const picture = 'https://lh3.googleusercontent.com/a/fixture=s96-c';
+  const valid = await token({ picture });
   const identity = await verifyGoogleToken(valid,'fixture-nonce',clientId,localKeys);
+  assert.equal(identity.avatarUrl, picture);
+  assert.equal((await verifyGoogleToken(await token(), 'fixture-nonce', clientId, localKeys)).avatarUrl, null);
   assert.equal(identity.subject,'google-subject-123'); assert.equal(identity.email,'person@example.invalid');
   await assert.rejects(verifyGoogleToken(valid,'wrong-nonce',clientId,localKeys));
   await assert.rejects(verifyGoogleToken(valid,'fixture-nonce','another-client',localKeys));
@@ -60,7 +63,7 @@ test('Google OAuth transactions, code exchange, signup, account separation and e
     const rotated=await beginGoogle('login'); process.env.GOOGLE_CLIENT_ID='changed.apps.googleusercontent.com';
     await assert.rejects(consumeGoogle(new URL(rotated.url).searchParams.get('state'),rotated.browser)); process.env.GOOGLE_CLIENT_ID=clientId;
     let exchanges=0;
-    const idToken=await token({nonce:transaction.nonce});
+    const idToken=await token({nonce:transaction.nonce,picture:'https://lh3.googleusercontent.com/a/first'});
     t.mock.method(globalThis,'fetch',async (input,options)=>{
       const url=String(input);
       if(url==='https://www.googleapis.com/oauth2/v3/certs')return Response.json({keys:[publicJwk]});
@@ -71,7 +74,11 @@ test('Google OAuth transactions, code exchange, signup, account separation and e
     });
     const identity=await exchangeGoogle('fixture-code',transaction); assert.equal(exchanges,1);
     const user=await resolveGoogle(identity,transaction);
-    assert.equal(await resolveGoogle({...identity,email:'changed@example.invalid'},{...transaction,intent:'login'}),user);
+    const photo = async id => (await database().query('SELECT avatar_url FROM pollybase_google_identities WHERE user_id=$1',[id])).rows[0].avatar_url;
+    assert.equal(await photo(user),identity.avatarUrl);
+    const updated='https://lh3.googleusercontent.com/a/updated';
+    assert.equal(await resolveGoogle({...identity,email:'changed@example.invalid',avatarUrl:updated},{...transaction,intent:'login'}),user);
+    assert.equal(await photo(user),updated);
     const session=await createSession(database(),user); assert.equal((await findSession(session.token)).id,user);
     await assert.rejects(resolveGoogle({...identity,subject:'different'},transaction),error=>error.status===409);
     await assert.rejects(resolveGoogle({...identity,subject:'unregistered',email:'new@example.invalid'},{...transaction,intent:'login'}),error=>error.status===404);
@@ -81,6 +88,7 @@ test('Google OAuth transactions, code exchange, signup, account separation and e
     await assert.rejects(resolveGoogle(unlinked,transaction),error=>error.status===409);
     const linking={...transaction,intent:'link',link_user:existing,link_version:0};
     assert.equal(await resolveGoogle(unlinked,linking),existing);
+    assert.equal(await photo(existing),identity.avatarUrl);
     await assert.rejects(resolveGoogle(identity,linking),error=>error.status===409);
     await database().query('UPDATE pollybase_users SET google_link_version=1 WHERE id=$1',[existing]);
     await assert.rejects(resolveGoogle(unlinked,linking),error=>error.status===409);

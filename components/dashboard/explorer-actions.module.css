@@ -55,7 +55,13 @@
 .popup footer button:last-child:not(.danger):not(:disabled) {color:#fff;background:#4f46e5;border:1px solid #4f46e5;}
 .popup footer button:last-child:not(.danger):not(:disabled):hover {color:#fff;background:#4338ca;}
 .popup footer button:disabled {color:var(--muted);background:var(--shade);border:1px solid var(--line);opacity:1;cursor:not-allowed;}
-.selectWrap {display:block;min-width:0;}
+.selectWrap {
+  --paper:var(--dashboard-surface,#fff);
+  --line:var(--dashboard-border,#e2e8f0);
+  --shade:var(--dashboard-subtle,#f1f5f9);
+  --muted:var(--dashboard-muted,#64748b);
+  display:block;min-width:0;color:var(--dashboard-text,#17213a);
+}
 .selectButton {width:100%;display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:inherit;text-align:left;font-size:13px;font-weight:400;min-height:39px;}
 .selectButton > span {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .selectButton svg {flex:none;transition:transform .18s;}
@@ -65,7 +71,10 @@
 @starting-style {.selectMenu:popover-open {opacity:0;transform:translateY(-4px)}}
 .selectMenu button {display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:7px;text-align:left;font-size:13px;}
 .selectMenu button svg {margin-left:auto;flex:none}
-.selectMenu button:hover,.selectMenu button:focus-visible,.selectMenu button[aria-selected=true] {background:var(--shade);outline:none;}
+.selectMenu button:hover,.selectMenu button:focus-visible {background:var(--shade);}
+.selectMenu button[aria-selected=true] {background:color-mix(in srgb,var(--dashboard-accent,#5744ff) 10%,var(--paper));font-weight:500;}
+.selectMenu button[aria-selected=true] svg {color:var(--dashboard-accent,#5744ff);}
+.selectMenu button:focus-visible {outline:2px solid var(--dashboard-accent,#5744ff);outline-offset:-2px;}
 .selectMenu button:disabled {opacity:.5;cursor:not-allowed;}
 .selectButton:disabled {opacity:.55;cursor:not-allowed;}
 .selectGroup{display:block;padding:8px 10px 5px;font-size:10px;font-weight:600;color:var(--muted,#71839c);letter-spacing:.03em;}

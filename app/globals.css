@@ -89,8 +89,7 @@ html[data-dashboard-theme="dark"] {
   --dashboard-text: #ededed;
   --dashboard-accent: #bda6ff;
 }
-html[data-dashboard-theme="dark"] body,
-html[data-dashboard-theme="dark"] [data-dashboard-root] { background: #121212; color: #ededed; color-scheme: dark; }
+html[data-dashboard-theme="dark"] body { background: #121212; color: #ededed; color-scheme: dark; }
 html[data-dashboard-theme="dark"] [data-dashboard-root] .brand-wordmark-light { display: block; }
 @media (max-width: 760px) {
   html[data-dashboard-theme="dark"] [data-dashboard-root] nav[aria-label="Dashboard shortcuts"] { background: #181818ed; }

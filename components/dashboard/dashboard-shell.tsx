@@ -3,7 +3,9 @@
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "./workspace-link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { CaretDown, Sparkle, User, X } from "@phosphor-icons/react";
+import { CaretDown, X } from "@phosphor-icons/react";
+import AccountAvatar from "./account-avatar";
+import PlanBadge from "./plan-badge";
 import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
 import { appearanceColors, normalizePreferences, type Preferences } from '@/lib/dashboard/appearance';
 import Brand from "@/components/brand/polybase-brand";
@@ -29,29 +31,35 @@ export function useDashboard() {
   return context;
 }
 
-export default function DashboardShell({ userId, profile, children, initialClusters, initialPreferences }: { userId: string; profile: AuthenticatedUser; children: ReactNode; initialClusters: ClusterDraft[]; initialPreferences: Preferences }) {
+export default function DashboardShell({ userId, profile, avatarUrls = [], children, initialClusters, initialPreferences }: { userId: string; profile: AuthenticatedUser; avatarUrls?: string[]; children: ReactNode; initialClusters: ClusterDraft[]; initialPreferences: Preferences }) {
   const [preferences, setPreferences] = useState(initialPreferences);
   const [preferencesStatus, setPreferencesStatus] = useState('');
-  const savedPreferences = useRef(JSON.stringify(initialPreferences));
+  const queuedPreferences = useRef(JSON.stringify(initialPreferences));
   const saveQueue = useRef(Promise.resolve());
   function updatePreferences(patch: Partial<Preferences>) {
+    setPreferencesStatus('');
     setPreferences(previous => normalizePreferences({ ...previous, ...patch }));
     if (patch.theme) setThemePreference(patch.theme);
   }
   useEffect(() => { setThemePreference(initialPreferences.theme); }, [initialPreferences.theme]);
   useEffect(() => {
     const serialized = JSON.stringify(preferences);
-    if (serialized === savedPreferences.current) return;
+    if (serialized === queuedPreferences.current) return;
+    let current = true;
     const timer = window.setTimeout(() => {
+      // Returning a slider to its original value must also supersede a pending save.
+      queuedPreferences.current = serialized;
       setPreferencesStatus('Saving preferences…');
       saveQueue.current = saveQueue.current.catch(() => {}).then(async () => {
         const response = await fetch('/api/account/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: serialized, keepalive: true });
         if (!response.ok) throw new Error('Could not save preferences. Change a setting to retry.');
-        savedPreferences.current = serialized;
-        setPreferencesStatus('Preferences saved');
-      }).catch(error => setPreferencesStatus(error.message));
+        if (current) setPreferencesStatus('Preferences saved');
+      }).catch(error => {
+        if (queuedPreferences.current === serialized) queuedPreferences.current = '';
+        if (current) setPreferencesStatus(error.message);
+      });
     }, 500);
-    return () => window.clearTimeout(timer);
+    return () => { current = false; window.clearTimeout(timer); };
   }, [preferences]);
   const { open } = useSiteActions();
   const router = useRouter();
@@ -139,9 +147,12 @@ export default function DashboardShell({ userId, profile, children, initialClust
           <DashboardTools />
           <button className={`${styles.iconButton} ${motion.trigger}`} type="button" aria-label="Documentation" onClick={() => open("docs")}><NavigationIcon name="docs" size={17} /><span>Docs</span></button>
         </nav>
-        {paid?<span className={styles.planBadge} aria-label={plan+" workspace plan"} title={plan+" workspace plan"}><Sparkle size={13} weight="fill" aria-hidden="true"/><span>{plan}</span><span className={styles.planParticles} aria-hidden="true">{Array.from({length:30},(_,i)=><i key={i}/>)}</span></span>:<Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>}
+        {paid ? <PlanBadge plan={plan} /> : <Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>}
         <div ref={account} className={styles.account}>
-          <button ref={accountButton} className={styles.accountButton} type="button" aria-label={`Account: ${profile.email}`} aria-expanded={accountOpen} aria-controls={accountOpen ? "dashboard-account-dropdown" : undefined} onClick={() => setAccountOpen(!accountOpen)}><span><User size={15} aria-hidden="true" /></span><b>{profile.firstName}</b><CaretDown size={12} /></button>
+          <button ref={accountButton} className={styles.accountButton} type="button" aria-label={`Account: ${profile.email}`} aria-expanded={accountOpen} aria-controls={accountOpen ? "dashboard-account-dropdown" : undefined} onClick={() => setAccountOpen(!accountOpen)}>
+            <AccountAvatar key={avatarUrls.join("|")} profile={profile} sources={avatarUrls} />
+            <b>{profile.firstName}</b><CaretDown size={12} />
+          </button>
           {accountOpen && <div id="dashboard-account-dropdown" className={styles.accountMenu}>
             <span>Signed in as</span><strong>{profile.email}</strong>
             <div className={styles.accountLinks}>

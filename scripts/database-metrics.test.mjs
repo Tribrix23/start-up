@@ -3,6 +3,12 @@ import test from 'node:test';
 import {databaseMetrics,percentile95} from '../lib/clusters/database-metrics.ts';
 
 const now=Date.parse('2026-12-21T00:00:00Z');
+test('staggered initial checks do not create a false jump in the query chart',()=>{
+  const a=database('a','a',101),b=database('b','b',200);
+  a.telemetry.samples.unshift({...a.telemetry.samples[0],at:new Date(now-2000).toISOString(),queryCalls:100});
+  b.telemetry.samples[0].at=new Date(now-1000).toISOString();
+  assert.deepEqual(databaseMetrics([a,b],now).series[0],[{at:now-1000,value:300},{at:now,value:301}]);
+});
 test('Pollydb counters remain separate, carry forward idle counts and never add latency checks',()=>{
   const managed=(id,count)=>({...database(id,'pollydb:'+id,count,0),adapter:'pollybase'});
   const idle=managed('idle',7);
