@@ -1,6 +1,6 @@
 "use client";
 
-import {memo,startTransition,useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import {memo,useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {ArrowClockwise,ArrowDown,BookmarkSimple,CaretRight,Check,Clock,Copy,DownloadSimple,Funnel,MagnifyingGlass,Pause,Play,Receipt,Trash,X} from '@phosphor-icons/react';
 import {defaultLogFilters,logQuery,logRanges,mergeLogEntries,logRenderWindow,validLogFilters,type LogEntry,type LogFilters,type LogSnapshot} from '@/lib/clusters/log-view';
 import ActionNotice from './action-notice';
@@ -63,7 +63,7 @@ function RequestHealth({health,recovery}:LogSnapshot) {
 
 export default function LiveLogViewer({clusterId}:{clusterId:string}){
  const online=useSyncExternalStore(subscribeOnline,()=>navigator.onLine,()=>true);
- const [filters,setFilters]=useState<LogFilters>(defaultLogFilters),[applied,setApplied]=useState<LogFilters>(defaultLogFilters);
+ const [filters,setFilters]=useState<LogFilters>(defaultLogFilters),[applied,setApplied]=useState<LogFilters>(filters);
  const [snapshot,setSnapshot]=useState<LogSnapshot|null>(null),[rows,setRows]=useState<LogEntry[]>([]),[error,setError]=useState(''),[live,setLive]=useState(true),[refreshing,setRefreshing]=useState(false),[older,setOlder]=useState(false),[more,setMore]=useState(false),[sidebar,setSidebar]=useState(true),[selected,setSelected]=useState<LogEntry|null>(null);
  const [newCount,setNewCount]=useState(0),[scrollTop,setScrollTop]=useState(0);
  const tableFrame=useRef<HTMLDivElement>(null),rowState=useRef<LogEntry[]>([]),unseen=useRef<LogEntry[]>([]),historyLoaded=useRef(false),scrollOffset=useRef(0),scrollAnimation=useRef<number|null>(null);
@@ -78,7 +78,7 @@ export default function LiveLogViewer({clusterId}:{clusterId:string}){
  const [views,setViews]=useState<View[]>([]),[savingView,setSavingView]=useState(false),[viewName,setViewName]=useState(''),[sourceSearch,setSourceSearch]=useState(''),[notice,setNotice]=useState({message:'',title:'',tone:'success' as 'success'|'error',sequence:0});
  const root=useRef<HTMLDivElement>(null),controller=useRef<AbortController|null>(null),pending=useRef(false),generation=useRef(0),queryWindow=useRef<{from:string;to:string}|null>(null),cursor=useRef<LogEntry|null>(null);
  const announce=(message:string,tone:'success'|'error'='success')=>setNotice(n=>({message,title:tone==='success'?'Logs updated':'Could not complete action',tone,sequence:n.sequence+1}));
- useEffect(()=>{const timer=setTimeout(()=>setApplied(filters),250);return()=>clearTimeout(timer)},[filters]);
+ useEffect(()=>{if(filters===applied)return;const timer=setTimeout(()=>setApplied(filters),250);return()=>clearTimeout(timer)},[filters,applied]);
  useEffect(()=>{
   let active=true;queueMicrotask(()=>{if(!active)return;try{const value=JSON.parse(localStorage.getItem(`pollybase:log-views:${clusterId}`)??'[]');if(Array.isArray(value))setViews(value.filter(v=>v&&typeof v.id==='string'&&typeof v.name==='string'&&v.name.length<=40&&validLogFilters(v.filters)).slice(0,10))}catch{}});return()=>{active=false}
  },[clusterId]);
@@ -105,14 +105,14 @@ export default function LiveLogViewer({clusterId}:{clusterId:string}){
      unseen.current=mergeLogEntries(arrivals,unseen.current);setNewCount(unseen.current.length);
     }else{
      const merged=mergeLogEntries(result.entries,rowState.current);
-     rowState.current=merged;startTransition(()=>setRows(merged));
+     rowState.current=merged;setRows(merged);
     }
     if(!historyLoaded.current){cursor.current=rowState.current.at(-1)??null;setMore(result.hasMore)}
    }else{
     if(mode==='older')historyLoaded.current=true;
     cursor.current=result.entries.at(-1)??(mode==='older'?cursor.current:null);
     const merged=mode==='older'?mergeLogEntries(result.entries,rowState.current):result.entries;
-    rowState.current=merged;startTransition(()=>setRows(merged));setMore(result.hasMore);
+    rowState.current=merged;setRows(merged);setMore(result.hasMore);
    }
    if(mode!=='older'){
     setSnapshot(result);
@@ -129,7 +129,7 @@ export default function LiveLogViewer({clusterId}:{clusterId:string}){
  },[load]);
  useEffect(()=>{
   if(!live)return;
-  const update=()=>void load('live');update();const timer=setInterval(update,3000);
+  const update=()=>void load('live');const timer=setInterval(update,3000);
   const visibility=()=>{if(!document.hidden)update()};
   document.addEventListener('visibilitychange',visibility);window.addEventListener('online',update);window.addEventListener('focus',visibility);
   return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('online',update);window.removeEventListener('focus',visibility)};
@@ -147,7 +147,7 @@ export default function LiveLogViewer({clusterId}:{clusterId:string}){
   <div className={styles.commandBar}>
    <button type="button" className={styles.iconButton} aria-label="Toggle log filters" aria-expanded={sidebar} onClick={()=>setSidebar(v=>!v)}><Funnel size={17}/></button>
    <label className={styles.search}><MagnifyingGlass size={18}/><input type="search" aria-label="Search logs" placeholder="Search messages, routes or request IDs…" maxLength={200} value={filters.q} onChange={e=>change({q:e.target.value})}/>{filters.q&&<button type="button" aria-label="Clear log search" onClick={()=>change({q:''})}><X size={14}/></button>}</label>
-   <div className={styles.actions}><button type="button" className={styles.iconButton} aria-label="Refresh logs" disabled={refreshing} onClick={()=>void load()}><ArrowClockwise size={17} className={refreshing?styles.spinning:undefined}/></button><button type="button" className={styles.iconButton} aria-label="Export loaded logs as JSON" title={`Export ${rows.length} loaded rows`} disabled={!rows.length} onClick={exportLogs}><DownloadSimple size={17}/></button><button type="button" className={styles.live} data-live={live&&online&&!error} aria-pressed={live} onClick={()=>{if(live){controller.current?.abort();pending.current=false;setRefreshing(false);setOlder(false)}setLive(v=>!v)}}>{live?<Pause size={14}/>:<Play size={14}/>}<i/>{live?'Live':'Paused'}</button></div>
+   <div className={styles.actions}><button type="button" className={styles.iconButton} aria-label="Refresh logs" disabled={refreshing} onClick={()=>void load()}><ArrowClockwise size={17} className={refreshing?styles.spinning:undefined}/></button><button type="button" className={styles.iconButton} aria-label="Export loaded logs as JSON" title={`Export ${rows.length} loaded rows`} disabled={!rows.length} onClick={exportLogs}><DownloadSimple size={17}/></button><button type="button" className={styles.live} data-live={live&&online&&!error} aria-pressed={live} onClick={()=>{if(live){controller.current?.abort();pending.current=false;setRefreshing(false);setOlder(false)}if(!live)void load('live');setLive(v=>!v)}}>{live?<Pause size={14}/>:<Play size={14}/>}<i/>{live?'Live':'Paused'}</button></div>
   </div>
   <div className={styles.layout} data-sidebar={sidebar}>
    {sidebar&&<aside className={styles.filters} aria-label="Log filters">
