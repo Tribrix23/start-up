@@ -7,15 +7,13 @@ import {regionFlagPath} from "@/lib/clusters/region-flag";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CaretDown, Eye, EyeSlash } from "@phosphor-icons/react";
 import { useDashboard } from "./dashboard-shell";
-import { clusterPasswordStrength, clusterStrengthLabels, minimumClusterStrength } from "@/lib/clusters/password-policy";
+import { assessClusterPassword, clusterStrengthLabels, minimumClusterStrength } from "@/lib/clusters/password-policy";
 import { audiences, clusterPath, clusterPlans, providers, topologies, useCases } from "@/lib/dashboard/cluster-config";
 import type { Blueprint } from "@/lib/dashboard/blueprints";
 import BlueprintPreview from "./blueprint-preview";
 import { ClusterBlueprints } from "./cluster-dashboard";
 import RoundedSelect from './rounded-select';
 import styles from "./new-cluster-form.module.css";
-
-const clusterPasswordHint = "Use 12+ characters with uppercase, lowercase, a number and a symbol, or a 20+ character passphrase with spaces or punctuation.";
 
 export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint }) {
   const { userId, addDraft } = useDashboard();
@@ -26,21 +24,19 @@ export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint })
   const [regionData,setRegionData]=useState<{defaultRegion:string;regions:{id:string;label:string}[];canChoose:boolean}|null>(null);
   const [regionError,setRegionError]=useState('');
   useEffect(()=>{const controller=new AbortController();fetch('/api/regions',{cache:'no-store',signal:controller.signal}).then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error??'Could not discover regions');return data}).then(setRegionData).catch(e=>{if(!controller.signal.aborted)setRegionError(e.message)});return()=>controller.abort()},[]);
+  const storageRegion = region === "auto" ? regionData?.defaultRegion : region;
+  const storageLabel = regionData?.regions.find(option => option.id === storageRegion)?.label ?? storageRegion;
   const [visible, setVisible] = useState(false);
   const [hasSpecialCharacters, setHasSpecialCharacters] = useState(false);
   const [strength, setStrength] = useState(0);
-  const [passwordHint, setPasswordHint] = useState(clusterPasswordHint);
+  const [passwordHint, setPasswordHint] = useState(() => assessClusterPassword("").hint);
   const passwordAllowed = strength >= minimumClusterStrength;
 
   function checkPassword(value: string) {
-    const level = clusterPasswordStrength(value);
+    const { level, hint } = assessClusterPassword(value);
     setStrength(level);
     setHasSpecialCharacters(/[^a-zA-Z0-9]/.test(value));
-    setPasswordHint(new TextEncoder().encode(value).length > 128
-      ? "Shorten the password to fit the 128-byte limit. Some characters use multiple bytes."
-      : level === 1 && value.length >= 8
-        ? "Avoid common passwords and repeated patterns. Try several unrelated words separated by spaces."
-        : clusterPasswordHint);
+    setPasswordHint(hint);
     return level >= minimumClusterStrength;
   }
   const [expanded, setExpanded] = useState(true);
@@ -77,7 +73,31 @@ export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint })
       {blueprint && <BlueprintPreview blueprint={blueprint} />}
       <div className={styles.row}><label htmlFor="new-cluster-name">Name</label><div><input id="new-cluster-name" name="name" defaultValue={blueprint?.defaultName ?? "prod-core-infra"} required minLength={2} maxLength={63} pattern="[a-zA-Z0-9][a-zA-Z0-9 _\-]{1,62}" autoComplete="off" aria-describedby="cluster-name-help" /><p id="cluster-name-help">What’s the name of your cluster or team? You can change this later.</p></div></div>
       <div className={styles.row}><label htmlFor="new-cluster-plan">Plan</label><div><select id="new-cluster-plan" name="plan" defaultValue="Developer" aria-describedby="cluster-plan-help">{clusterPlans.map(plan => <option key={plan.value} value={plan.value}>{plan.label}</option>)}</select><p id="cluster-plan-help">Developer is active for free. Paid selections are saved as requests until billing is available. <Link href="/pricing" scroll={false}>Learn more</Link>.</p></div></div>
-      <div className={styles.row}><label htmlFor="new-cluster-region">Region</label><div><RoundedSelect renderOption={(value,label)=><span className={styles.regionOption}><Image src={regionFlagPath(value)} width={20} height={14} alt="" aria-hidden="true"/><span>{label}</span></span>} id="new-cluster-region" aria-label="Cluster region" value={region} onChange={event=>setRegion(event.target.value)} disabled={!regionData?.defaultRegion}><option value="auto">Auto</option>{regionData?.regions.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</RoundedSelect><p>{regionError||'PollyDB partitions inherit this cluster region. Only deployed regions are available.'}</p></div></div>
+      <div className={styles.row}>
+        <label htmlFor="new-cluster-region">Region</label>
+        <div>
+          <RoundedSelect
+            id="new-cluster-region"
+            aria-label="Cluster region"
+            aria-describedby="cluster-region-help"
+            value={region}
+            onChange={event => setRegion(event.target.value)}
+            disabled={!regionData?.defaultRegion}
+            renderOption={(value, label) => (
+              <span className={styles.regionOption}>
+                <Image src={regionFlagPath(value)} width={20} height={14} alt="" aria-hidden="true" />
+                <span>{label}</span>
+              </span>
+            )}
+          >
+            <option value="auto">Auto</option>
+            {regionData?.regions.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </RoundedSelect>
+          <p id="cluster-region-help" aria-live="polite">{regionError || (storageLabel
+            ? (region === "auto" ? "Auto uses " : "Pollybase will use ") + storageLabel + " for new PollyDB records and tables."
+            : "Checking available storage regions…")}</p>
+        </div>
+      </div>
       <div className={styles.row}>
         <label htmlFor="new-cluster-password">Password</label>
         <div>
