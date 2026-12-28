@@ -4,15 +4,17 @@ import Link from "./workspace-link";
 import {ArrowSquareOut, Cpu, Database, Globe, Info, CaretDown} from "@phosphor-icons/react";
 import styles from "./infrastructure-panel.module.css";
 import ActionNotice from "./action-notice";
+import {clusterStorageView, maximumPartitionBytes, type StoragePartition} from "@/lib/clusters/infrastructure-storage";
 
 export type Infrastructure = {
+ clusterId?:string;region?:string;
  eligibleComputeTiers?:string[];computePlanName?:string;computeTierRequirements?:Record<string,string>;
  computeReady?:boolean;
  queueTimeoutMs?:number;poolAcquireTimeoutMs?:number;shardScanRows?:number;shardScanBytes?:number;
  sharedProviderSlots?:number;
  compute?:{name:string;maxConcurrentRequests:number;requestTimeoutSeconds:number};
  storageFrozen?:boolean;
- partitions?:{id:string;clusterId:string;name:string;label:string;allocatedBytes:string;usedBytes:string}[];
+ partitions?:StoragePartition[];
  tier:'starter_edge';endpointReference:string;databaseCount:number;allocatedBytes:string;usedBytes:string;
  requestedTier?:string;poolMaxConnections?:number;poolPlanLimit?:number;poolPlanName?:string;
  accountStorage?:{limitBytes:string;documentBytes:string;reservedBytes:string;backupBytes:string;availableBytes:string};
@@ -41,9 +43,9 @@ export function formatStorage(raw:string|number) {
 function Value({loading,children}:{loading:boolean;children:React.ReactNode}) {
  return loading?<span className={styles.skeleton} role="status" aria-label="Loading value"/>:<>{children}</>;
 }
-type Props={data:Infrastructure|null;loading:boolean;busy:boolean;databasesHref:string;topologyHref:string;access:string;onSave:(changes:InfrastructureChange[])=>Promise<void>};
-function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
- const partitions=data?.partitions??(data?.databases??[]).map((db,index)=>({...db,clusterId:"",label:"Partition "+(index+1)}));
+type Props={clusterId:string;data:Infrastructure|null;loading:boolean;busy:boolean;databasesHref:string;topologyHref:string;access:string;onSave:(changes:InfrastructureChange[])=>Promise<void>};
+function ResourceEditor({clusterId,data,loading,busy,databasesHref,onSave}:Props) {
+ const {partitions,otherAllocated}=clusterStorageView(data,clusterId);
  const [selected,setSelected]=useState(data?.requestedTier||data?.tier||"starter_edge");
  const [pool,setPool]=useState(String(data?.poolMaxConnections??2));
  const [allocations,setAllocations]=useState<Record<string,string>>(()=>Object.fromEntries(partitions.map(d=>[d.id,String(Number(d.allocatedBytes)/1000000)])));
@@ -55,7 +57,8 @@ function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
  const used=documents+backups,committed=used+reserved;
  const colors=["#6550ed","#9b7cf6","#bca5fa","#8972d9","#c7baf4","#a69bdf"];
  const segments=[...partitions.map((partition,index)=>({name:partition.label,detail:partition.name,bytes:Number(partition.allocatedBytes),kind:partition.id,color:colors[index%colors.length]})),
-  {name:"Backups",detail:"Private backups",bytes:backups,kind:"backups",color:"#f2a899"},
+  ...(otherAllocated>0?[{name:"Other clusters",detail:"Account storage allocated outside this cluster",bytes:otherAllocated,kind:"other-clusters",color:"#a69bdf"}]:[]),
+  {name:"Account backups",detail:"Private backups across all clusters",bytes:backups,kind:"backups",color:"#f2a899"},
   {name:"Available space",detail:"Unallocated plan storage",bytes:Number(budget?.availableBytes??0),kind:"available",color:""}];
  const scale=Math.max(capacity,committed,1);
  const percent=capacity>0?Math.min(100,committed/capacity*100):0;
@@ -125,15 +128,15 @@ function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
      <div className={styles.settings}>
       {data?.storageFrozen&&<p className={styles.frozenNotice} role="alert">PollyDB partitions are frozen because allocations exceed your current plan allowance. Reduce allocations, free storage or upgrade to restore access. Your data is retained.</p>}
       <details className={styles.partitionGroup}>
-       <summary><div><strong>Storage partitions</strong><p>View named partitions and adjust their allocated capacity.</p></div><span>{loading?"…":partitions.length+" partitions"}<CaretDown size={16}/></span></summary>
+       <summary><div><strong>Storage partitions</strong><p>Only this cluster’s partitions are listed here. Adjust their allocated capacity.</p></div><span>{loading?"…":partitions.length+" partitions"}<CaretDown size={16}/></span></summary>
        <div className={styles.partitionList}>
         {partitions.map(db=>{
          const minimum=Math.max(1,Math.ceil(Number(db.usedBytes)/1000000));
          const original=Number(db.allocatedBytes);
          const others=partitions.filter(p=>p.id!==db.id).reduce((total,p)=>total+Number(allocations[p.id]??Number(p.allocatedBytes)/1000000)*1000000,0);
-         const maximum=Math.floor(Math.max(original,capacity-backups-others)/1000000);
+         const maximum=Math.floor(maximumPartitionBytes(capacity,backups,otherAllocated,others,original)/1000000);
          return <details key={db.id} className={styles.partition}>
-          <summary><div><strong>{db.label}</strong><span>{db.name}</span>{data?.storageFrozen&&<em className={styles.frozenBadge}>Frozen</em>}</div><span>{formatStorage(db.allocatedBytes)}<CaretDown size={14}/></span></summary>
+          <summary><div><strong>{db.label}</strong><span>{db.name}{db.region?` · ${db.region}`:""}</span>{data?.storageFrozen&&<em className={styles.frozenBadge}>Frozen</em>}</div><span>{formatStorage(db.allocatedBytes)}<CaretDown size={14}/></span></summary>
           <div className={styles.partitionBody}>
            <div className={styles.partitionUsage}><span>Stored <strong>{formatStorage(db.usedBytes)}</strong></span><span>Available in partition <strong>{formatStorage(Math.max(0,original-Number(db.usedBytes)))}</strong></span></div>
            <div className={styles.settingRow}><div><label htmlFor={"allocation-"+db.id}>Partition size</label><p>Minimum {minimum} MB based on stored data.</p></div><div className={styles.inputUnit}><input id={"allocation-"+db.id} type="number" min={minimum} max={maximum} step="1" required value={allocations[db.id]??""} onChange={e=>setAllocations({...allocations,[db.id]:e.target.value})}/><span>MB</span></div></div>
@@ -164,7 +167,7 @@ export default function InfrastructurePanel(props:Props) {
    <div><span>Edge regions</span><strong>Shared gateway</strong><small>Additional regions unavailable</small></div>
    <div><span>Storage allowance</span><strong><Value loading={loading}>{data?.accountStorage?formatStorage(Number(data.accountStorage.reservedBytes)+Number(data.accountStorage.backupBytes))+" / "+formatStorage(data.accountStorage.limitBytes):"Unavailable"}</Value></strong><small>Shared across all clusters</small></div>
   </div>
-  <ResourceEditor key={data?"ready":"loading"} {...props}/>
+  <ResourceEditor key={`${props.clusterId}:${data?.clusterId??""}:${data?"ready":"loading"}`} {...props}/>
  </div>;
 }
 

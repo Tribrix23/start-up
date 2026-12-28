@@ -64,7 +64,7 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
   async function saveInfrastructure(changes:InfrastructureChange[]) {
     setBusy(true);setStatus('');
     try {for(const change of changes){
-      if(change.storage){const {clusterId:targetCluster,...storage}=change.storage;await api('/settings','PATCH',{storage},targetCluster||clusterId);}
+      if(change.storage){const {clusterId:targetCluster,...storage}=change.storage;if(targetCluster&&targetCluster!==clusterId)throw new Error('Storage changes must belong to the selected cluster.');await api('/settings','PATCH',{storage});}
       else await api('/settings','PATCH',change);
     }await refresh();}
     catch(error){await refresh().catch(()=>{});throw error;}
@@ -121,7 +121,7 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
         <div className={`${styles.actionCard} ${styles.danger}`}><div><h2>Delete cluster configuration</h2><p>Removes this Pollybase cluster boundary and its policies. Externally hosted databases are not deleted.</p></div><button type="button" disabled={!loaded||busy} onClick={() => openAction("Delete cluster")}>Delete cluster</button></div>
       </section>
       <section className={styles.section} hidden={selected !== 1} role="tabpanel" tabIndex={0} id={`${id}-panel-infrastructure`} aria-labelledby={`${id}-tab-infrastructure`}>
-        <InfrastructurePanel data={infrastructure} loading={!loaded && !loadError} busy={busy}
+        <InfrastructurePanel clusterId={clusterId} data={infrastructure} loading={!loaded && !loadError} busy={busy}
           access={clusterState} topologyHref={workspacePath(userId,clusterId,'topology')} databasesHref={workspacePath(userId,clusterId,'databases')} onSave={saveInfrastructure} />
       </section>
       <section className={styles.section} hidden={selected !== 2} role="tabpanel" tabIndex={0} id={`${id}-panel-security`} aria-labelledby={`${id}-tab-security`}>
