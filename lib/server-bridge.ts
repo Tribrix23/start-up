@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
+import { resolveDataRoute } from './regional-routing.ts';
 
 export const frontend = () => process.env.POLLYBASE_ROLE === 'frontend';
 export const apiServer = () => process.env.POLLYBASE_ROLE === 'api';
@@ -24,14 +25,17 @@ export function visitor(headers: Headers) {
 }
 
 export function callApi(path: string, source: Headers, request?: Request) {
-  const origin = process.env.POLLYBASE_API_ORIGIN;
+  return sendApi(path, source, request, process.env.POLLYBASE_API_ORIGIN, key());
+}
+
+function sendApi(path:string, source:Headers, request:Request|undefined, origin:string|undefined, bridgeKey:string) {
   if (!frontend() || !origin || !origin.startsWith('https://') ||
       new URL(origin).origin !== origin || origin === process.env.PUBLIC_ORIGIN)
     throw new Error('Expected a distinct HTTPS POLLYBASE_API_ORIGIN');
   const url = new URL(path, origin);
   if (url.origin !== origin || !url.pathname.startsWith('/api/') || url.username || url.password)
     throw new Error('Invalid API path');
-  const headers = new Headers({[authHeader]:key()});
+  const headers = new Headers({[authHeader]:bridgeKey});
   if (!request) headers.set('x-pollybase-render','1');
   for (const name of ['cookie','user-agent','sec-ch-ua-model','sec-ch-ua-platform-version',
     ...(request ? ['origin','sec-fetch-site','authorization','content-type','accept','idempotency-key','if-match'] : [])]) {
@@ -56,13 +60,21 @@ export async function readApi<T>(path:string, headers:Headers):Promise<T> {
 
 export async function relayApi(path:string, request:Request) {
   try {
-    const response = await callApi(path,request.headers,request);
+    const route = await resolveDataRoute(path, p => callApi(p,new Headers()));
+    if (route?.missing) return Response.json({error:'Cluster not found.'},{status:404,headers:{'cache-control':'no-store'}});
+    const response = route
+      ? await sendApi(route.path,request.headers,request,route.target.origin,route.target.key)
+      : await callApi(path,request.headers,request);
+    if (route && (response.headers.get('x-pollybase-api-region') !== route.region || response.status >= 300 && response.status < 400)) {
+      await response.body?.cancel();
+      throw Error('Regional gateway mismatch');
+    }
     const headers = new Headers({'cache-control':'private, no-store','x-content-type-options':'nosniff'});
-    for (const name of ['content-type','content-disposition','location','retry-after','etag','x-pollybase-route','www-authenticate']) {
+    for (const name of ['content-type','content-disposition','location','retry-after','etag','x-pollybase-route','x-pollybase-api-region','x-pollybase-request-id','www-authenticate']) {
       const value = response.headers.get(name);
       if (value !== null) headers.set(name,value);
     }
-    for (const cookie of response.headers.getSetCookie()) headers.append('set-cookie',cookie);
+    if (!route) for (const cookie of response.headers.getSetCookie()) headers.append('set-cookie',cookie);
     return new Response(response.body,{status:response.status,headers});
   } catch {
     return Response.json({error:'Pollybase API unavailable.'},{status:503,headers:{'cache-control':'no-store'}});

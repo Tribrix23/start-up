@@ -1,6 +1,6 @@
 # Regional PollyDB storage
 
-One login, dashboard, control database and set of background workers manage multiple regional PollyDB stores. Account identities, sessions, cluster metadata, global plan reservations and telemetry stay on the control plane. Customer records and custom table contents for a remote-region cluster live in that region's PostgreSQL store. Requests currently pass through the primary control API: this is regional data placement, not a regional API edge or a guarantee of lower query latency.
+One login, dashboard, control database and set of background workers manage multiple regional PollyDB stores. The control plane owns account identities, sessions, cluster metadata and global plan reservations. Opt-in local APIs receive region-scoped permission snapshots and report usage asynchronously. Customer records and custom table contents for a remote-region cluster live in that region's PostgreSQL store. By default requests pass through the primary control API. See [regional API rollout](regional-api.md) for routing data requests to a local gateway.
 
 No AWS resources are created by this implementation. A stopped Singapore instance can remain stopped. With no registered stores, behavior is single-region as before. Do not run a second complete Pollybase deployment against the Tokyo control database.
 
