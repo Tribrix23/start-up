@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {defaultPolicySettings,policyConfigurationSignature,policyConnectionIssue} from '../lib/clusters/topology.ts';
+import {defaultPolicySettings,policyConfigurationSignature,policyConnectionIssue,shardPolicyWorking} from '../lib/clusters/topology.ts';
+
+test('a busy sibling locks membership until every table finishes',()=>{
+ const ready={importState:'succeeded',groupState:'active',retiredBuckets:0};
+ for(const busy of [
+  {importState:'queued'}, {importState:'running'}, {groupState:'migrating'},
+  {movingBuckets:1}, {repairingRecords:1}, {retiredBuckets:1}, {publicCleanupBuckets:1}
+ ]){
+  assert.equal([ready,busy].some(shardPolicyWorking),true);
+ }
+ assert.equal([ready,{}, {importState:'needs_review'},{importState:'failed'}].some(shardPolicyWorking),false);
+});
 
 test('policy choices respect all connected databases',()=>{
  for(const managed of ['pollybase','pollybase-isolated']){

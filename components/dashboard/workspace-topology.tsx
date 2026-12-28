@@ -13,7 +13,38 @@ import { compatibleAdapters, policyConnectionIssue, defaultPolicySettings, polic
 import DatabaseProviderIcon from './database-provider-icon';
 import TopologyIcon from './topology-icon';
 import TopologyMinimap from './topology-minimap';
+import { MigrationSpinner } from './migration-progress';
+import { shardPolicyWorking } from '@/lib/clusters/topology';
 import styles from './workspace-topology.module.css';
+
+type PolicyLocks = Record<string, 'busy' | 'live' | 'replication' | 'stopping'>;
+
+function editLockMessage(state: PolicyLocks[string] | undefined) {
+  if (state === 'busy') return 'Wait for migration, rebalancing or cleanup to finish before changing this policy.';
+  if (state === 'replication') return 'Stop replication and wait for cleanup before changing this policy.';
+  if (state === 'stopping') return 'Finish deleting this policy before making changes.';
+  return '';
+}
+
+// Dashboard and API releases can roll out separately. Older topology responses
+// have no lock metadata, so consult the existing runtime endpoints.
+async function legacyPolicyLocks(clusterId:string, edges:TopologyEdge[], signal:AbortSignal) {
+  const locks:PolicyLocks = {};
+  for (const kind of ['sharding','replication'] as const) {
+    if (!edges.some(edge=>edge.type===kind && !edge.draft)) continue;
+    const response=await fetch(`/api/clusters/${clusterId}/${kind}`,{cache:'no-store',signal});
+    if (!response.ok) throw Error('Could not verify policy status. Refresh before editing.');
+    const data=await response.json();
+    if(kind==='sharding'){
+      for (const item of data.collections) {
+        if(locks[item.policyId]!=='busy') locks[item.policyId]=shardPolicyWorking(item)?'busy':'live';
+      }
+    }else{
+      for (const job of data.jobs) if(job.state!=='stopped') locks[job.policyId]='replication';
+    }
+  }
+  return locks;
+}
 
 export default function WorkspaceTopology({ clusterId, databases, databasesHref, policiesHref }: { clusterId: string; databases: RegisteredDatabase[] | null; databasesHref: string; policiesHref: string }) {
   const [launchComplete,setLaunchComplete]=useState(false);
@@ -43,7 +74,12 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   const saved=useRef<TopologyGraph|null>(null);
   const [saving, setSaving] = useState(false);
   const [keyboardSource, setKeyboardSource] = useState('');
-  const [runtimeStates,setRuntimeStates]=useState<Record<string,boolean>>({});
+  const [policyLocks,setPolicyLocks]=useState<PolicyLocks|null>(null);
+  function editBlock(edge:TopologyEdge){
+    if(isLocalPolicy(edge.id))return '';
+    if(!policyLocks)return 'Checking policy status…';
+    return editLockMessage(policyLocks[edge.id]);
+  }
   const [removingEdge,setRemovingEdge]=useState<TopologyEdge|null>(null);
   const removalDialog=useRef<HTMLDialogElement>(null);
   const [removalError,setRemovalError]=useState('');
@@ -84,13 +120,20 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   useEffect(() => {
     const controller = new AbortController();let loading=false;
     async function load(){
-      if(loading||controller.signal.aborted||document.hidden||busy.current||drag.current||policyDrag.current||dialog.current?.open||removalDialog.current?.open||linkCleanup.current||latest.current!==saved.current)return;
+      if(loading||controller.signal.aborted||document.hidden||busy.current||drag.current||policyDrag.current||linkCleanup.current||latest.current!==saved.current)return;
       loading=true;
       try{
-        const response=await fetch(`/api/clusters/${clusterId}/topology`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
-        const data=await response.json();if(!response.ok)throw Error(data.error||'Could not load topology.');
-        if(!controller.signal.aborted&&!busy.current&&!drag.current&&!policyDrag.current&&!dialog.current?.open&&!removalDialog.current?.open&&latest.current===saved.current&&data.revision>=(saved.current?.revision??0)){latest.current=data;saved.current=data;setGraph(data);setError('');}
-      }catch(reason){if(!controller.signal.aborted)setError((reason as Error).message);}finally{loading=false;}
+        const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
+        const response=await fetch(`/api/clusters/${clusterId}/topology?includeLocks=1`,{cache:'no-store',signal});
+        const {policyLocks:locks,...data}=await response.json();
+        if(!response.ok)throw Error(data.error||'Could not load topology.');
+        const states=locks??await legacyPolicyLocks(clusterId,data.edges,signal);
+        if(controller.signal.aborted||busy.current||data.revision<(saved.current?.revision??0))return;
+        setPolicyLocks(states);
+        if(!drag.current&&!policyDrag.current&&!dialog.current?.open&&!removalDialog.current?.open&&latest.current===saved.current){
+          latest.current=data;saved.current=data;setGraph(data);setError('');
+        }
+      }catch(reason){if(!controller.signal.aborted){setPolicyLocks(null);setError((reason as Error).message);}}finally{loading=false;}
     }
     void load();const timer=setInterval(()=>void load(),5000),resume=()=>void load();
     window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);
@@ -122,6 +165,8 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   useEffect(()=>{if(removingEdge&&!removalDialog.current?.open)removalDialog.current?.showModal();},[removingEdge]);
   async function requestPolicyDeletion(edge:TopologyEdge){
     if(busy.current||removalDialog.current?.open)return;
+    const blocked=editBlock(edge);
+    if(blocked&&policyLocks?.[edge.id]!=='stopping'){setError(blocked);return;}
 
     setRemovingEdge(edge);setDeleteName('');setRemovalError('');setRemovalBlocked(false);setRemovalLive(false);
     const needsCheck=edge.type==='sharding'&&!isLocalPolicy(edge.id);
@@ -144,7 +189,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     }catch(reason){setRemovalError((reason as Error).message);setRemovalBlocked(true);}finally{setCheckingRemoval(false);}}
   }
   async function confirmRemoval(){
-    if(!removingEdge||saving||checkingRemoval||removalBlocked||deleteName!==(removingEdge.name||'Policy'))return;
+    if(!removingEdge||saving||checkingRemoval||removalBlocked||deleteBlocked||deleteName!==(removingEdge.name||'Policy'))return;
     if(isLocalPolicy(removingEdge.id))setPending(current=>current.filter(edge=>edge.id!==removingEdge.id));
     else {
       if(!graph||busy.current)return;busy.current=true;setSaving(true);
@@ -156,6 +201,8 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   }
   async function cutConnection(edge:TopologyEdge,nodeId:string){
     if(busy.current)return;
+    const blocked=editBlock(edge);
+    if(blocked){setError(blocked);return;}
     const unsaved=isLocalPolicy(edge.id);
     if(!unsaved&&edge.type==='sharding'){
       try{const response=await fetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Could not verify policy status.');const data=await response.json();if(data.collections.some((item:{policyId:string})=>item.policyId===edge.id)){setError('This policy is live. Its connections cannot be cut. Use trash to stop and delete the policy.');return;}}
@@ -186,6 +233,8 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     const from=nodes.find(node=>node.id===source),to=nodes.find(node=>node.id===target);
     const policy=visibleEdges.find(edge=>edge.id===(from?target:source));
     if(policy&&(from||to)){
+      const blocked=editBlock(policy);
+      if(blocked){setKeyboardSource('');setError(blocked);return;}
       const existing=graph?.edges.some(edge=>edge.id===policy.id);
       let next:TopologyEdge;
       if(policy.type==='sharding'){
@@ -285,27 +334,10 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     setTool(next);
   }
   const savedPolicy=graph?.edges.find(edge=>edge.id===editing?.id);
-  const checkingRuntime=savedPolicy?.type==='sharding'&&!savedPolicy.draft&&runtimeStates[savedPolicy.id]===undefined;
-  const livePolicy=savedPolicy?.type==='sharding'&&!savedPolicy.draft&&runtimeStates[savedPolicy.id]===true;
-  const lockedPolicy=checkingRuntime||livePolicy;
-  const savedPolicyId=savedPolicy&&!savedPolicy.draft?savedPolicy.id:undefined,savedPolicyType=savedPolicy?.type;
-  useEffect(()=>{
-    if(!savedPolicyId||savedPolicyType!=='sharding')return;
-    const policyId=savedPolicyId,controller=new AbortController();let running=false;
-    async function loadRuntime(){
-      if(running||controller.signal.aborted||document.hidden)return;
-      running=true;
-      try{
-        const response=await fetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
-        if(!response.ok)throw Error('Could not verify live policy status. Protected settings remain locked until verified.');
-        const data=await response.json();
-        if(!controller.signal.aborted)setRuntimeStates(current=>({...current,[policyId]:data.collections.some((collection:{policyId:string})=>collection.policyId===policyId)}));
-      }catch(reason){if(!controller.signal.aborted){setRuntimeStates(current=>{const next={...current};delete next[policyId];return next;});setError((reason as Error).message);}}finally{running=false;}
-    }
-    void loadRuntime();const timer=setInterval(()=>void loadRuntime(),5000),resume=()=>void loadRuntime();
-    window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);
-    return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);};
-  },[clusterId,savedPolicyId,savedPolicyType]);
+  const editorBlock=savedPolicy?editBlock(savedPolicy):'';
+  const livePolicy=!!savedPolicy&&policyLocks?.[savedPolicy.id]==='live';
+  const lockedPolicy=!!editorBlock||livePolicy;
+  const deleteBlocked=removingEdge&&policyLocks?.[removingEdge.id]!=='stopping'?editBlock(removingEdge):'';
   const wiredPolicy=visibleEdges.find(edge=>edge.id===editing?.id);
   const managedPlan=editing?.type==='sharding'&&policyDatabaseIDs(wiredPolicy??editing).some(id=>nodes.some(node=>node.id===id&&node.adapter==='pollybase'&&node.pollydbIsolation!=='ready'));
   const editedDefinition=editing?.type==='sharding'?withShardingMembers(editing,policyDatabaseIDs(wiredPolicy??editing)):editing;
@@ -344,9 +376,10 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
         onLostPointerCapture={()=>{pan.current=null;setPanning(false);}} onPointerLeave={()=>{if(scissorsCursor.current)scissorsCursor.current.dataset.visible='false';}}
         style={{backgroundPosition:`${camera.x}px ${camera.y}px`}} aria-label="Topology canvas. Pan to explore; use arrow keys on a database to move it.">
         <div className={styles.world}><div className={styles.stage} style={{ width, height, transform:`translate(${camera.x}px,${camera.y}px) scale(${scale})`,transformOrigin:"top left" }}>
-          <svg className={styles.edges} width={width} height={height} aria-hidden="true"><defs><marker id={markerId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7367ed" /></marker></defs>{routedEdges.flatMap(({edge,segments}) => segments.map((path,index)=><path key={`${edge.id}-${index}`} d={path} fill="none" stroke="#7367ed" strokeWidth="2" markerEnd={edge.type==='sharding'?undefined:`url(#${markerId})`} />))}{connection && anchors[connection.source] && <path markerEnd={visibleEdges.find(edge=>edge.id===connection.source||edge.id===connection.target)?.type==='sharding'?undefined:`url(#${markerId})`} className={styles.drawingLine} d={`M${anchors[connection.source].x + (connection.sourceSide==='right'?280:0)},${anchors[connection.source].y + 55} C${anchors[connection.source].x + (connection.sourceSide==='right'?360:-80)},${anchors[connection.source].y + 55} ${connection.x+(connection.x<anchors[connection.source].x+(connection.sourceSide==='right'?280:0)?80:-80)},${connection.y} ${connection.x},${connection.y}`} />}{tool==='scissors'&&routedEdges.flatMap(({edge,segments,segmentNodes})=>segments.map((path,index)=><path key={`cut-${edge.id}-${index}`} d={path} data-policy-link="true" className={styles.cutHit} onPointerDown={event=>event.preventDefault()} fill="none" stroke="transparent" strokeWidth="18" onClick={event=>{event.preventDefault();event.stopPropagation();void cutConnection(edge,segmentNodes[index]);}}/>))}</svg>
+          <svg className={styles.edges} width={width} height={height} aria-hidden="true"><defs><marker id={markerId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7367ed" /></marker></defs>{routedEdges.filter(({edge})=>!editBlock(edge)).flatMap(({edge,segments}) => segments.map((path,index)=><path key={`${edge.id}-${index}`} d={path} fill="none" stroke="#7367ed" strokeWidth="2" markerEnd={edge.type==='sharding'?undefined:`url(#${markerId})`} />))}{connection && anchors[connection.source] && <path markerEnd={visibleEdges.find(edge=>edge.id===connection.source||edge.id===connection.target)?.type==='sharding'?undefined:`url(#${markerId})`} className={styles.drawingLine} d={`M${anchors[connection.source].x + (connection.sourceSide==='right'?280:0)},${anchors[connection.source].y + 55} C${anchors[connection.source].x + (connection.sourceSide==='right'?360:-80)},${anchors[connection.source].y + 55} ${connection.x+(connection.x<anchors[connection.source].x+(connection.sourceSide==='right'?280:0)?80:-80)},${connection.y} ${connection.x},${connection.y}`} />}{tool==='scissors'&&routedEdges.flatMap(({edge,segments,segmentNodes})=>segments.map((path,index)=><path key={`cut-${edge.id}-${index}`} d={path} data-policy-link="true" className={styles.cutHit} onPointerDown={event=>event.preventDefault()} fill="none" stroke="transparent" strokeWidth="18" onClick={event=>{event.preventDefault();event.stopPropagation();void cutConnection(edge,segmentNodes[index]);}}/>))}</svg>
           {visibleEdges.map((edge,index)=>{
             const unsaved=isLocalPolicy(edge.id),routed=routedEdges.find(item=>item.edge.id===edge.id);
+            const blocked=editBlock(edge);
             const point=edge.position??(routed?{x:routed.label.x-140,y:routed.label.y-55}:{x:80+(index%3)*340,y:120+Math.floor(index/3)*160});
             const title=edge.name.trim()||'Policy',typeLabel=edge.type.charAt(0).toUpperCase()+edge.type.slice(1);
             return <article key={edge.id} data-topology-node={edge.id} role="button" tabIndex={0} className={`${styles.node} ${styles.policyCard} ${unsaved?styles.pendingLabel:''}`} style={{left:point.x,top:point.y}} aria-label={`${title}. Drag to move or press Enter to configure.`}
@@ -355,9 +388,9 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
               onPointerUp={event=>void finishPolicyDrag(event)} onPointerCancel={event=>void finishPolicyDrag(event)} onLostPointerCapture={event=>void finishPolicyDrag(event)}
               onKeyDown={event=>{if(event.target!==event.currentTarget||tool!=='cursor'||saving)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openEditor(edge);return;}const delta:Record<string,[number,number]>={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]};if(delta[event.key]){event.preventDefault();const [dx,dy]=delta[event.key];movePolicy(edge.id,{x:Math.max(-1000000,Math.min(1000000,point.x+dx)),y:Math.max(-1000000,Math.min(1000000,point.y+dy))},unsaved);if(!unsaved&&latest.current)void save(latest.current);}}}
               onClick={event=>{if((event.target as Element).closest('button'))return;if(suppressPolicyClick.current){suppressPolicyClick.current=false;return;}if(tool==='trash')void requestPolicyDeletion(edge);else if(tool==='cursor'&&!saving)openEditor(edge);}}>
-              <button type="button" data-port-side="left" className={`${styles.port} ${styles.inputPort}`} disabled={saving||tool!=='cursor'} aria-label={edge.type==='sharding'?`Connect a database to ${title}, left circle`:`Configure ${title} input database`} title={edge.type==='sharding'?'Connect a database to this policy':'Drag from here to send data, or drop a connection here'} onPointerDown={event=>startLink(event,edge.id,'left')} onClick={()=>{if(keyboardSource)void addLink(keyboardSource,edge.id);}}/>
-              <button type="button" data-port-side="right" className={`${styles.port} ${styles.outputPort}`} disabled={saving||tool!=='cursor'} aria-label={edge.type==='sharding'?`Connect a database to ${title}, right circle`:`Configure ${title} output database`} title={edge.type==='sharding'?'Connect a database to this policy':'Drag to a database input'} onPointerDown={event=>startLink(event,edge.id)} onClick={event=>{if(event.detail===0)setKeyboardSource(edge.id);}}/>
-              <div className={styles.nodeHead}><Image src="/pollybase-symbol-transparent.png" alt="" width={28} height={28} sizes="96px"/><div><h2>{title}</h2><p>{typeLabel}</p></div></div><div className={styles.nodeFoot}><span>{unsaved?'Unsaved draft · click Save policy to create':edge.draft?'Incomplete policy · connect databases':'Click to configure · drag to move'}</span></div>
+              <button type="button" data-port-side="left" className={`${styles.port} ${styles.inputPort}`} disabled={!!blocked||saving||tool!=='cursor'} aria-label={edge.type==='sharding'?`Connect a database to ${title}, left circle`:`Configure ${title} input database`} title={edge.type==='sharding'?'Connect a database to this policy':'Drag from here to send data, or drop a connection here'} onPointerDown={event=>startLink(event,edge.id,'left')} onClick={()=>{if(keyboardSource)void addLink(keyboardSource,edge.id);}}/>
+              <button type="button" data-port-side="right" className={`${styles.port} ${styles.outputPort}`} disabled={!!blocked||saving||tool!=='cursor'} aria-label={edge.type==='sharding'?`Connect a database to ${title}, right circle`:`Configure ${title} output database`} title={edge.type==='sharding'?'Connect a database to this policy':'Drag to a database input'} onPointerDown={event=>startLink(event,edge.id)} onClick={event=>{if(event.detail===0)setKeyboardSource(edge.id);}}/>
+              <div className={styles.nodeHead}><Image src="/pollybase-symbol-transparent.png" alt="" width={28} height={28} sizes="96px"/><div><h2>{title}</h2><p>{typeLabel}</p></div></div><div className={styles.nodeFoot}><span>{blocked?'Locked · click for details':unsaved?'Unsaved draft · click Save policy to create':edge.draft?'Incomplete policy · connect databases':'Click to configure · drag to move'}</span></div>
             </article>;
           })}
           {nodes.map(node => <article key={node.id} data-topology-node={node.id} className={`${styles.node} ${connection?.target === node.id && connection.source !== node.id ? styles.linkTarget : ""}`} style={{ left: positions[node.id].x, top: positions[node.id].y }} tabIndex={0} aria-label={`${node.name}. Drag to move, or use arrow keys.`}
@@ -379,15 +412,15 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     <dialog ref={removalDialog} className={`${styles.dialog} ${styles.removeDialog}`} role="alertdialog" aria-labelledby={`${markerId}-remove-title`} aria-describedby={`${markerId}-remove-description`} onCancel={event=>{if(saving)event.preventDefault();else setRemovingEdge(null);}}>
       <header><h2 id={`${markerId}-remove-title`}>{checkingRemoval?'Checking policy…':removalBlocked?'Cannot delete policy yet':'Delete policy?'}</h2><button type="button" disabled={saving} aria-label="Close removal dialog" onClick={()=>{removalDialog.current?.close();setRemovingEdge(null);}}><X size={20}/></button></header>
       <p id={`${markerId}-remove-description`}>{checkingRemoval?'Checking whether a live collection uses this policy…':removalBlocked?'Deletion is paused to protect your data.':removalLive?'Deleting stops routing. For sharded tables, Pollybase restores all verified rows and original permissions on the source before removing the policy. Other databases keep their local rows and stop syncing.':`Remove “${removingEdge?.name||'Policy'}” and its connections from the canvas? Database records will not be deleted.`}</p>
-      <label><span>Type <strong>{removingEdge?.name||'Policy'}</strong> to confirm</span><input autoComplete="off" spellCheck={false} value={deleteName} disabled={saving||checkingRemoval} onChange={event=>setDeleteName(event.target.value)}/></label>{removalError&&<p role="alert" className={styles.error}>{removalError}</p>}
-      <footer><button type="button" className={styles.cancelRemoval} disabled={saving} onClick={()=>{removalDialog.current?.close();setRemovingEdge(null);}} autoFocus>{removalBlocked?'Close':'Cancel'}</button>{!checkingRemoval&&!removalBlocked&&<button type="button" className={styles.confirmRemoval} disabled={saving||checkingRemoval||deleteName!==(removingEdge?.name||'Policy')} onClick={()=>void confirmRemoval()}>{saving?'Deleting…':'Delete policy'}</button>}</footer>
+      <label><span>Type <strong>{removingEdge?.name||'Policy'}</strong> to confirm</span><input autoComplete="off" spellCheck={false} value={deleteName} disabled={saving||checkingRemoval} onChange={event=>setDeleteName(event.target.value)}/></label>{(removalError||deleteBlocked)&&<p role="alert" className={styles.error}>{removalError||deleteBlocked}</p>}
+      <footer><button type="button" className={styles.cancelRemoval} disabled={saving} onClick={()=>{removalDialog.current?.close();setRemovingEdge(null);}} autoFocus>{removalBlocked?'Close':'Cancel'}</button>{!checkingRemoval&&!removalBlocked&&<button type="button" className={styles.confirmRemoval} aria-busy={saving} disabled={saving||!!deleteBlocked||checkingRemoval||deleteName!==(removingEdge?.name||'Policy')} onClick={()=>void confirmRemoval()}>{saving?<><MigrationSpinner size={14}/>Deleting…</>:'Delete policy'}</button>}</footer>
     </dialog>
     <dialog aria-label="Policy link editor" ref={dialog} className={`${styles.dialog} ${styles.editorDialog}`} onCancel={event=>{if(saving)event.preventDefault();else setEditing(null);}}>
-      <header><h2>{livePolicy?'Live sharding policy':'Configure policy'}</h2><button type="button" disabled={saving} aria-label="Close editor" onClick={()=>{dialog.current?.close();setEditing(null);}}><X size={20}/></button></header>
+      <header><h2>{editorBlock?'Policy locked':livePolicy?'Live sharding policy':'Configure policy'}</h2><button type="button" disabled={saving} aria-label="Close editor" onClick={()=>{dialog.current?.close();setEditing(null);}}><X size={20}/></button></header>
       <div className={styles.dialogBody}>
-      <p>{checkingRuntime?'Checking whether this policy has a live collection…':livePolicy?'This policy serves a live API collection. Its type, strategy, and shard key are locked. Manage storage and migration on the Policies page.':'Connect databases using the card circles. Deploy sharding and replication tables in Policies. Routing overrides apply when saved.'}</p>
+      <p>{editorBlock|| (livePolicy?'This policy serves a live API collection. Its type, strategy, and shard key are locked. Manage storage and migration on the Policies page.':'Connect databases using the card circles. Deploy sharding and replication tables in Policies. Routing overrides apply when saved.')}</p>
       <form onChange={()=>setSaveNotice('')} onSubmit={async event=>{
-        event.preventDefault();if(!editing||!graph||checkingRuntime||saving||!policyChanged||policyIssue)return;
+        event.preventDefault();if(!editing||!graph||editorBlock||saving||!policyChanged||policyIssue)return;
         const definition=editing.type==='sharding'?withShardingMembers(editing,policyDatabaseIDs(wiredPolicy??editing)):editing;
         const source=nodes.find(node=>node.id===definition.source),target=nodes.find(node=>node.id===definition.target);if((definition.source&&!source)||(definition.target&&!target)||(source&&target&&(source.id===target.id||!compatibleAdapters(source.adapter,target.adapter)))){setError('Connect different databases with compatible engines.');return;}const complete=!!source&&!!target;
         if(complete&&graph.edges.some(edge=>!edge.draft&&edge.id!==definition.id&&edge.source===definition.source&&edge.target===definition.target&&edge.type===definition.type)){setError('This policy type already links these databases.');return;}
@@ -396,7 +429,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
         if(await save({...graph,positions,edges:[...graph.edges.filter(edge=>edge.id!==editing.id),policy]})){setPending(current=>current.filter(edge=>edge.id!==editing.id));dialog.current?.close();setEditing(null);setSaveNotice('');toast.success('Policy saved',{id:`${notificationId}-saved`,toasterId:notificationId,description:policy.name});}
       }}>
         {error&&<p role="alert" className={styles.error}>{error}</p>}
-        <fieldset disabled={saving}>
+        <fieldset disabled={saving||!!editorBlock}>
           <label>Name<input placeholder="Policy name" maxLength={160} value={editing?.name??''} onChange={event=>setEditing(value=>value&&({...value,name:event.target.value}))}/></label>
           <label>Policy type<select disabled={lockedPolicy} value={editing?.type??'replication'} onChange={event=>setEditing(value=>value&&({...value,type:event.target.value,settings:defaultPolicySettings(event.target.value)}))}>{policyTypes.map(type=><option key={type} disabled={!!editing && !!connectionIssue(editing,type) || graph?.edges.some(edge=>edge.id!==editing?.id&&edge.source===editing?.source&&edge.target===editing?.target&&edge.type===type)}>{type}</option>)}</select></label>
           {editing && (policyIssue || replicationIssue || ['sharding','replication'].includes(editing.type)) &&
@@ -420,7 +453,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
           {editing?.type==='resilience'&&<p>Read fallback runs automatically. This link documents intent only. To promote a table, open Policies → Resilience and confirm the destination.</p>}
           <label>Description<textarea maxLength={1000} value={editing?.description??''} onChange={event=>setEditing(value=>value&&({...value,description:event.target.value}))}/></label>
         </fieldset>
-        <footer><button type="button" disabled={saving||checkingRuntime} onClick={()=>{if(editing)void requestPolicyDeletion(editing);}}>Delete policy</button><button className={styles.primary} type="submit" disabled={saving||checkingRuntime||!editing||!!policyIssue||!policyChanged}>{saving?'Saving…':livePolicy?'Save details':'Save policy'}</button></footer>
+        <footer><button type="button" disabled={saving||!!editorBlock&&(!savedPolicy||policyLocks?.[savedPolicy.id]!=='stopping')} onClick={()=>{if(editing)void requestPolicyDeletion(editing);}}>Delete policy</button><button className={styles.primary} type="submit" disabled={saving||!!editorBlock||!editing||!!policyIssue||!policyChanged}>{saving?'Saving…':livePolicy?'Save details':'Save policy'}</button></footer>
         {saveNotice&&<p role="status">{saveNotice}</p>}
       </form>
       {editing?.type==='sharding'&&<p>Collection setup, migration, and shard storage are managed on the <Link className={styles.inlineLink} href={policiesHref}>Policies</Link> page.</p>}

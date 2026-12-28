@@ -13,6 +13,17 @@ export type PortSide='left'|'right';
 export type PolicyPorts={source?:PortSide;input?:PortSide;output?:PortSide;targets?:Record<string,PortSide>};
 export type TopologyEdge = { id: string; source: string; target: string; targets?: string[]; type: string; name: string; description: string; draft?:boolean; position?: TopologyPoint; ports?:PolicyPorts; settings?: PolicySettings };
 export type TopologyGraph = { revision: number; positions: Record<string, TopologyPoint>; edges: TopologyEdge[] };
+
+export function shardPolicyWorking(item: {
+  groupState?: string; importState?: string; movingBuckets?: number;
+  repairingRecords?: number; retiredBuckets?: number; publicCleanupBuckets?: number;
+}): boolean {
+  return !!(
+    (item.groupState && item.groupState !== 'active') ||
+    (item.importState && !['succeeded', 'failed', 'needs_review'].includes(item.importState)) ||
+    item.movingBuckets || item.repairingRecords || item.retiredBuckets || item.publicCleanupBuckets
+  );
+}
 export function policyDatabaseIDs(edge: Pick<TopologyEdge,'source'|'target'|'targets'>):string[] {
   return [...new Set([edge.source,edge.target,...edge.targets??[]].filter(Boolean))];
 }

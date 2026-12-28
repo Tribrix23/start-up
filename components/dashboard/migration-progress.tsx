@@ -3,7 +3,7 @@
 import {useEffect,useState} from 'react';
 import styles from './migration-progress.module.css';
 
-export type MigrationSnapshot={id?:string;state:string;schema:string;table:string;phase?:string;imported:number;totalRows?:number|null;etaSeconds?:number|null;message?:string;currentOwner?:string;retryCount?:number;retryAt?:string|null};
+export type MigrationSnapshot={reusingPlacement?:boolean;id?:string;state:string;schema:string;table:string;phase?:string;imported:number;totalRows?:number|null;etaSeconds?:number|null;message?:string;currentOwner?:string;retryCount?:number;retryAt?:string|null};
 
 function phaseLabel(progress:MigrationSnapshot){
  const table=`${progress.schema}.${progress.table}`;
@@ -15,7 +15,7 @@ function phaseLabel(progress:MigrationSnapshot){
   case 'repairing':return `Restoring ${table} · ${progress.imported.toLocaleString()} / ${progress.totalRows??0} rows`;
   case 'rebalancing':return `Redistributing ${table} · ${progress.imported.toLocaleString()} / ${progress.totalRows??256} buckets`;
   case 'freezing':return `Securing ${table} for copying`;
-  case 'copying':return `Copying ${table} · ${progress.imported.toLocaleString()}${typeof progress.totalRows==='number'?` / ${progress.totalRows.toLocaleString()}`:''} rows`;
+  case 'copying':return `${progress.reusingPlacement?'Reconciling':'Copying'} ${table} · ${progress.imported.toLocaleString()}${typeof progress.totalRows==='number'?` / ${progress.totalRows.toLocaleString()}`:''} rows`;
   case 'verifying':return `Verifying ${table} rows`;
   case 'activating':return `Publishing ${table} on each shard`;
   case 'catching_up':return `Applying recent changes to ${table}`;

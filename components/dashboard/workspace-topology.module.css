@@ -151,6 +151,8 @@
 .policyCard {height:110px;text-align:left;cursor:pointer;z-index:2;border-color:#c9c2fc;}.policyCard .nodeHead img {object-fit:contain;flex-shrink:0;}.policyCard .nodeHead p {max-width:205px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.policyCard:hover {box-shadow:0 0 0 2px #7367ed22;}.endpointFields {display:grid;grid-template-columns:1fr 1fr;gap:12px;}@media(max-width:600px){.endpointFields{grid-template-columns:1fr;gap:0;}}
 .policyCard .nodeHead h2 {max-width:205px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .confirmRemoval:disabled {opacity:.4;cursor:not-allowed;}
+.confirmRemoval[aria-busy="true"] {display:inline-flex;align-items:center;gap:6px;cursor:wait;opacity:.7;}
+.confirmRemoval[aria-busy="true"] > span {border-color:rgb(255 255 255 / 35%);border-top-color:currentColor;border-right-color:currentColor;}
 .removeDialog>label {display:grid;gap:6px;font-size:12px;margin:16px 0;}
 .trashCanvas,.trashCanvas * {cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' fill='white' stroke='%235142cc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 9h18M12 9V5h8v4M9 9l1 18h12l1-18M14 13v10M18 13v10'/%3E%3C/svg%3E") 16 16,pointer!important;}
 
