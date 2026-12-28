@@ -8,7 +8,7 @@ import styles from './workspace-policies.module.css';
 import ui from './sharding-runtime-panel.module.css';
 import layout from './table-sharding-setup.module.css';
 import TableChecklist from './table-checklist';
-import ActionNotice from './action-notice';
+import ActionNotice,{type NoticeAction} from './action-notice';
 import RoundedSelect from './rounded-select';
 
 function CompatibilityBadge({status,label}:{status:string;label:string}){
@@ -52,8 +52,8 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
  const inspection=useRef<AbortController|null>(null);
  useEffect(()=>()=>{inspection.current?.abort();},[clusterId]);
  const [source,setSource]=useState(''),[tables,setTables]=useState<Table[]>([]),[selected,setSelected]=useState(''),[copies,setCopies]=useState(1),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
- const [notice,setNotice]=useState({message:'',sequence:0});
- function setError(message:string){setNotice(previous=>({message,sequence:previous.sequence+1}));}
+ const [notice,setNotice]=useState<{message:string;sequence:number;action?:NoticeAction}>({message:'',sequence:0});
+ function setError(message:string,action?:NoticeAction){setNotice(previous=>({message,action,sequence:previous.sequence+1}));}
  const [mode,setMode]=useState('new'),[enrolled,setEnrolled]=useState<EnrolledShardTable|null>(null);
  const [routingColumn,setRoutingColumn]=useState('');
  const [chosenTables,setChosenTables]=useState<string[]>([]),[started,setStarted]=useState(0);
@@ -126,6 +126,7 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
   return {...base,description:`${item.resume?'Resume migration with':'Shards together with'} ${linked.join(', ')}. ${calculated}`,blockers};
  }
  function toggleTable(value:string){
+  setError('');
   const item=tables.find(table=>String(table.oid)===value);
   if(familyAllowed&&item?.related&&item.family){
    const members=item.family.map(String);
@@ -140,11 +141,24 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
  }
  const latestEnrolled=enrolledTables.find(item=>item.id===enrolled?.id)??enrolled;
  const waiting=!!latestEnrolled&&(!!latestEnrolled.movingBuckets||!!latestEnrolled.retiredBuckets||!!latestEnrolled.repairingRecords||!!latestEnrolled.importState&&latestEnrolled.importState!=='succeeded'||!!latestEnrolled.groupState&&latestEnrolled.groupState!=='active');
- async function inspect(database:string){
+ async function inspect(database:string,restore?:Table){
   inspection.current?.abort();const controller=new AbortController();inspection.current=controller;
   setSource(database);setTables([]);setSelected('');setChosenTables([]);setStarted(0);setRoutingColumn('');setError('');setLoading(!!database);
   if(!database)return;
-  try{const response=await fetch(`/api/clusters/${clusterId}/sharding/sources?sourceId=${encodeURIComponent(database)}&relational=1${nodes.map(node=>"&member="+encodeURIComponent(node.id)).join("")}`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not inspect tables.');if(!controller.signal.aborted)setTables(data.tables);}
+  try{
+   const response=await fetch(`/api/clusters/${clusterId}/sharding/sources?sourceId=${encodeURIComponent(database)}&relational=1${nodes.map(node=>"&member="+encodeURIComponent(node.id)).join("")}`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
+   const data=await response.json();
+   if(!response.ok)throw Error(data.error||'Could not inspect tables.');
+   if(controller.signal.aborted)return;
+   setTables(data.tables);
+   if(restore){
+    // PostgreSQL object IDs are local to a database. Recheck the table by name.
+    const match:Table|undefined=data.tables.find((item:Table)=>item.schema===restore.schema&&item.name===restore.name&&item.key===restore.key);
+    if(!match||match.related||match.blockers.length)throw Error('The table changed. Review the available source tables before starting.');
+    setSelected(String(match.oid));setChosenTables([String(match.oid)]);
+    if(chooseRoutingColumn&&match.columns.includes(routingColumn))setRoutingColumn(routingColumn);
+   }
+  }
   catch(reason){if(!controller.signal.aborted)setError((reason as Error).message);}
   finally{if(inspection.current===controller)setLoading(false);}
  }
@@ -172,14 +186,23 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
     else body={...input,policyId,name:(policyName.replace(/[^a-zA-Z0-9 _-]/g,'').replace(/^[^a-zA-Z0-9]+/,'').trim()+' '+table.name).slice(0,53)+' '+crypto.randomUUID().slice(0,8),nodes:nodes.map(node=>node.id),copies};
    }
    const response=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
-   const data=await response.json();if(!response.ok)throw Error(data.error||'Could not initialize sharding.');completed++;setStarted(completed);lastId=existing?enrolled?.id:data.id??collectionId;
+   const data=await response.json();
+   if(!response.ok){
+    const suggested=nodes.find(node=>node.id===data.suggestedSourceId&&node.id!==source);
+    if(suggested&&table&&batch.length===1&&data.error){
+     setError(data.error,{label:`Use ${suggested.name} as source`,onClick:()=>void inspect(suggested.id,table)});
+     return;
+    }
+    throw Error(data.error||'Could not initialize sharding.');
+   }
+   completed++;setStarted(completed);lastId=existing?enrolled?.id:data.id??collectionId;
    }
    dialog.current?.close();onConfigured(lastId);
   }catch(reason){setError(`${completed?`${completed} table(s) started successfully. Remaining tables were not started. Close and refresh before retrying. `:''}${(reason as Error).message}`);if(completed)onConfigured(lastId);}finally{setBusy(false)}
  }
  return <><button type="button" className={`${styles.edit} ${triggerClassName}`} disabled={nodes.length<2||!initialize&&!collectionId&&atTableLimit} onClick={open}>{label}</button>
  <dialog ref={dialog} className={`${styles.dialog} ${ui.tableSetup} ${layout.dialog}`} onClose={()=>{setDialogOpen(false);inspection.current?.abort();inspection.current=null;setLoading(false);}} onCancel={event=>{event.stopPropagation();if(busy)event.preventDefault()}}>
-  <ActionNotice title="Table sharding" message={dialogOpen?notice.message:''} sequence={notice.sequence}/>
+  <ActionNotice title={notice.action?'Switch source database':'Table sharding'} message={dialogOpen?notice.message:''} action={notice.action} sequence={notice.sequence}/>
   <header><div><h2>{initialize?'Initialize sharding':'Shard a PostgreSQL table'}</h2><p>{initialize?'Choose the table to shard across the updated database connections.':'Keep its table name and columns. Distribute rows across this policy’s databases.'}</p></div><button type="button" disabled={busy} aria-label="Close table sharding setup" onClick={()=>dialog.current?.close()}><X size={20}/></button></header>
   <form onSubmit={event=>{event.preventDefault();void save();}}><div className={layout.body}><fieldset disabled={busy}>
    {tableAllowance&&<div className={ui.allowanceSummary}><strong>{tableAllowance.used} / {tableAllowance.limit} sharded tables</strong><span>{tableAllowance.plan} · Account allowance across all clusters</span>{addsTable&&atTableLimit&&<span role="status">Your table limit is reached. Existing tables can still be managed.</span>}</div>}
@@ -193,7 +216,9 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
     <p className={layout.compatibilitySummary} role="status">{checking?'Checking connections before you choose tables…':readiness?.ready?'All databases support gateway-managed transactions.':readinessError?'Compatibility could not be verified. No migration has started.':'Related tables are unavailable with these connections. Independent tables can still be inspected.'}</p>
    </details>}
    {initialize&&<section className={ui.dialogSection}><span className={ui.sectionLabel}>{nodes.length} connected databases</span><div className={ui.connectionChips}>{nodes.map(node=><span key={node.id}><DatabaseProviderIcon adapter={node.adapter} size={16}/>{node.name}</span>)}</div><label>Table to initialize<select required value={mode} onChange={event=>{const value=event.target.value;setMode(value);const found=enrolledTables.find(item=>item.id===value)??null;setEnrolled(found);setCopies(found?.copies??1);setError('');void inspect('');}}><option value="">Choose a table</option>{enrolledTables.filter(item=>item.table).map(item=><option key={item.id} value={item.id}>{item.table!.schema}.{item.table!.table}</option>)}<option value="new" disabled={atTableLimit}>Add another table{tableAllowance?` · ${tableAllowance.remaining} available`:""}</option></select></label></section>}
-   {!existing&&<><label><span id={`${copiesHelp}-source`}>Existing table database</span><RoundedSelect aria-labelledby={`${copiesHelp}-source`} value={source} disabled={busy||!!started} onChange={event=>void inspect(event.target.value)} renderOption={(value,label)=><span className={layout.databaseOption}><span>{label}</span>{value&&showCompatibility&&<small>{compatibilityLabel(value)} for related tables</small>}</span>}><option value="">Choose a connected database</option>{nodes.map(node=><option key={node.id} value={node.id}>{node.name}</option>)}</RoundedSelect></label>
+   {!existing&&<><label><span id={`${copiesHelp}-source`}>Source database</span><RoundedSelect aria-labelledby={`${copiesHelp}-source`} value={source} disabled={busy||!!started} onChange={event=>void inspect(event.target.value)} renderOption={(value,label)=><span className={layout.databaseOption}><span>{label}</span>{value&&showCompatibility&&<small>{compatibilityLabel(value)} for related tables</small>}</span>}><option value="">Choose a connected database</option>{nodes.map(node=><option key={node.id} value={node.id}>{node.name}</option>)}</RoundedSelect>
+    <small>Choose the database with all rows and the constraints you want to keep.</small>
+   </label>
    <div className={layout.tableField}>
     <span>Source tables</span>
     <TableChecklist options={tables.map(tableOption)} selected={chosenTables} limit={selectionLimit}
