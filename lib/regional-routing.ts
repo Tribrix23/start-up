@@ -5,6 +5,13 @@ const uuid = '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
 const gateway = /^\/api\/gateway\/(pb-[a-f0-9]{32})(?:\/[a-zA-Z0-9_-]{1,100}){0,5}\/?$/;
 const cluster = new RegExp('^/api/clusters/('+uuid+')/(?:gateway(?:/[a-zA-Z0-9_-]{1,200}){0,5}|databases/'+uuid+'/explore|managed-databases/'+uuid+'/records(?:/[a-zA-Z0-9_-]{1,200})?|sharding/'+uuid+'/(?:query|records(?:/[a-zA-Z0-9_-]{1,200})?))/?$');
 
+// Older cluster UUIDs predate embedded placement. Only migrated clusters
+// have a full local control database. Keep account operations centralized.
+const migratedClusters = new Map([
+  ['e8d15e73af827165c96358eb0ade1228fb9e734cfdcbf6ffda5740dbd2056c3b', 'ap-southeast-1'],
+]);
+const workspace = new RegExp('^/api/clusters/('+uuid+')/(?:databases|topology|sharding|sql-sharding|automations|cron|cascades|queries|logs|events|monitoring|alerts)(?:/[a-zA-Z0-9_-]{1,200}){0,5}/?$');
+
 type Target = {origin:string; key:string};
 type Placement = {region:string; id:string};
 const cache = new Map<string, {until:number; value:Placement}>();
@@ -35,15 +42,20 @@ function destinations(raw:string) {
 
 export async function resolveDataRoute(path:string, lookup:(path:string)=>Promise<Response>) {
   const raw = process.env.POLLYBASE_REGIONAL_APIS;
-  const ref = dataTarget(path);
+  const data = dataTarget(path);
+  const ref = data ?? workspace.exec(path.split('?')[0])?.[1];
   if (!ref) return;
-  const targets = destinations(raw || '{}');
+
   const id = ref.startsWith('pb-')
     ? ref.slice(3).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
     : ref;
+  const migrated = migratedClusters.get(createHash('sha256').update(id).digest('hex'));
+  if (!data && !migrated) return;
+  const targets = destinations(raw || '{}');
   const pins = JSON.parse(process.env.POLLYBASE_CLUSTER_REGIONS || '{}');
   if (!pins || typeof pins !== 'object' || Array.isArray(pins)) throw Error('Invalid regional placement');
-  const pinned = Object.hasOwn(pins, id) ? pins[id] : undefined;
+  const pinned = Object.hasOwn(pins, id) ? pins[id] : migrated;
+  if (migrated && pinned !== migrated) throw Error('Conflicting regional placement');
   const regional = id[14] === '8';
   if (regional || pinned !== undefined) {
     const matches = [...targets.keys()].filter(region => regional

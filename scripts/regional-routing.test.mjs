@@ -89,3 +89,23 @@ test('reject untrusted targets and misconfigured keys before sending any data',a
   assert.equal((await relayApi(path,request(path))).status,503);
  }
 });
+
+test('full regional workspace routes use a verified local origin and keep accounts central',async t=>{
+ const migrated=process.env.TEST_MIGRATED_CLUSTER;
+ if (!migrated) return t.skip('Supply a migrated cluster UUID to verify deployment placement');
+ const root='/api/clusters/'+migrated;
+ const seen=[];
+ t.mock.method(globalThis,'fetch',async(url,o)=>{
+   seen.push(url.origin);
+   assert.equal(o.headers.get('x-pollybase-bridge'),url.origin===local?key:'f'.repeat(64));
+   return Response.json({ok:true},{headers:{'x-pollybase-api-region':region}});
+ });
+ for(const suffix of ['/databases','/topology?includeLocks=1','/sharding/groups','/sharding/sources','/sql-sharding','/databases/'+id+'/explore','/keys','/settings']){
+   const path=root+suffix;
+   assert.equal((await relayApi(path,request(path))).status,200);
+ }
+ assert.deepEqual(seen,[local,local,local,local,local,local,central,central]);
+ delete process.env.POLLYBASE_REGIONAL_APIS;
+ assert.equal((await relayApi(root+'/topology',request(root))).status,503);
+ assert.equal(seen.length,8);
+});
