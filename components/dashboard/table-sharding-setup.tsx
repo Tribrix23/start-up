@@ -8,6 +8,7 @@ import styles from './workspace-policies.module.css';
 import ui from './sharding-runtime-panel.module.css';
 import layout from './table-sharding-setup.module.css';
 import TableChecklist from './table-checklist';
+import ActionNotice from './action-notice';
 import RoundedSelect from './rounded-select';
 
 function CompatibilityBadge({status,label}:{status:string;label:string}){
@@ -50,7 +51,9 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
  const copiesHelp=useId();
  const inspection=useRef<AbortController|null>(null);
  useEffect(()=>()=>{inspection.current?.abort();},[clusterId]);
- const [source,setSource]=useState(''),[tables,setTables]=useState<Table[]>([]),[selected,setSelected]=useState(''),[copies,setCopies]=useState(1),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState('');
+ const [source,setSource]=useState(''),[tables,setTables]=useState<Table[]>([]),[selected,setSelected]=useState(''),[copies,setCopies]=useState(1),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
+ const [notice,setNotice]=useState({message:'',sequence:0});
+ function setError(message:string){setNotice(previous=>({message,sequence:previous.sequence+1}));}
  const [mode,setMode]=useState('new'),[enrolled,setEnrolled]=useState<EnrolledShardTable|null>(null);
  const [routingColumn,setRoutingColumn]=useState('');
  const [chosenTables,setChosenTables]=useState<string[]>([]),[started,setStarted]=useState(0);
@@ -176,6 +179,7 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
  }
  return <><button type="button" className={`${styles.edit} ${triggerClassName}`} disabled={nodes.length<2||!initialize&&!collectionId&&atTableLimit} onClick={open}>{label}</button>
  <dialog ref={dialog} className={`${styles.dialog} ${ui.tableSetup} ${layout.dialog}`} onClose={()=>{setDialogOpen(false);inspection.current?.abort();inspection.current=null;setLoading(false);}} onCancel={event=>{event.stopPropagation();if(busy)event.preventDefault()}}>
+  <ActionNotice title="Table sharding" message={dialogOpen?notice.message:''} sequence={notice.sequence}/>
   <header><div><h2>{initialize?'Initialize sharding':'Shard a PostgreSQL table'}</h2><p>{initialize?'Choose the table to shard across the updated database connections.':'Keep its table name and columns. Distribute rows across this policy’s databases.'}</p></div><button type="button" disabled={busy} aria-label="Close table sharding setup" onClick={()=>dialog.current?.close()}><X size={20}/></button></header>
   <form onSubmit={event=>{event.preventDefault();void save();}}><div className={layout.body}><fieldset disabled={busy}>
    {tableAllowance&&<div className={ui.allowanceSummary}><strong>{tableAllowance.used} / {tableAllowance.limit} sharded tables</strong><span>{tableAllowance.plan} · Account allowance across all clusters</span>{addsTable&&atTableLimit&&<span role="status">Your table limit is reached. Existing tables can still be managed.</span>}</div>}
@@ -211,9 +215,8 @@ export default function TableShardingSetup({tableAllowance,clusterId,policyId,po
     <option value="snapshot">Maintenance · pause writes</option>
    </RoundedSelect></label>}
    {unsupportedOnline&&<p role="alert" className={styles.error}>Online initialization requires public tables with names supported by the Table API. Choose Maintenance to continue with this selection.</p>}
-   {resume?<div className={ui.formNote}><strong>Resume the stopped migration</strong><p>This policy will resume the saved {online?'online':'maintenance'} migration from its last checkpoint. The original copy count stays in place. Each table uses one account slot. The deleted policy stays stopped.</p></div>:<div className={ui.formNote}><strong>{existing?'Initialize the updated connections':online?'Online initialization':'Maintenance migration'}</strong><p>{existing?enrolled?.table?.colocation?'This updates the entire related family. Gateway access pauses while parents and children are copied, verified, and switched together. Existing API endpoints are preserved.':'The selected table stays available while its rows are copied and verified on the new shard owners. Existing data and its API endpoint are preserved.':online?'Keep using the Table API. While Pollybase copies rows, the original table serves reads and writes. Open the source in Explorer for the full table or preview private copies on each shard. Pollybase applies new changes and switches automatically after verification. Requests may briefly wait or time out. After activation, use the table name without a database ID.':'Starting freezes source writes while rows are copied and verified. Original tables are kept as backups. After activation, send application reads and writes through Pollybase.'}</p>{!existing&&<p>Existing destination tables must be empty and have a compatible schema. The source can contain data. Supported unique keys prevent duplicates across shards.</p>}</div>}</>}
+   {resume?<div className={ui.formNote}><strong>Resume the stopped migration</strong><p>This policy will resume the saved {online?'online':'maintenance'} migration from its last checkpoint. The original copy count stays in place. Each table uses one account slot. The deleted policy stays stopped.</p></div>:<div className={ui.formNote}><strong>{existing?'Initialize the updated connections':online?'Online initialization':'Maintenance migration'}</strong><p>{existing?enrolled?.table?.colocation?'This updates the entire related family. Gateway access pauses while parents and children are copied, verified, and switched together. Existing API endpoints are preserved.':'The selected table stays available while its rows are copied and verified on the new shard owners. Existing data and its API endpoint are preserved.':online?'Keep using the Table API. While Pollybase copies rows, the original table serves reads and writes. Open the source in Explorer for the full table or preview private copies on each shard. Pollybase applies new changes and switches automatically after verification. Requests may briefly wait or time out. After activation, use the table name without a database ID.':'Starting freezes source writes while rows are copied and verified. Original tables are kept as backups. After activation, send application reads and writes through Pollybase.'}</p>{!existing&&<p>Pollybase creates missing destination tables. Existing rows must match the source by primary key and value. Conflicting or extra rows stop setup. Original tables are kept as backups.</p>}</div>}</>}
    {waiting&&<p role="status" className={ui.formNote}>This table is finishing migration, recovery, or old-copy cleanup. Wait for completion, or choose another source table.</p>}
-   {error&&<p role="alert" className={styles.error}>{error}</p>}
   </fieldset></div><div className={ui.setupActions}><button type="button" className={styles.edit} disabled={busy} onClick={()=>dialog.current?.close()}>Cancel</button><button className={styles.primary} disabled={busy||!!started||unsupportedOnline||readinessBlocked||addsTable&&atTableLimit||copies>nodes.length||(existing?!enrolled||waiting:!table||chosenTables.length>selectionLimit||chooseRoutingColumn&&!routingColumn)}>{busy?`Starting ${started+1} of ${existing?1:chosenTables.length}…`:resume?'Resume migration':initialize?'Initialize sharding':chosenTables.length>1?`Shard ${chosenTables.length} tables`:'Start table sharding'}</button></div></form>
  </dialog></>;
 }
