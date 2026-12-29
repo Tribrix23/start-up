@@ -1,10 +1,49 @@
 "use client";
 
-import { ViewTransition, useState } from "react";
+import { ViewTransition, useEffect, useRef, useState } from "react";
+import { animate, cubicBezier } from "motion/react";
 import { Check } from "@phosphor-icons/react";
 import { useSiteActions } from "@/components/site/site-shell";
 import { business, comparison, developer, enterprise, pro, type Billing, type BusinessTier } from "@/lib/pricing/plans";
 import styles from "./pricing-page.module.css";
+
+const easeOut = cubicBezier(0.33, 1, 0.68, 1);
+
+function CountUp({ to }: { to: number }) {
+  const [initial] = useState(to);
+  const value = useRef(to);
+  const text = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const node = text.current;
+    if (!node || value.current === to) return;
+
+    function render(amount: number) {
+      value.current = amount;
+      if (node) node.textContent = "$" + Math.round(amount);
+    }
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      render(to);
+      return;
+    }
+
+    const controls = animate(value.current, to, {
+      duration: 0.55,
+      ease: easeOut,
+      onUpdate: render,
+      onComplete: () => render(to),
+    });
+    return () => controls.stop();
+  }, [to]);
+
+  return (
+    <>
+      <strong ref={text} aria-hidden="true">${initial}</strong>
+      <span className="sr-only">${to}</span>
+    </>
+  );
+}
 
 export default function PricingPage({ onboarding = false, onStartFree, pending = false }: { onboarding?: boolean; onStartFree?: (billing: Billing) => void; pending?: boolean }) {
   const [billing, setBilling] = useState<Billing>("monthly");
@@ -41,7 +80,7 @@ export default function PricingPage({ onboarding = false, onStartFree, pending =
             </div>
             <p className={styles.description}>{plan.description}</p>
             <div className={styles.price} aria-live="polite">
-              <strong>{plan.price ? `$${plan.price[billing]}` : "Contact us"}</strong>
+              {plan.price ? <CountUp to={plan.price[billing]} /> : <strong>Contact us</strong>}
               {billing === "annual" && plan.price && plan.price.monthly > plan.price.annual && (
                 <s className={styles.originalPrice}>${plan.price.monthly}</s>
               )}
