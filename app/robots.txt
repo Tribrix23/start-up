@@ -9,3 +9,5 @@ Disallow: /dev/
 Disallow: /access-denied
 Disallow: /login
 Disallow: /register
+
+Sitemap: https://pollybase.com/sitemap.xml

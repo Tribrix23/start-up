@@ -2,7 +2,7 @@
 .codex/
 .phide/
 backend/
-sdk/
+/sdk/
 data/
 database/
 deploy/
