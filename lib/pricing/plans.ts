@@ -38,6 +38,7 @@ export const comparison = [
     ["Connected databases", "2", "15", "30", "60", "Custom"],
     ["Active topologies", "1", "5", "10", "20", "Custom"],
     ["Sharded tables", "2 tables", "5 tables", "7 tables", "9 tables", "10 by default · Contact us"],
+    ["Initial sharding target per cluster (base)", "2 rows/sec", "20 rows/sec", "100 rows/sec", "200 rows/sec", "200 rows/sec"],
     ["Sharding & placement", "Included", "Included", "Faster sharding", "Faster sharding", "Dedicated"],
     ["Multi-provider federation", "—", "Included", "Included", "Included", "Included"],
   ] },

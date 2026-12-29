@@ -3,7 +3,7 @@
 import {useCallback,useEffect,useId,useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {ArrowsClockwise} from '@phosphor-icons/react';
+import {ArrowsClockwise,CircleNotch} from '@phosphor-icons/react';
 import styles from './connect-database-page.module.css';
 import {partitionState,type RegionalDatabase} from '@/lib/clusters/partition-state';
 import {rememberDatabaseNotice} from '@/lib/clusters/database-notice';
@@ -85,7 +85,16 @@ export default function ManagedDatabaseForm({clusterId,databasesHref}:{clusterId
      {!allocationMB&&<p role="status">At least {storageLabel(minimumMB*megabyte)} is needed. Remove a backup, release a database allocation, or upgrade your plan.</p>}
     </>:<p role="status">Loading shared storage allowance…</p>}
    </div>
-   <footer><button type="button" onClick={()=>void refresh()} disabled={loading||busy}><ArrowsClockwise size={16} className={loading?styles.refreshing:undefined}/>Refresh allowance</button><div><Link href={databasesHref}>Cancel</Link><button className={styles.primary} type="submit" disabled={busy||!storage?.configured||!allocationMB}>{checking?'Checking regional storage…':busy?'Working…':'Create partition'}</button></div></footer>
+   <footer>
+    <button type="button" onClick={()=>void refresh()} disabled={loading||busy}><ArrowsClockwise size={16} className={loading?styles.refreshing:undefined}/>Refresh allowance</button>
+    <div>
+     <Link href={databasesHref}>Cancel</Link>
+     <button className={styles.primary} type="submit" disabled={busy||!storage?.configured||!allocationMB} aria-busy={busy}>
+      {busy&&<CircleNotch size={16} weight="bold" className={styles.refreshing} aria-hidden="true"/>}
+      {checking?'Checking regional storage…':busy?'Working…':'Create partition'}
+     </button>
+    </div>
+   </footer>
   </form>
   {error&&<p role="alert" className={styles.managedError}>{error}</p>}
  </div>;

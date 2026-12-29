@@ -14,7 +14,7 @@ function load(file,imports,globals={}){
 test('groups proxy preserves readiness, policy and node queries through the real Go forwarding function',async()=>{
  const calls=[];
  const {forwardGo}=load('../lib/clusters/proxy.ts',{
-  'server-only':{},'./backend.mjs':{backendURL:path=>new URL(path,'http://127.0.0.1:18081')},
+  '../server-bridge':{trustedFrontend:()=>false},'server-only':{},'./backend.mjs':{backendURL:path=>new URL(path,'http://127.0.0.1:18081')},
   './client-address':{clientAddress:()=>''},'@/lib/security/headers':{isProgrammaticShardToken:()=>false,isCrossOriginWrite:()=>false}
  },{process:{env:{PUBLIC_ORIGIN:'https://app.example.com'}},fetch:async(url,options)=>{
   const target=new URL(url);calls.push({target,options});
@@ -42,7 +42,7 @@ test('groups proxy preserves readiness, policy and node queries through the real
 test('backup export preserves request correlation and omits absent idempotency keys',async()=>{
  const calls=[];
  const {forwardGo}=load('../lib/clusters/proxy.ts',{
-  'server-only':{},'./backend.mjs':{backendURL:path=>new URL(path,'http://127.0.0.1:18081')},
+  '../server-bridge':{trustedFrontend:()=>false},'server-only':{},'./backend.mjs':{backendURL:path=>new URL(path,'http://127.0.0.1:18081')},
   './client-address':{clientAddress:()=>''},'@/lib/security/headers':{isProgrammaticShardToken:()=>false,isCrossOriginWrite:()=>false}
  },{process:{env:{}},fetch:async(url,options)=>{
   calls.push({url,options});

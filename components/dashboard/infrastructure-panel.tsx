@@ -8,6 +8,7 @@ import {clusterStorageView, maximumPartitionBytes, type StoragePartition} from "
 
 export type Infrastructure = {
  clusterId?:string;region?:string;
+ shardingBase?:number;shardingMax?:number;shardingBonus?:Record<string,number>;
  eligibleComputeTiers?:string[];computePlanName?:string;computeTierRequirements?:Record<string,string>;
  computeReady?:boolean;
  queueTimeoutMs?:number;poolAcquireTimeoutMs?:number;shardScanRows?:number;shardScanBytes?:number;
@@ -91,6 +92,7 @@ function ResourceEditor({clusterId,data,loading,busy,databasesHref,onSave}:Props
     {data?.computeReady&&data.compute&&<div className={styles.limits}>
      <strong>Active query limits</strong>
      <p>Up to <b>{data.compute.maxConcurrentRequests} simultaneous data requests</b> across this cluster. Each request has a {data.compute.requestTimeoutSeconds}-second deadline, including wait time.</p>
+     {data.shardingMax!=null&&data.shardingBase!=null&&<p>Initial sharding targets <b>{data.shardingMax.toLocaleString()} rows/sec</b> across this cluster ({data.computePlanName} base {data.shardingBase} + active compute {data.shardingMax-data.shardingBase}). Actual speed depends on the source and destination databases. Upgrades apply after activation.</p>}
      {data.queueTimeoutMs!=null&&<p>When all slots are busy, requests wait up to {data.queueTimeoutMs/1000} seconds before being turned away. For repeated delays, check Logs &amp; Alerts for slow requests and reduce parallel queries.</p>}
      {data.shardScanRows!=null&&data.shardScanBytes!=null&&<p>Global sorting, range and pattern filters on sharded tables can scan up to {data.shardScanRows.toLocaleString()} rows and {data.shardScanBytes/1048576} MiB. For larger tables, use a record-key lookup.</p>}
     </div>}
@@ -99,7 +101,12 @@ function ResourceEditor({clusterId,data,loading,busy,databasesHref,onSave}:Props
       <div className={styles.tierTop}><div><strong>{tier.name}</strong>{data?.tier===tier.id&&<span className={styles.current}>Current</span>}{data?.requestedTier===tier.id&&<span className={styles.current}>Requested</span>}</div><span className={styles.price}>{tier.price}</span></div>
       <p>{tier.description}</p>
       {data&&tier.id!==data.tier&&<span className={styles.price}>{data.eligibleComputeTiers?.includes(tier.id)?`Available on ${data.computePlanName}`:`Requires ${data.computeTierRequirements?.[tier.id]??'eligible plan'}`}</span>}
-      <ul>{tier.features.map((feature,i)=><li key={feature}>{i===0?<Cpu size={14}/>:i===1?<Database size={14}/>:<Globe size={14}/>}<span>{feature}</span></li>)}</ul>
+      <ul>
+       {data?.shardingBonus?.[tier.id]!=null&&<li><Globe size={14}/><span>
+        {tier.id==="starter_edge"?"Plan rate only":`+${data.shardingBonus[tier.id].toLocaleString()} rows/sec`} · initial sharding
+        {data.shardingBase!=null&&data.eligibleComputeTiers?.includes(tier.id)&&<strong style={{display:"block"}}>Target {(data.shardingBase+data.shardingBonus[tier.id]).toLocaleString()} rows/sec</strong>}
+       </span></li>}
+       {tier.features.map((feature,i)=><li key={feature}>{i===0?<Cpu size={14}/>:i===1?<Database size={14}/>:<Globe size={14}/>}<span>{feature}</span></li>)}</ul>
      </button>)}</div>
     {selected!=="starter_edge"&&<p className={styles.upgradeNote}>Save to request {tiers.find(t=>t.id===selected)?.name}. Pricing and deployment require confirmation before the running tier changes.</p>}
    </section>
