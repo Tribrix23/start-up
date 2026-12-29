@@ -23,7 +23,7 @@ const geistMono = localFont({
 export const metadata: Metadata = {
   title: "Pollybase — Manage and Scale Databases Across Providers",
   icons: {
-    icon: { url: "/pollybase-symbol-transparent.png", type: "image/png", sizes: "1254x1254" },
+    icon: { url: "/icon.png", type: "image/png", sizes: "32x32" },
     apple: "/pollybase-symbol-transparent.png",
   },
   description:
