@@ -21,13 +21,13 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Pollybase — Distributed Database Control Plane",
+  title: "Pollybase — Manage and Scale Databases Across Providers",
   icons: {
-    icon: { url: "/icon.png?v=4", type: "image/png", sizes: "32x32" },
-    apple: "/icon.png",
+    icon: { url: "/pollybase-symbol-transparent.png", type: "image/png", sizes: "1254x1254" },
+    apple: "/pollybase-symbol-transparent.png",
   },
   description:
-    "Unify your databases. Scale without lock-in. Connect PostgreSQL, MySQL, MongoDB, and analytical engines through one distributed database control plane.",
+    "Connect PostgreSQL and MongoDB or start with PollyDB. Route queries, split data across shards, and monitor database health from one workspace.",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
