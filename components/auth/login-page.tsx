@@ -4,6 +4,7 @@ import { ViewTransition, useEffect, useRef, useState, type FormEvent } from "rea
 import Image from "next/image";
 import LoginFactor from "./login-factor";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Eye, EyeSlash, ShieldCheck } from "@phosphor-icons/react";
 import PhilippinesNetwork from "./philippines-network";
 import DatabaseNetwork from "./database-network";
@@ -45,11 +46,19 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
   const passwordInput = useRef<HTMLInputElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const confirmPasswordInput = useRef<HTMLInputElement>(null);
-  const [legal, setLegal] = useState<LegalDocument | null>(null);
+  const option = useSearchParams().get("option");
+  const legal = option === "terms" ? "terms" : option === "policy" ? "privacy" : null;
   const legalTrigger = useRef<HTMLButtonElement | null>(null);
   const strength = passwordStrength(password);
   const passwordAllowed = meetsPasswordPolicy(password);
   const passwordsMatch = password === confirmation;
+
+  function setLegal(document: LegalDocument | null) {
+    const url = new URL(window.location.href);
+    if (document === null) url.searchParams.delete("option");
+    else url.searchParams.set("option", document === "privacy" ? "policy" : "terms");
+    if (url.href !== window.location.href) window.history.pushState(null, "", url.href);
+  }
 
   function showLegal(document: LegalDocument, trigger: HTMLButtonElement) {
     legalTrigger.current = trigger;
