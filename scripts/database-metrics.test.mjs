@@ -38,3 +38,17 @@ test('missing replication data is not shown as zero, and actual zero counters re
   row.telemetry.replicationLagMs=0;row.telemetry.samples[0].replicationLagMs=0;
   assert.equal(databaseMetrics([row],now).lag,0);
 });
+
+test('overview uses only successful current-cluster probes for the 24h P95',()=>{
+ const db={...database('primary','primary',2),id:'primary',adapter:'pollybase'};
+ const sample=(latency,offset=0,ok=true)=>({at:new Date(now+offset).toISOString(),latency,ok});
+ const history=[{id:db.id,samples:[sample(12.941),sample(14.097,-10),sample(11.421,-20),sample(14.549,-30),
+  sample(100,-86400001),sample(200,1000),sample(99,0,false),sample(-1),sample(NaN)]},
+  {id:'other',samples:[sample(333)]}];
+ const result=databaseMetrics([db],now,history);
+ assert.equal(result.samples,4);
+ assert.equal(result.p95,14.549);
+ assert.equal(result.series[1].at(-1).value,result.p95);
+ assert.deepEqual(result.series[0],databaseMetrics([db],now).series[0]);
+ assert.equal(databaseMetrics([db],now+86400001,history.slice(0,1).map(d=>({...d,samples:d.samples.slice(0,4)}))).samples,0);
+});

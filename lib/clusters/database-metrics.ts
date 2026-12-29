@@ -8,7 +8,9 @@ export function percentile95(values:number[]):number|null {
   return sorted[Math.ceil(sorted.length*.95)-1];
 }
 
-export function databaseMetrics(databases:RegisteredDatabase[],now=Date.now()) {
+export type ProbeHistory={id:string;samples:{at:string;ok:boolean;latency:number}[]};
+
+export function databaseMetrics(databases:RegisteredDatabase[],now=Date.now(),history:ProbeHistory[] = []) {
   const sources=new Map<string,RegisteredDatabase>();
   for(const database of databases){
     const source=database.telemetry?.source||database.id;
@@ -46,5 +48,20 @@ export function databaseMetrics(databases:RegisteredDatabase[],now=Date.now()) {
     latencies.push(event.latencyMs);series[1].push({at:event.time,value:percentile95(latencies)!});
     if(numeric(event.replicationLagMs)){lags.set(event.source,event.replicationLagMs);series[2].push({at:event.time,value:Math.max(...lags.values())});}
   }
-  return {now,queries:counts.length?counts.reduce((a,b)=>a+b,0):null,p95:percentile95(latencies),lag:lag.length?Math.max(...lag):null,samples:latencies.length,groups,series,partialQueries:counts.length<sources.size};
+  // A probe times a monitoring query. Never mix it with provider connection checks.
+  const ids=new Set(databases.map(db=>db.id));
+  const probes=history.filter(db=>ids.has(db.id)).flatMap(db=>db.samples)
+    .filter(sample=>sample.ok===true&&numeric(sample.latency))
+    .map(sample=>({at:Date.parse(sample.at),value:sample.latency}))
+    .filter(point=>point.at>=now-86400000&&point.at<=now)
+    .sort((a,b)=>a.at-b.at);
+  const usingProbes=probes.length>0;
+  if(usingProbes){
+    latencies.length=0;
+    series[1]=probes.map(({at,value})=>{
+      latencies.push(value);
+      return {at,value:percentile95(latencies)!};
+    });
+  }
+  return {now,usingProbes,queries:counts.length?counts.reduce((a,b)=>a+b,0):null,p95:percentile95(latencies),lag:lag.length?Math.max(...lag):null,samples:latencies.length,groups,series,partialQueries:counts.length<sources.size};
 }

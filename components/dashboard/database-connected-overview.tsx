@@ -100,6 +100,6 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
       </div>
       <DatabaseOverviewCanvas key={clusterId} databases={databases} graph={orchestration?.graph??null} topologyHref={topologyHref} unavailable={orchestrationError}/>
     </section>
-    <DatabaseAnalytics key={clusterId} databases={databases} manageHref={databasesHref} refreshing={refreshing} capacityError={capacityError} />
+    <DatabaseAnalytics key={clusterId} clusterId={clusterId} databases={databases} manageHref={databasesHref} refreshing={refreshing} capacityError={capacityError} />
   </>;
 }

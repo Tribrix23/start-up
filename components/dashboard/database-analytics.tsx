@@ -1,9 +1,9 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, ArrowsClockwise, ChartBar, Database, HardDrives, Timer, WarningCircle } from "@phosphor-icons/react";
 import SpotlightCard from "@/components/landing/react-bits/SpotlightCard";
-import { databaseMetrics } from "@/lib/clusters/database-metrics";
+import { databaseMetrics, type ProbeHistory } from "@/lib/clusters/database-metrics";
 import { databaseProviderLabels, formatDatabaseBytes, type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import DatabaseProviderIcon from "./database-provider-icon";
 import DatabaseMetricChart, { Sparkline } from "./database-metric-chart";
@@ -11,6 +11,7 @@ import Link from "./workspace-link";
 import s from "./database-analytics.module.css";
 
 type Props = {
+  clusterId: string;
   databases: RegisteredDatabase[];
   refreshing: boolean;
   capacityError: string;
@@ -34,24 +35,60 @@ function DbName({database}: {database: Pick<RegisteredDatabase, "name" | "adapte
   return <span className={s.dbName}><DatabaseProviderIcon adapter={database.adapter} size={17}/><span title={database.name}>{database.name}</span></span>;
 }
 
-export default function DatabaseAnalytics({ databases, refreshing, capacityError, manageHref }: Props) {
+export default function DatabaseAnalytics({ clusterId, databases, refreshing, capacityError, manageHref }: Props) {
   const [selected,setSelected] = useState(0);
   const [hours,setHours] = useState(24);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
-  const readings = useMemo(()=>databaseMetrics(databases),[databases]);
+  const [history,setHistory]=useState<{at:number;databases:ProbeHistory[]}|null>(null);
+  const [probeError,setProbeError]=useState(false);
+  const hasPollyDB=databases.some(db=>db.adapter==='pollybase');
+  useEffect(()=>{
+    if(!hasPollyDB)return;
+    const controller=new AbortController();
+    let busy=false;
+    async function refresh(){
+      if(busy||document.hidden||!navigator.onLine)return;
+      busy=true;
+      try{
+        const response=await fetch('/api/clusters/'+clusterId+'/monitoring',{
+          cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])
+        });
+        if(!response.ok)throw Error();
+        const body=await response.json();
+        if(!Array.isArray(body.databases)||!body.databases.every((db:ProbeHistory)=>Array.isArray(db?.samples)))throw Error();
+        if(!controller.signal.aborted){setHistory({at:Date.now(),databases:body.databases});setProbeError(false)}
+      }catch{if(!controller.signal.aborted)setProbeError(true)}
+      finally{busy=false}
+    }
+    void refresh();
+    const timer=setInterval(refresh,60000);
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('online',refresh);
+    return ()=>{
+      controller.abort();clearInterval(timer);
+      document.removeEventListener('visibilitychange',refresh);
+      window.removeEventListener('online',refresh);
+    };
+  },[clusterId,hasPollyDB]);
+  const readings = useMemo(()=>hasPollyDB&&history?databaseMetrics(databases,history.at,history.databases):databaseMetrics(databases),[databases,hasPollyDB,history]);
+  const probeMode=readings.usingProbes||(hasPollyDB&&!readings.samples);
+  const cards=probeMode?[metrics[0],{label:'P95 probe latency',title:'P95 probe latency',Icon:Timer,
+    detail:'Running 95th percentile of successful database monitoring queries over the last 24 hours.',
+    empty:probeError?'Monitoring unavailable.':'Waiting for successful database probes.'},metrics[2]]:metrics;
   const values = [readings.queries,readings.p95,readings.lag];
   const notes = [
     readings.queries === null ? "Counters unavailable" : readings.partialQueries ? "Partial count" : "Since tracking or reset",
-    readings.samples + (readings.samples === 1 ? " check" : " checks") + " in 24h",
+    probeMode ? (probeError ? (readings.samples?'Last known readings':'Monitoring unavailable') : readings.samples ? readings.samples+(readings.samples===1?' probe':' probes')+' in 24h':'Awaiting probes') :
+      readings.samples + (readings.samples === 1 ? " check" : " checks") + " in 24h",
     readings.lag === null ? "No lag reported" : "Highest reported lag",
   ];
-  const current = metrics[selected];
+  const current = cards[selected];
   const points = readings.series[selected].filter(point=>point.at >= readings.now - hours * 3600000);
   return <div className={s.overview}>
     <section className={s.card} aria-label="Cluster performance">
       <SpotlightCard className={s.tabs} theme="light" intensity={0.28} spotlightSize={195} spotlightColor="var(--dashboard-accent)" proximity={0} flare={false} borderGlow={0} role="tablist" aria-label="Cluster telemetry metrics">
-        {metrics.map(({label,Icon},index)=>{
+        {cards.map(({label,Icon},index)=>{
           const value = values[index];
           return <button type="button" key={label} role="tab" id={id+"-tab-"+index} ref={el=>{tabs.current[index]=el;}}
             aria-selected={selected===index} aria-controls={id+"-chart"} tabIndex={selected===index?0:-1}
