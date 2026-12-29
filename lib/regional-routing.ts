@@ -8,6 +8,7 @@ const cluster = new RegExp('^/api/clusters/('+uuid+')/(?:gateway(?:/[a-zA-Z0-9_-
 // Older cluster UUIDs predate embedded placement. Only migrated clusters
 // have a full local control database. Keep account operations centralized.
 const migratedClusters = new Map([
+  ['e1ad77edd5638ae11b4970c13afb4c7013b093d1e40f40c449233c4a961a9a32', 'ap-southeast-1'],
   ['e8d15e73af827165c96358eb0ade1228fb9e734cfdcbf6ffda5740dbd2056c3b', 'ap-southeast-1'],
 ]);
 const partition = new RegExp('^/api/clusters/('+uuid+')/managed-databases/?$');
