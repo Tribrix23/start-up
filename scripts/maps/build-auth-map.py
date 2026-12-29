@@ -56,5 +56,5 @@ Path('lib/auth/network-arrival-glow.json').write_text(json.dumps(arrival,separat
 impact={}
 for name,lon,lat in [('singapore',103.8198,1.3521),('tokyo',139.6917,35.6895),('manila',120.9842,14.5995),('cebu',123.8854,10.3157),('davao',125.6131,7.0731)]:
  x,y=project((lon,lat));cx,cy=x+50,y+35
- impact[name]=[''.join(f'M{x-1.4:g} {y:g}a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0' for x,y in points if band*6<=math.hypot(x-cx,y-cy)<(band+1)*6) for band in range(2)]
+ impact[name]=[''.join(f'M{x-1.4:g} {y:g}a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0' for x,y in points if band*6<=math.hypot(x-cx,y-cy)<(band+1)*6) for band in range(4)]
 Path('lib/auth/network-impact-dots.json').write_text(json.dumps(impact,separators=(',',':'))+'\n')
