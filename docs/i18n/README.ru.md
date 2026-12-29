@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>Ваши базы данных. Единая плоскость управления.</strong></p>
 <p align="center">Подключайте базы данных, которыми уже пользуетесь. Разрабатывайте с PollyDB. Объедините данные и операции в одном рабочем пространстве.</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>Открыть Pollybase ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">Документация</a> ·
+  <a href="https://pollybase.com"><strong>Открыть Pollybase ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">Документация</a> ·
   <a href="../../CONTRIBUTING.md">Участвовать</a>
 </p>
 
@@ -85,6 +85,6 @@ Pollybase подключает базы PostgreSQL и MongoDB и предост�
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>Откройте своё рабочее пространство ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>Откройте своё рабочее пространство ↗</strong></a></p>
 
 [Участвовать](../../CONTRIBUTING.md) · [Кодекс поведения](../../CODE_OF_CONDUCT.md) · [Безопасность](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

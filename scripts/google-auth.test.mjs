@@ -16,8 +16,8 @@ function token(overrides = {}, key = privateKey) {
 }
 
 test('Google configuration requires credentials and an exact safe public origin', () => {
-  const base = { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: 'fixture', PUBLIC_ORIGIN: 'https://pollybase.vercel.app', NODE_ENV: 'production' };
-  assert.equal(googleConfiguration(base).redirectUri, 'https://pollybase.vercel.app/api/auth/google/callback');
+  const base = { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: 'fixture', PUBLIC_ORIGIN: 'https://pollybase.com', NODE_ENV: 'production' };
+  assert.equal(googleConfiguration(base).redirectUri, 'https://pollybase.com/api/auth/google/callback');
   for (const update of [{ GOOGLE_CLIENT_ID: '' },{ GOOGLE_CLIENT_SECRET: '' },{ PUBLIC_ORIGIN: 'http://external.example' },{ PUBLIC_ORIGIN: 'https://evil@example.com' },{ PUBLIC_ORIGIN: 'https://example.com/' },{ PUBLIC_ORIGIN: 'https://example.com/path' }]) assert.throws(() => googleConfiguration({ ...base,...update }));
 });
 

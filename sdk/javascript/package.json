@@ -18,7 +18,7 @@
   "types": "./index.d.ts",
   "private": false,
   "license": "Apache-2.0",
-  "homepage": "https://pollybase.vercel.app/docs",
+  "homepage": "https://pollybase.com/docs",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"

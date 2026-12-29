@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>Database Anda. Satu bidang kendali.</strong></p>
 <p align="center">Hubungkan database yang sudah Anda gunakan. Bangun dengan PollyDB. Satukan data dan operasional dalam satu ruang kerja.</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>Jelajahi Pollybase ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">Dokumentasi</a> ·
+  <a href="https://pollybase.com"><strong>Jelajahi Pollybase ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">Dokumentasi</a> ·
   <a href="../../CONTRIBUTING.md">Berkontribusi</a>
 </p>
 
@@ -85,6 +85,6 @@ Terjemahan ini mencakup README ini. Tangkapan layar tetap menggunakan bahasa asl
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>Jelajahi ruang kerja Anda ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>Jelajahi ruang kerja Anda ↗</strong></a></p>
 
 [Berkontribusi](../../CONTRIBUTING.md) · [Kode etik](../../CODE_OF_CONDUCT.md) · [Keamanan](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

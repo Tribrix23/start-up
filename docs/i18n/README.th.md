@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>ฐานข้อมูลของคุณ บนระนาบควบคุมเดียว</strong></p>
 <p align="center">เชื่อมต่อฐานข้อมูลที่ใช้อยู่ สร้างแอปด้วย PollyDB และรวมข้อมูลกับงานดูแลระบบไว้ในพื้นที่ทำงานเดียว</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>สำรวจ Pollybase ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">เอกสาร</a> ·
+  <a href="https://pollybase.com"><strong>สำรวจ Pollybase ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">เอกสาร</a> ·
   <a href="../../CONTRIBUTING.md">ร่วมพัฒนา</a>
 </p>
 
@@ -85,6 +85,6 @@ Pollybase เชื่อมต่อฐานข้อมูล PostgreSQL แ�
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>สำรวจพื้นที่ทำงานของคุณ ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>สำรวจพื้นที่ทำงานของคุณ ↗</strong></a></p>
 
 [ร่วมพัฒนา](../../CONTRIBUTING.md) · [จรรยาบรรณ](../../CODE_OF_CONDUCT.md) · [ความปลอดภัย](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

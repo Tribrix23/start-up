@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>Je databases. Eén beheerlaag.</strong></p>
 <p align="center">Verbind de databases die je al gebruikt. Bouw met PollyDB. Breng je gegevens en beheer samen in één werkruimte.</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>Ontdek Pollybase ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">Documentatie</a> ·
+  <a href="https://pollybase.com"><strong>Ontdek Pollybase ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">Documentatie</a> ·
   <a href="../../CONTRIBUTING.md">Bijdragen</a>
 </p>
 
@@ -85,6 +85,6 @@ Deze vertalingen gelden voor dit README-bestand. Schermafbeeldingen behouden de 
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>Ontdek je werkruimte ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>Ontdek je werkruimte ↗</strong></a></p>
 
 [Bijdragen](../../CONTRIBUTING.md) · [Gedragscode](../../CODE_OF_CONDUCT.md) · [Beveiliging](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

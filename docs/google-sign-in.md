@@ -9,17 +9,17 @@ In [Google Cloud Console](https://console.cloud.google.com/), select or create t
 Create an OAuth client with application type **Web application**. Set the authorized redirect URI to exactly:
 
 ```text
-https://pollybase.vercel.app/api/auth/google/callback
+https://pollybase.com/api/auth/google/callback
 ```
 
 For local development, register a separate URI/client using `http://localhost:3000/api/auth/google/callback`. Keep production and preview redirect URIs explicit. Do not use an EC2 address for the callback: the browser returns to Pollybase's public origin.
 
-Set `PUBLIC_ORIGIN=http://localhost:3000` in the ignored `.env.development.local` file and restart `npm run dev` after changing it. This development-only value takes precedence over `.env.local` when the launcher loads its environment. Keep the production value set to `https://pollybase.vercel.app`. Opening localhost while configuring the Vercel origin causes same-origin write checks to reject sign-in with HTTP 403. Do not disable those checks to work around a configuration mismatch.
+Set `PUBLIC_ORIGIN=http://localhost:3000` in the ignored `.env.development.local` file and restart `npm run dev` after changing it. This development-only value takes precedence over `.env.local` when the launcher loads its environment. Keep the production value set to `https://pollybase.com`. Opening localhost while configuring the production origin causes same-origin write checks to reject sign-in with HTTP 403. Do not disable those checks to work around a configuration mismatch.
 
 Configure these **server-only** variables on the service handling authentication:
 
 ```dotenv
-PUBLIC_ORIGIN=https://pollybase.vercel.app
+PUBLIC_ORIGIN=https://pollybase.com
 GOOGLE_CLIENT_ID=YOUR-WEB-CLIENT-ID.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=YOUR-CLIENT-SECRET
 ```

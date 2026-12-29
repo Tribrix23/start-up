@@ -27,9 +27,9 @@ test('API rejections are JSON and remain uncached while page rejections remain t
 test('the configured origin remains an exact boundary, including in production', () => {
   const previous=process.env.PUBLIC_ORIGIN;
   try {
-    process.env.PUBLIC_ORIGIN='https://pollybase.vercel.app';
+    process.env.PUBLIC_ORIGIN='https://pollybase.com';
     const request=origin=>new Request('http://127.0.0.1:3000/api/auth/google',{method:'POST',headers:{origin}});
-    assert.equal(isCrossOriginWrite(request('https://pollybase.vercel.app')),false);
+    assert.equal(isCrossOriginWrite(request('https://pollybase.com')),false);
     assert.equal(isCrossOriginWrite(request('http://localhost:3000')),true);
     assert.equal(isCrossOriginWrite(request('https://evil.example')),true);
     process.env.PUBLIC_ORIGIN='http://localhost:3000';

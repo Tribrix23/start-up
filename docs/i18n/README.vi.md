@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>Các cơ sở dữ liệu của bạn. Một mặt phẳng điều khiển.</strong></p>
 <p align="center">Kết nối các cơ sở dữ liệu bạn đang dùng. Xây dựng với PollyDB. Tập hợp dữ liệu và hoạt động vận hành trong một không gian làm việc.</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>Khám phá Pollybase ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">Tài liệu</a> ·
+  <a href="https://pollybase.com"><strong>Khám phá Pollybase ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">Tài liệu</a> ·
   <a href="../../CONTRIBUTING.md">Đóng góp</a>
 </p>
 
@@ -85,6 +85,6 @@ Các bản dịch này chỉ áp dụng cho README này. Ảnh chụp màn hình
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>Khám phá không gian làm việc ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>Khám phá không gian làm việc ↗</strong></a></p>
 
 [Đóng góp](../../CONTRIBUTING.md) · [Quy tắc ứng xử](../../CODE_OF_CONDUCT.md) · [Bảo mật](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

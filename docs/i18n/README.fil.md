@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>Ang iyong mga database. Iisang control plane.</strong></p>
 <p align="center">Ikonekta ang mga database na ginagamit mo na. Bumuo gamit ang PollyDB. Pagsamahin ang data at mga operasyon sa iisang workspace.</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>Tuklasin ang Pollybase ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">Dokumentasyon</a> ·
+  <a href="https://pollybase.com"><strong>Tuklasin ang Pollybase ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">Dokumentasyon</a> ·
   <a href="../../CONTRIBUTING.md">Mag-ambag</a>
 </p>
 
@@ -85,6 +85,6 @@ Para sa README na ito ang mga salin. Nananatili sa orihinal na wika ang interfac
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>Tuklasin ang iyong workspace ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>Tuklasin ang iyong workspace ↗</strong></a></p>
 
 [Mag-ambag](../../CONTRIBUTING.md) · [Alituntunin ng Pag-uugali](../../CODE_OF_CONDUCT.md) · [Seguridad](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

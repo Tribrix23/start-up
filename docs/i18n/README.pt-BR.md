@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>Seus bancos de dados. Um só plano de controle.</strong></p>
 <p align="center">Conecte os bancos de dados que você já usa. Desenvolva com PollyDB. Reúna dados e operações em um único espaço de trabalho.</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>Explorar Pollybase ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">Documentação</a> ·
+  <a href="https://pollybase.com"><strong>Explorar Pollybase ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">Documentação</a> ·
   <a href="../../CONTRIBUTING.md">Contribuir</a>
 </p>
 
@@ -85,6 +85,6 @@ Estas traduções abrangem este README. As capturas mantêm o idioma original da
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>Explore seu espaço de trabalho ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>Explore seu espaço de trabalho ↗</strong></a></p>
 
 [Contribuir](../../CONTRIBUTING.md) · [Código de conduta](../../CODE_OF_CONDUCT.md) · [Segurança](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

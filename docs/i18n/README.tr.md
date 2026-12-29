@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>Veritabanlarınız. Tek bir kontrol düzlemi.</strong></p>
 <p align="center">Zaten kullandığınız veritabanlarını bağlayın. PollyDB ile geliştirin. Verilerinizi ve işlemlerinizi tek bir çalışma alanında bir araya getirin.</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>Pollybase’i keşfedin ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">Belgeler</a> ·
+  <a href="https://pollybase.com"><strong>Pollybase’i keşfedin ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">Belgeler</a> ·
   <a href="../../CONTRIBUTING.md">Katkıda bulunun</a>
 </p>
 
@@ -85,6 +85,6 @@ Bu çeviriler bu README dosyasını kapsar. Ekran görüntüleri arayüzün özg
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>Çalışma alanınızı keşfedin ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>Çalışma alanınızı keşfedin ↗</strong></a></p>
 
 [Katkıda bulunun](../../CONTRIBUTING.md) · [Davranış kuralları](../../CODE_OF_CONDUCT.md) · [Güvenlik](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

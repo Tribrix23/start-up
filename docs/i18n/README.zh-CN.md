@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>连接你的数据库，统一管理。</strong></p>
 <p align="center">连接已有数据库，使用PollyDB构建应用，在同一个工作区管理数据与运维。</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>探索Pollybase ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">文档</a> ·
+  <a href="https://pollybase.com"><strong>探索Pollybase ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">文档</a> ·
   <a href="../../CONTRIBUTING.md">参与贡献</a>
 </p>
 
@@ -85,6 +85,6 @@ Pollybase连接PostgreSQL和MongoDB数据库，并为应用提供内置存储。
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>探索你的工作区 ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>探索你的工作区 ↗</strong></a></p>
 
 [参与贡献](../../CONTRIBUTING.md) · [行为准则](../../CODE_OF_CONDUCT.md) · [安全](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

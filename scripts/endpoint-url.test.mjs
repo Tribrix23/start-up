@@ -8,9 +8,9 @@ test('generated endpoints work without wildcard DNS while preserving custom doma
  try{
   delete process.env.PUBLIC_ORIGIN;process.env.NODE_ENV='development';
   delete process.env.CLUSTER_ENDPOINT_DOMAIN;
-  assert.equal(endpointURL(reference,'https://pollybase.vercel.app/api/clusters/id/endpoint'),`https://pollybase.vercel.app/api/gateway/${reference}`);
-  process.env.CLUSTER_ENDPOINT_DOMAIN='pollybase.vercel.app';
-  assert.equal(endpointURL(reference,'https://pollybase.vercel.app/'),`https://pollybase.vercel.app/api/gateway/${reference}`);
+  assert.equal(endpointURL(reference,'https://fixture.vercel.app/api/clusters/id/endpoint'),`https://fixture.vercel.app/api/gateway/${reference}`);
+  process.env.CLUSTER_ENDPOINT_DOMAIN='fixture.vercel.app';
+  assert.equal(endpointURL(reference,'https://fixture.vercel.app/'),`https://fixture.vercel.app/api/gateway/${reference}`);
   process.env.CLUSTER_ENDPOINT_DOMAIN='localhost';
   assert.equal(endpointURL(reference,'http://localhost:3001/'),`http://localhost:3001/api/gateway/${reference}`);
   process.env.CLUSTER_ENDPOINT_DOMAIN='gateway.example.com';
@@ -23,9 +23,9 @@ test('production SDK endpoints use the canonical public origin behind a containe
  const saved={CLUSTER_ENDPOINT_DOMAIN:process.env.CLUSTER_ENDPOINT_DOMAIN,PUBLIC_ORIGIN:process.env.PUBLIC_ORIGIN,NODE_ENV:process.env.NODE_ENV};
  try{
   delete process.env.CLUSTER_ENDPOINT_DOMAIN;
-  process.env.NODE_ENV='production';process.env.PUBLIC_ORIGIN='https://pollybase.vercel.app';
+  process.env.NODE_ENV='production';process.env.PUBLIC_ORIGIN='https://fixture.vercel.app';
   for(const internal of ['http://localhost:3000/api/clusters/id/endpoint','https://localhost:3000/api/clusters/id/endpoint','http://127.0.0.1:3000/','https://api.example.com/']){
-   assert.equal(endpointURL(reference,internal),`https://pollybase.vercel.app/api/gateway/${reference}`);
+   assert.equal(endpointURL(reference,internal),`https://fixture.vercel.app/api/gateway/${reference}`);
   }
   for(const bad of ['https://localhost:3000','http://localhost:3000','https://127.0.0.1','https://[::1]','https://0.0.0.0','https://app.example.com/path','https://user@public.example.com']){
    process.env.PUBLIC_ORIGIN=bad;assert.throws(()=>endpointURL(reference,'https://app.example.com/'));

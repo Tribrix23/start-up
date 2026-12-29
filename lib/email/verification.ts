@@ -10,7 +10,7 @@ type VerificationEmailOptions = {
   privacyUrl?: string;
 };
 
-const siteUrl = "https://pollybase.vercel.app";
+export const siteUrl = "https://pollybase.com";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
