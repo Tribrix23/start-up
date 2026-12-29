@@ -1,6 +1,7 @@
 "use client";
 import {generatedBatches,runGeneratedBatches,batchNotice,type BatchProgress} from '@/lib/clusters/generated-batches';
 import ActionNotice from "./action-notice";
+import {CircleNotch} from "@phosphor-icons/react";
 import {useEffect,useRef,useState} from "react";
 import type {Source} from "@/lib/clusters/explorer";
 import type {TopologyGraph} from "@/lib/clusters/topology";
@@ -98,7 +99,9 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
     <ActionNotice message={error} title="Could not execute SQL"/>
    </fieldset>
    <footer>{busy&&progress&&<button type="button" className={base.edit} disabled={stopping} onClick={()=>{stop.current=true;setStopping(true)}}>{stopping?'Stopping…':'Stop after batch'}</button>}<button type="button" className={base.edit} disabled={busy} onClick={close}>Cancel</button>
-    <button className={base.primary} disabled={busy||!!progress||!preview||!chosen||!node||confirmation!=="RUN"}>{busy?"Executing…":"Confirm and execute"}</button></footer>
+    <button className={base.primary} aria-busy={busy} disabled={busy||!!progress||!preview||!chosen||!node||confirmation!=="RUN"}>
+     {busy?<span className={styles.executing}><CircleNotch size={16} weight="bold" aria-hidden="true"/>Executing…</span>:"Confirm and execute"}
+    </button></footer>
   </form>
  </dialog>;
 }

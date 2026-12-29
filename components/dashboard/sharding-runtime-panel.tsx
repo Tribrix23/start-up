@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from 'react';
+import {copyRateMeter} from '@/lib/clusters/copy-rate';
 import type { RegisteredDatabase } from '@/lib/clusters/database-overview';
 import { shardPolicyWorking } from '@/lib/clusters/topology';
 import {toast} from "@/lib/notifications/toast";
@@ -64,6 +65,7 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
  const [trafficConfirmed,setTrafficConfirmed]=useState(false);
  const [sourceTables,setSourceTables]=useState<ImportTable[]>([]);
  const [sourceTable,setSourceTable]=useState('');
+ const [measurement,setMeasurement]=useState<MigrationSnapshot["measurement"]>();
  const [importStatus,setImportStatus]=useState<ImportStatus|null>(null);
  const [loadingSource,setLoadingSource]=useState(false);
  const mutation=useRef(0);
@@ -72,7 +74,7 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
  const placement=loadedPlacement?.collectionId===runtime?.id?loadedPlacement:null;
  const [storageRefresh,setStorageRefresh]=useState(0);
  function selectTable(id:string){
-  setSelectedCollection(id);setRuntime(collections.find(item=>item.id===id)??null);setImportStatus(null);setPlacement(null);setInspected(null);
+  setMeasurement(undefined);setSelectedCollection(id);setRuntime(collections.find(item=>item.id===id)??null);setImportStatus(null);setPlacement(null);setInspected(null);
  }
  const selectedSource=sourceTables.find(table=>String(table.oid)===sourceTable);
  const postgres=databases.filter(node=>node.adapter!=='mongo');
@@ -81,6 +83,7 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
  const setupIssue=managedPolicy?'This plan includes PollyDB storage that is not isolated yet. Finish provisioning or migrate the legacy partition before activating sharding.':!['hash','range','time'].includes(strategy)?'Choose a supported partition strategy in Topology.':policyNodes.some(id=>!postgres.some(node=>node.id===id))?'Live API sharding requires PostgreSQL databases at both ends of this policy.':'';
  useEffect(()=>{
   const controller=new AbortController();
+  const meter=copyRateMeter();
   let inFlight=false,lastLoaded=0,pollDelay=10000;
   async function load(){
    if(inFlight||controller.signal.aborted||mutation.current%2||Date.now()-lastLoaded<pollDelay)return;lastLoaded=Date.now();
@@ -94,7 +97,13 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
     const found:Runtime|null=options.find(item=>item.id===selectedCollection)??options[0]??null;
     let imported:ImportStatus|null=null;
     if(found){const state=await fetch(`/api/clusters/${clusterId}/sharding/${found.id}/import`,{cache:'no-store',signal});if(!state.ok)throw Error('Could not load collection import status.');imported=(await state.json()).import;}
-    if(!controller.signal.aborted&&revision===mutation.current){setTableAllowance(data.tableAllowance);setCollections(options);setImportStatus(imported);setRuntime(found);onStatus(policyId,runtimeState(found,imported),runtimeProgress(found,imported));pollDelay=options.some(shardPolicyWorking)||imported&&!['succeeded','failed','needs_review'].includes(imported.state)?2000:10000;setLoaded(true);setError('');}
+    if(!controller.signal.aborted&&revision===mutation.current){setTableAllowance(data.tableAllowance);setCollections(options);setImportStatus(imported);setRuntime(found);
+     const snapshot=runtimeProgress(found,imported);
+     const key=snapshot?.state==='running'&&snapshot.phase==='copying'?JSON.stringify([found?.id,snapshot.id,snapshot.schema,snapshot.table,snapshot.retryCount]):'';
+     const reading=meter(key,snapshot?.imported??0,performance.now());
+     setMeasurement(reading);
+     onStatus(policyId,runtimeState(found,imported),snapshot&&{...snapshot,measurement:reading});
+     pollDelay=options.some(shardPolicyWorking)||imported&&!['succeeded','failed','needs_review'].includes(imported.state)?2000:10000;setLoaded(true);setError('');}
    }catch(reason){if(!controller.signal.aborted&&revision===mutation.current)setError((reason as Error).message);}finally{inFlight=false;}
   }
   void load();const interval=setInterval(()=>{if(document.visibilityState==='visible')void load();},2000);const resume=()=>{lastLoaded=0;void load()};window.addEventListener('focus',resume);return()=>{controller.abort();clearInterval(interval);window.removeEventListener('focus',resume);};
@@ -132,7 +141,8 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
   return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);window.removeEventListener('focus',resume);};
  },[clusterId,runtime?.id,runtime?.generation,importStatus?.state,storageRefresh]);
  const migrating=runtime?.groupState==='migrating'||runtime?.groupState==='queued'||!!importStatus&&importStatus.state!=='succeeded';
- const progress=runtimeProgress(runtime,importStatus);
+ const currentProgress=runtimeProgress(runtime,importStatus);
+ const progress=currentProgress&&{...currentProgress,measurement};
  const initializingOnline=migrating&&runtime?.table?.online;
  const onlineStatus=runtime?.groupError?runtime.groupError+' Retrying automatically.':progress?.phase==='activating'?'Switching to verified shards. Requests can wait or time out until activation finishes.':runtime?.table?.reusingPlacement?'The source stays live while Pollybase checks retained rows and updates shard assignments for the selected databases.':'Reads and writes use the original table while Pollybase prepares private copies.';
  const rebalancing=!!runtime?.movingBuckets;

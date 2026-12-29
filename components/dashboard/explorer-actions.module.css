@@ -52,6 +52,10 @@
 @media(prefers-reduced-motion:reduce){.cell{animation:none}}
 
 .popup footer button {transition:background .15s,color .15s; }
+.executing { display:inline-flex; align-items:center; gap:6px; vertical-align:middle; white-space:nowrap; cursor:progress; }
+.executing svg { flex:none; animation:sqlSpin .85s linear infinite; }
+@keyframes sqlSpin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .executing svg { animation:none; } }
 .popup footer button:last-child:not(.danger):not(:disabled) {color:#fff;background:#4f46e5;border:1px solid #4f46e5;}
 .popup footer button:last-child:not(.danger):not(:disabled):hover {color:#fff;background:#4338ca;}
 .popup footer button:disabled {color:var(--muted);background:var(--shade);border:1px solid var(--line);opacity:1;cursor:not-allowed;}
