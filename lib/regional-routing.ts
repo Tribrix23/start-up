@@ -5,14 +5,14 @@ const uuid = '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
 const gateway = /^\/api\/gateway\/(pb-[a-f0-9]{32})(?:\/[a-zA-Z0-9_-]{1,100}){0,5}\/?$/;
 const cluster = new RegExp('^/api/clusters/('+uuid+')/(?:gateway(?:/[a-zA-Z0-9_-]{1,200}){0,5}|databases/'+uuid+'/explore|managed-databases/'+uuid+'/records(?:/[a-zA-Z0-9_-]{1,200})?|sharding/'+uuid+'/(?:query|records(?:/[a-zA-Z0-9_-]{1,200})?))/?$');
 
-// Older cluster UUIDs predate embedded placement. Only migrated clusters
-// have a full local control database. Keep account operations centralized.
-const migratedClusters = new Map([
+// Preserve offline routing for endpoints issued before region-aware IDs.
+// Unknown legacy IDs use the authenticated directory. New clusters need no entry.
+const legacyPlacement = new Map([
   ['e1ad77edd5638ae11b4970c13afb4c7013b093d1e40f40c449233c4a961a9a32', 'ap-southeast-1'],
   ['e8d15e73af827165c96358eb0ade1228fb9e734cfdcbf6ffda5740dbd2056c3b', 'ap-southeast-1'],
 ]);
 const partition = new RegExp('^/api/clusters/('+uuid+')/managed-databases/?$');
-const workspace = new RegExp('^/api/clusters/('+uuid+')/(?:databases|topology|sharding|sql-sharding|automations|cron|cascades|queries|logs|events|monitoring|alerts)(?:/[a-zA-Z0-9_-]{1,200}){0,5}/?$');
+const workspace = new RegExp('^/api/clusters/('+uuid+')/(?:databases|topology|sharding|sql-sharding|automations|cron|cascades|queries|logs|events|monitoring|alerts|replication|operations|backups)(?:/[a-zA-Z0-9_-]{1,200}){0,5}/?$');
 
 type Target = {origin:string; key:string};
 type Placement = {region:string; id:string};
@@ -52,26 +52,19 @@ export async function resolveDataRoute(path:string, lookup:(path:string)=>Promis
   const id = ref.startsWith('pb-')
     ? ref.slice(3).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
     : ref;
-  const migrated = migratedClusters.get(createHash('sha256').update(id).digest('hex'));
-  if (!data && !migrated) return;
   const targets = destinations(raw || '{}');
-  const pins = JSON.parse(process.env.POLLYBASE_CLUSTER_REGIONS || '{}');
-  if (!pins || typeof pins !== 'object' || Array.isArray(pins)) throw Error('Invalid regional placement');
-  const pinned = Object.hasOwn(pins, id) ? pins[id] : migrated;
-  if (migrated && pinned !== migrated) throw Error('Conflicting regional placement');
-  const regional = id[14] === '8';
-  if (regional || pinned !== undefined) {
-    const matches = [...targets.keys()].filter(region => regional
-      ? createHash('sha256').update(region).digest('hex').slice(0,8) === id.slice(0,8)
-      : region === pinned);
-    if (matches.length !== 1 || (pinned !== undefined && pinned !== matches[0]))
+  const legacy = id[14] !== '8' && legacyPlacement.get(createHash('sha256').update(id).digest('hex'));
+  if (id[14] === '8' || legacy) {
+    const matches = [...targets.keys()].filter(region => legacy ? legacy === region :
+      createHash('sha256').update(region).digest('hex').slice(0,8) === id.slice(0,8));
+    if (matches.length !== 1)
       throw Error('Missing or ambiguous regional API');
     const region = matches[0];
     const canonical = ref.startsWith('pb-')
       ? path.replace('/api/gateway/'+ref, '/api/clusters/'+id+'/gateway') : path;
     return {target:targets.get(region)!, path:canonical, region, missing:false as const};
   }
-  if (!targets.size) return;
+  if (!targets.size && process.env.VERCEL !== '1') return;
   const cacheKey = process.env.POLLYBASE_API_ORIGIN + '/' + ref;
   const hit = cache.get(cacheKey);
   let placement:Placement;
@@ -90,7 +83,10 @@ export async function resolveDataRoute(path:string, lookup:(path:string)=>Promis
     cache.set(cacheKey, {value:placement, until:Date.now()+30000});
   }
   const target = targets.get(placement.region);
-  if (!target) return;
+  if (!target) {
+    if (placement.region === 'ap-northeast-1') return;
+    throw Error('Missing regional API');
+  }
   const canonical = ref.startsWith('pb-')
     ? path.replace('/api/gateway/'+ref, '/api/clusters/'+placement.id+'/gateway') : path;
   return {target, path:canonical, region:placement.region, missing:false as const};

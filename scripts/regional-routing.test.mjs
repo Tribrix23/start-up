@@ -31,9 +31,7 @@ test('cold Singapore SDK and session requests never call Tokyo, even when direct
  for (const p of [path,'/api/clusters/'+routed+'/databases/'+id+'/explore','/api/clusters/'+routed+'/gateway/v1/query']){
    assert.equal((await relayApi(p,request(p))).status,200);
  }
- t.after(()=>{delete process.env.POLLYBASE_CLUSTER_REGIONS});
- process.env.POLLYBASE_CLUSTER_REGIONS=JSON.stringify({[id]:region});
- assert.equal((await relayApi(canonical+'/managed-databases/'+id+'/records',request(path))).status,200);
+ assert.equal((await relayApi('/api/clusters/'+routed+'/managed-databases/'+id+'/records',request(path))).status,200);
  delete process.env.POLLYBASE_REGIONAL_APIS;
  assert.equal((await relayApi(path,request(path))).status,503);
  assert.deepEqual(seen,[local,local,local,local]);
@@ -91,8 +89,7 @@ test('reject untrusted targets and misconfigured keys before sending any data',a
 });
 
 test('full regional workspace routes use a verified local origin and keep accounts central',async t=>{
- const migrated=process.env.TEST_MIGRATED_CLUSTER;
- if (!migrated) return t.skip('Supply a migrated cluster UUID to verify deployment placement');
+ const migrated='c35f9f00-1234-8234-9234-123456789abc';
  const root='/api/clusters/'+migrated;
  const seen=[];
  t.mock.method(globalThis,'fetch',async(url,o)=>{
@@ -100,19 +97,18 @@ test('full regional workspace routes use a verified local origin and keep accoun
    assert.equal(o.headers.get('x-pollybase-bridge'),url.origin===local?key:'f'.repeat(64));
    return Response.json({ok:true},{headers:{'x-pollybase-api-region':region}});
  });
- for(const suffix of ['/databases','/topology?includeLocks=1','/sharding/groups','/sharding/sources','/sql-sharding','/databases/'+id+'/explore','/keys','/settings']){
+ for(const suffix of ['/databases','/topology?includeLocks=1','/sharding/groups','/sharding/sources','/replication','/backups','/operations','/sql-sharding','/databases/'+id+'/explore','/keys','/settings']){
    const path=root+suffix;
    assert.equal((await relayApi(path,request(path))).status,200);
  }
- assert.deepEqual(seen,[local,local,local,local,local,local,central,central]);
+ assert.deepEqual(seen,[local,local,local,local,local,local,local,local,local,central,central]);
  delete process.env.POLLYBASE_REGIONAL_APIS;
  assert.equal((await relayApi(root+'/topology',request(root))).status,503);
- assert.equal(seen.length,8);
+ assert.equal(seen.length,11);
 });
 
 test('migrated partition uses one quota reservation and retries only regional provisioning',async t=>{
- const cid=process.env.TEST_MIGRATED_CLUSTER;
- if(!cid)return t.skip('Supply a migrated cluster UUID');
+ const cid='c35f9f00-1234-8234-9234-123456789abc';
  const path='/api/clusters/'+cid+'/managed-databases';
  const seen=[];
  const headers={'x-pollybase-api-region':region};
@@ -135,8 +131,7 @@ test('migrated partition uses one quota reservation and retries only regional pr
  assert.deepEqual(seen,[[local,'GET'],[central,'POST'],[central,'GET'],[local,'POST'],[local,'POST']]);
 });
 test('unavailable regional inventory cannot reserve quota',async t=>{
- const cid=process.env.TEST_MIGRATED_CLUSTER;
- if(!cid)return t.skip('Supply a migrated cluster UUID');
+ const cid='c35f9f00-1234-8234-9234-123456789abc';
  const path='/api/clusters/'+cid+'/managed-databases';
  const seen=[];
  t.mock.method(globalThis,'fetch',async(url,o)=>{
@@ -148,8 +143,7 @@ test('unavailable regional inventory cannot reserve quota',async t=>{
 });
 
 test('account quota refusal never writes to Singapore',async t=>{
- const cid=process.env.TEST_MIGRATED_CLUSTER;
- if(!cid)return t.skip('Supply a migrated cluster UUID');
+ const cid='c35f9f00-1234-8234-9234-123456789abc';
  const path='/api/clusters/'+cid+'/managed-databases';
  const seen=[];
  t.mock.method(globalThis,'fetch',async(url,o)=>{
@@ -163,9 +157,11 @@ test('account quota refusal never writes to Singapore',async t=>{
  assert.deepEqual(seen,[[local,'GET'],[central,'POST']]);
 });
 test('Tokyo creation stays on the existing API and ignores spoofed reservation headers',async t=>{
- const path=canonical+'/managed-databases';
+ const tokyo='aaaaaaaa-1234-4234-9234-123456789abc';
+ const path='/api/clusters/'+tokyo+'/managed-databases';
  const seen=[];
  t.mock.method(globalThis,'fetch',async(url,o)=>{
+  if(url.pathname==='/api/ssr/data-route')return Response.json({id:tokyo,region:'ap-northeast-1'});
   seen.push([url.origin,o.method,o.headers.has('x-pollybase-reservation')]);
   return Response.json({state:'provisioning'},{status:201});
  });
@@ -180,4 +176,36 @@ test('regional readiness requires the correct isolated database',async()=>{
  for(const [delta,state] of [[{},'ready'],[{region:'ap-northeast-1'},'failed'],[{id:'other'},'pending'],[{pollydbIsolation:'queued'},'pending'],[{pollydbIsolation:'shared'},'pending'],[{pollydbIsolation:'failed'},'failed']]){
   assert.equal(partitionState([{...db,...delta}],id,region,true),state);
  }
+});
+
+test('legacy regional workspace uses directory placement without a cluster allowlist',async t=>{
+ const cid='dddddddd-1234-4234-9234-123456789abc';
+ const path='/api/clusters/'+cid+'/topology';
+ const seen=[];
+ t.mock.method(globalThis,'fetch',async(url,o)=>{
+   seen.push(url.origin);
+   if(url.origin===central){
+     assert.equal(o.method,'GET');
+     assert.equal(o.headers.has('authorization'),false);
+     return Response.json({id:cid,region});
+   }
+   return Response.json({ok:true},{headers:{'x-pollybase-api-region':region}});
+ });
+ assert.equal((await relayApi(path,request(path))).status,200);
+ assert.deepEqual(seen,[central,local]);
+});
+
+test('new Singapore workspace waits for permission sync without repeating creation',async t=>{
+ const cid='c35f9f00-0000-8000-8000-000000000001';
+ const seen=[];
+ t.mock.method(globalThis,'fetch',async(url,o)=>{
+   seen.push([url.origin,o.method]);
+   if (url.origin===central) return Response.json({cluster:{id:cid,region}},{status:201});
+   assert.equal(url.pathname,'/api/clusters/'+cid+'/managed-databases');
+   return Response.json({}, {status:seen.length===2?404:200,headers:{'x-pollybase-api-region':region}});
+ });
+ const res=await relayApi('/api/clusters',request('/api/clusters'));
+ assert.equal(res.status,201);
+ assert.equal((await res.json()).cluster.id,cid);
+ assert.deepEqual(seen,[[central,'POST'],[local,'GET'],[local,'GET']]);
 });

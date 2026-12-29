@@ -107,6 +107,24 @@ async function provisionPartition(path:string, request:Request, target:{origin:s
   return pending();
 }
 
+// Wait for the local authorization snapshot before opening the new workspace.
+// Never replay a successful cluster creation if a readiness probe fails.
+async function waitForWorkspace(response:Response, request:Request) {
+  const {cluster} = await response.clone().json();
+  if (typeof cluster?.id !== 'string' || cluster.id[14] !== '8') return;
+  const route = await resolveDataRoute('/api/clusters/'+cluster.id+'/managed-databases',p=>callApi(p,new Headers()));
+  if (!route || route.missing || route.region !== cluster.region) return;
+  const signal = AbortSignal.any([request.signal,AbortSignal.timeout(8500)]);
+  const read = new Request(request.url,{headers:request.headers,signal});
+  for (let attempt=0;attempt<12 && !signal.aborted;attempt++) {
+    const probe=await sendApi(route.path,read.headers,read,route.target.origin,route.target.key);
+    await probe.body?.cancel();
+    if (probe.headers.get('x-pollybase-api-region') !== route.region || probe.ok ||
+        ![401,403,404,503].includes(probe.status)) return;
+    await new Promise(resolve=>setTimeout(resolve,600));
+  }
+}
+
 export async function relayApi(path:string, request:Request) {
   try {
     const route = await resolveDataRoute(path, p => callApi(p,new Headers()));
@@ -122,6 +140,9 @@ export async function relayApi(path:string, request:Request) {
     const response = route
       ? await sendApi(route.path,request.headers,request,route.target.origin,route.target.key)
       : await callApi(path,request.headers,request);
+    if (path === '/api/clusters' && request.method === 'POST' && response.status === 201) {
+      await waitForWorkspace(response, request).catch(()=>undefined);
+    }
     if (route && (response.headers.get('x-pollybase-api-region') !== route.region || response.status >= 300 && response.status < 400)) {
       await response.body?.cancel();
       throw Error('Regional gateway mismatch');
