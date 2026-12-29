@@ -109,3 +109,75 @@ test('full regional workspace routes use a verified local origin and keep accoun
  assert.equal((await relayApi(root+'/topology',request(root))).status,503);
  assert.equal(seen.length,8);
 });
+
+test('migrated partition uses one quota reservation and retries only regional provisioning',async t=>{
+ const cid=process.env.TEST_MIGRATED_CLUSTER;
+ if(!cid)return t.skip('Supply a migrated cluster UUID');
+ const path='/api/clusters/'+cid+'/managed-databases';
+ const seen=[];
+ const headers={'x-pollybase-api-region':region};
+ t.mock.method(globalThis,'fetch',async(url,o)=>{
+  seen.push([url.origin,o.method]);
+  if(url.origin===central){
+   assert.equal(o.headers.has('x-pollybase-reservation'),false);
+   return Response.json(o.method==='POST'?{id,state:'ready'}:{region,databases:[{id,name:'third',capacityBytes:612000000,state:'ready'}]});
+  }
+  if(o.method==='GET')return Response.json({region,configured:true},{headers});
+  assert.equal(o.headers.get('x-pollybase-reservation'),id);
+  assert.deepEqual(await new Response(o.body).json(),{name:'third',capacityBytes:612000000});
+  if(seen.length===4)throw Error('lost response');
+  return Response.json({id,state:'provisioning'},{headers});
+ });
+ const req=request(path);
+ req.headers.set('x-pollybase-reservation','forged');
+ const res=await relayApi(path,req);
+ assert.equal(res.status,200);
+ assert.deepEqual(seen,[[local,'GET'],[central,'POST'],[central,'GET'],[local,'POST'],[local,'POST']]);
+});
+test('unavailable regional inventory cannot reserve quota',async t=>{
+ const cid=process.env.TEST_MIGRATED_CLUSTER;
+ if(!cid)return t.skip('Supply a migrated cluster UUID');
+ const path='/api/clusters/'+cid+'/managed-databases';
+ const seen=[];
+ t.mock.method(globalThis,'fetch',async(url,o)=>{
+  seen.push([url.origin,o.method]);
+  return new Response(null,{status:503});
+ });
+ assert.equal((await relayApi(path,request(path))).status,503);
+ assert.deepEqual(seen,[[local,'GET']]);
+});
+
+test('account quota refusal never writes to Singapore',async t=>{
+ const cid=process.env.TEST_MIGRATED_CLUSTER;
+ if(!cid)return t.skip('Supply a migrated cluster UUID');
+ const path='/api/clusters/'+cid+'/managed-databases';
+ const seen=[];
+ t.mock.method(globalThis,'fetch',async(url,o)=>{
+  seen.push([url.origin,o.method]);
+  return url.origin===local
+    ? Response.json({region,configured:true},{headers:{'x-pollybase-api-region':region}})
+    : Response.json({error:'Quota reached'},{status:409});
+ });
+ const response=await relayApi(path,request(path));
+ assert.equal(response.status,409);
+ assert.deepEqual(seen,[[local,'GET'],[central,'POST']]);
+});
+test('Tokyo creation stays on the existing API and ignores spoofed reservation headers',async t=>{
+ const path=canonical+'/managed-databases';
+ const seen=[];
+ t.mock.method(globalThis,'fetch',async(url,o)=>{
+  seen.push([url.origin,o.method,o.headers.has('x-pollybase-reservation')]);
+  return Response.json({state:'provisioning'},{status:201});
+ });
+ const req=request(path);
+ req.headers.set('x-pollybase-reservation',id);
+ assert.equal((await relayApi(path,req)).status,201);
+ assert.deepEqual(seen,[[central,'POST',false]]);
+});
+test('regional readiness requires the correct isolated database',async()=>{
+ const {partitionState}=await import('../lib/clusters/partition-state.ts');
+ const db={region,id,adapter:'pollybase',pollydbIsolation:'ready'};
+ for(const [delta,state] of [[{},'ready'],[{region:'ap-northeast-1'},'failed'],[{id:'other'},'pending'],[{pollydbIsolation:'queued'},'pending'],[{pollydbIsolation:'shared'},'pending'],[{pollydbIsolation:'failed'},'failed']]){
+  assert.equal(partitionState([{...db,...delta}],id,region,true),state);
+ }
+});

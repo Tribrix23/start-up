@@ -10,6 +10,7 @@ const cluster = new RegExp('^/api/clusters/('+uuid+')/(?:gateway(?:/[a-zA-Z0-9_-
 const migratedClusters = new Map([
   ['e8d15e73af827165c96358eb0ade1228fb9e734cfdcbf6ffda5740dbd2056c3b', 'ap-southeast-1'],
 ]);
+const partition = new RegExp('^/api/clusters/('+uuid+')/managed-databases/?$');
 const workspace = new RegExp('^/api/clusters/('+uuid+')/(?:databases|topology|sharding|sql-sharding|automations|cron|cascades|queries|logs|events|monitoring|alerts)(?:/[a-zA-Z0-9_-]{1,200}){0,5}/?$');
 
 type Target = {origin:string; key:string};
@@ -43,7 +44,8 @@ function destinations(raw:string) {
 export async function resolveDataRoute(path:string, lookup:(path:string)=>Promise<Response>) {
   const raw = process.env.POLLYBASE_REGIONAL_APIS;
   const data = dataTarget(path);
-  const ref = data ?? workspace.exec(path.split('?')[0])?.[1];
+  const name = path.split('?')[0];
+  const ref = data ?? partition.exec(name)?.[1] ?? workspace.exec(name)?.[1];
   if (!ref) return;
 
   const id = ref.startsWith('pb-')
