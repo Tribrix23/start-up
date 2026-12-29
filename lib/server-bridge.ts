@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import { resolveDataRoute } from './regional-routing.ts';
+import { developmentBridge, developmentCookie, developmentLocation } from './development-bridge.ts';
 
 export const frontend = () => process.env.POLLYBASE_ROLE === 'frontend';
 export const apiServer = () => process.env.POLLYBASE_ROLE === 'api';
@@ -36,6 +37,11 @@ function sendApi(path:string, source:Headers, request:Request|undefined, origin:
   if (url.origin !== origin || !url.pathname.startsWith('/api/') || url.username || url.password)
     throw new Error('Invalid API path');
   const headers = new Headers({[authHeader]:bridgeKey});
+  const development = developmentBridge();
+  if (development && request && !['GET','HEAD','OPTIONS'].includes(request.method) &&
+      (source.get('origin') !== development.local.origin || source.get('sec-fetch-site') === 'cross-site')) {
+    throw Error('Invalid local request origin');
+  }
   // Incoming client headers cannot set the reservation ID.
   if (reservation) headers.set('x-pollybase-reservation',reservation);
   if (!request) headers.set('x-pollybase-render','1');
@@ -45,6 +51,7 @@ function sendApi(path:string, source:Headers, request:Request|undefined, origin:
     if (value !== null) headers.set(name,value);
   }
   const ip = process.env.VERCEL === '1' && source.get('x-vercel-forwarded-for');
+  if (development && headers.has('origin')) headers.set('origin', development.target.origin);
   if (ip && isIP(ip)) headers.set(clientHeader, ip);
   const timeout = AbortSignal.timeout(85000);
   return fetch(url, {
@@ -122,9 +129,9 @@ export async function relayApi(path:string, request:Request) {
     const headers = new Headers({'cache-control':'private, no-store','x-content-type-options':'nosniff'});
     for (const name of ['content-type','content-disposition','location','retry-after','etag','x-pollybase-route','x-pollybase-api-region','x-pollybase-request-id','www-authenticate']) {
       const value = response.headers.get(name);
-      if (value !== null) headers.set(name,value);
+      if (value !== null) headers.set(name,name === 'location' ? developmentLocation(value) : value);
     }
-    if (!route) for (const cookie of response.headers.getSetCookie()) headers.append('set-cookie',cookie);
+    if (!route) for (const cookie of response.headers.getSetCookie()) headers.append('set-cookie',developmentCookie(cookie));
     return new Response(response.body,{status:response.status,headers});
   } catch {
     return Response.json({error:'Pollybase API unavailable.'},{status:503,headers:{'cache-control':'no-store'}});
