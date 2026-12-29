@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import { resolveDataRoute } from './regional-routing.ts';
-import { developmentBridge, developmentCookie, developmentLocation } from './development-bridge.ts';
+import { developmentBridge, developmentCookie, developmentLocation, developmentRequestCookies } from './development-bridge.ts';
 
 export const frontend = () => process.env.POLLYBASE_ROLE === 'frontend';
 export const apiServer = () => process.env.POLLYBASE_ROLE === 'api';
@@ -48,7 +48,8 @@ function sendApi(path:string, source:Headers, request:Request|undefined, origin:
   for (const name of ['cookie','user-agent','sec-ch-ua-model','sec-ch-ua-platform-version',
     ...(request ? ['origin','sec-fetch-site','authorization','content-type','accept','idempotency-key','if-match'] : [])]) {
     const value = source.get(name);
-    if (value !== null) headers.set(name,value);
+    if (value !== null) headers.set(name, name === 'cookie' && development
+      ? developmentRequestCookies(value) : value);
   }
   const ip = process.env.VERCEL === '1' && source.get('x-vercel-forwarded-for');
   if (development && headers.has('origin')) headers.set('origin', development.target.origin);
