@@ -73,7 +73,15 @@ export default function FeatureFilm({ kind, activeRef, children }: Props) {
       }
     }, { signal, once: true });
 
-    const timeout = window.setTimeout(finish, 18000);
+    // Allow slow downloads and buffering while playback is still advancing.
+    let timeout: number;
+    const resetTimeout = () => {
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(finish, 18000);
+    };
+    resetTimeout();
+    video.addEventListener("playing", resetTimeout, { signal });
+    video.addEventListener("timeupdate", resetTimeout, { signal });
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) finish();
     });
