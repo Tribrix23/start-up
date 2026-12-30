@@ -138,8 +138,13 @@ export function ReaderLayout({
         <DocsSidebar mobile current={current} />
         <Outline entries={entries} active={active} />
         <ClusterLink />
-        <ExplainWithChatGPT key={current} current={current} getText={pageText} />
+        <div className={s.desktopExplain}>
+          <ExplainWithChatGPT key={current} current={current} getText={pageText} />
+        </div>
       </aside>
+      <div className={s.mobileExplain}>
+        <ExplainWithChatGPT key={`${current}-mobile`} current={current} getText={pageText} />
+      </div>
     </main>
   );
 }

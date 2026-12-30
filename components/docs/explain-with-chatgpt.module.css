@@ -65,6 +65,15 @@
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+@media (max-width: 880px) {
+  .explain {
+    margin-top: 0;
+    padding-bottom: 0;
+  }
+  .primary {
+    min-height: 44px;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .primary svg {
     transition: transform 0.2s ease;

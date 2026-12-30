@@ -14,6 +14,7 @@
 .total {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 9px 14px;
   font-weight: 525;
@@ -143,10 +144,11 @@
 @container (max-width:420px) {
   .controls {
     padding: 7px;
-    gap: 1px;
+    gap: 3px;
   }
   .controls button {
-    padding: 5px 7px;
+    min-height: 36px;
+    padding: 6px 8px;
     font-size: 12px;
   }
   .capacity,
