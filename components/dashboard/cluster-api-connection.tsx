@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "./workspace-link";
@@ -14,7 +15,7 @@ export default function ClusterApiConnection({ clusterId, keysHref, policiesHref
   const endpoint = savedEndpoint.clusterId === clusterId ? savedEndpoint.url : '';
   useEffect(()=>{
     const controller=new AbortController();
-    fetch('/api/clusters/'+encodeURIComponent(clusterId)+'/endpoint',{cache:'no-store',signal:controller.signal}).then(async response=>{
+    dashboardFetch('/api/clusters/'+encodeURIComponent(clusterId)+'/endpoint',{cache:'no-store',signal:controller.signal}).then(async response=>{
       if(!response.ok)throw new Error('Could not load the cluster endpoint.');
       const result=await response.json();setSavedEndpoint({clusterId,url:result.endpoint});setError('');
     }).catch(error=>{if(error.name!=='AbortError')setError(error.message);});

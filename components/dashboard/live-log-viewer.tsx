@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {memo,useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {ArrowClockwise,ArrowDown,BookmarkSimple,CaretRight,Check,Clock,Copy,DownloadSimple,Funnel,MagnifyingGlass,Pause,Play,Receipt,Trash,X} from '@phosphor-icons/react';
@@ -91,7 +92,7 @@ export default function LiveLogViewer({clusterId}:{clusterId:string}){
   try{
    const query=logQuery(applied,Date.now(),mode==='older'?cursor.current??undefined:undefined);
    if(mode==='older'&&queryWindow.current){query.set('from',queryWindow.current.from);query.set('to',queryWindow.current.to)}
-   const response=await fetch(`/api/clusters/${clusterId}/logs?${query}`,{cache:'no-store',signal:AbortSignal.any([request.signal,AbortSignal.timeout(12000)])});
+   const response=await dashboardFetch(`/api/clusters/${clusterId}/logs?${query}`,{cache:'no-store',signal:AbortSignal.any([request.signal,AbortSignal.timeout(12000)])});
    const data=await response.json();if(!response.ok)throw Error(data.error??'Logs are temporarily unavailable.');
    if(!Array.isArray(data.entries)||!Array.isArray(data.histogram)||!Array.isArray(data.sources))throw Error('The logs service returned an invalid response.');
    if(version!==generation.current||request.signal.aborted)return;

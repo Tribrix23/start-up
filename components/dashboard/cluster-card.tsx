@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { DotsThree, TreeStructure } from '@phosphor-icons/react';
@@ -55,7 +56,7 @@ export default function ClusterCard({cluster,userId,onDelete,databaseCount}:{clu
     if(!cluster.id||busy||confirmation!==cluster.name)return;
     setBusy(true);setError('');
     try{
-      const response=await fetch(`/api/clusters/${cluster.id}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});
+      const response=await dashboardFetch(`/api/clusters/${cluster.id}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});
       const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not delete cluster.');
       await closePopup();onDelete(cluster.id);
     }catch(e){setError(e instanceof Error?e.message:'Could not delete cluster.');}

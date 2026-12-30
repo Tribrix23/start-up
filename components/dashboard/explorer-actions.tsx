@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {type TopologyGraph} from "@/lib/clusters/topology";
@@ -31,7 +32,7 @@ function Popup({title,busy,close,children}:{title:string;busy:boolean;close:()=>
 }
 
 async function write(cluster:string,id:string,method:string,body:object){
-  const response=await fetch("/api/clusters/"+cluster+"/databases/"+id+"/explore",{
+  const response=await dashboardFetch("/api/clusters/"+cluster+"/databases/"+id+"/explore",{
     method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(method==="PATCH"?85000:20000)
   });
   const data=await response.json();
@@ -85,7 +86,7 @@ export function AddColumn({loading=false,loadError,editing,initial,group,cluster
   const [graph,setGraph]=useState<TopologyGraph|null>(null);
   useEffect(()=>{
     const ctrl=new AbortController();
-    fetch("/api/clusters/"+cluster+"/topology",{signal:ctrl.signal,cache:"no-store"}).then(async r=>{
+    dashboardFetch("/api/clusters/"+cluster+"/topology",{signal:ctrl.signal,cache:"no-store"}).then(async r=>{
       if(!r.ok) throw Error("Could not load policies.");
       setGraph(await r.json());
     }).catch(()=>{if(!ctrl.signal.aborted)setError("Could not load policies. Reopen to retry.")});
@@ -232,7 +233,7 @@ export function EditColumn(props:Omit<Parameters<typeof AddColumn>[0],"initial"|
  const [options,setOptions]=useState<ColumnOptions|null>(null),[error,setError]=useState("");
  useEffect(()=>{
   const ctrl=new AbortController();
-  fetch("/api/clusters/"+props.cluster+"/databases/"+props.group.sources[0].id+"/explore",{
+  dashboardFetch("/api/clusters/"+props.cluster+"/databases/"+props.group.sources[0].id+"/explore",{
    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({schema:props.group.schema,table:props.group.name,describe:props.column}),signal:ctrl.signal
   }).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error||"Could not load column");setOptions(data)}).catch(e=>{if(!ctrl.signal.aborted)setError(e.message)});
   return ()=>ctrl.abort();

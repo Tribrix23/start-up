@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import Link from "./workspace-link";
 import { useEffect, useId, useRef, useState } from "react";
@@ -351,7 +352,7 @@ function Runner({refresh,notify,cluster,databases,databasesHref,initial,table}:O
   const [loadedQueries,setLoadedQueries]=useState(false);
   useEffect(()=>{
     const ctrl=new AbortController();
-    fetch('/api/clusters/'+cluster+'/queries',{signal:ctrl.signal,cache:'no-store'}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error);return data as {id:string;name:string;sql:string}[]}).then(data=>{
+    dashboardFetch('/api/clusters/'+cluster+'/queries',{signal:ctrl.signal,cache:'no-store'}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error);return data as {id:string;name:string;sql:string}[]}).then(data=>{
       if(ctrl.signal.aborted)return;
       const saved=data.map(q=>({id:nextQuery.current++,savedId:q.id,name:q.name,sql:q.sql,savedSQL:q.sql}));
       setQueries(list=>list.length===1&&list[0].sql===null&&saved.length?saved:[...list,...saved]);
@@ -384,14 +385,14 @@ function Runner({refresh,notify,cluster,databases,databasesHref,initial,table}:O
     if(saving||!loadedQueries||!sql.trim())return;
     const query=currentQuery, text=sql, savedId=query.savedId??crypto.randomUUID();
     setSaving(true);setSaveStatus('Saving…');
-    try{const response=await fetch('/api/clusters/'+cluster+'/queries',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:savedId,name:sqlQueryName(text),sql:text})});const data=await response.json();if(!response.ok)throw Error(data.error);
+    try{const response=await dashboardFetch('/api/clusters/'+cluster+'/queries',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:savedId,name:sqlQueryName(text),sql:text})});const data=await response.json();if(!response.ok)throw Error(data.error);
       setQueries(list=>list.map(q=>q.id===query.id?{...q,sql:q.sql??text,name:q.sql===null?sqlQueryName(text):q.name,savedId,savedSQL:text}:q));setSaveStatus('Saved');
     }catch(e){setSaveStatus((e as Error).message||'Could not save query.')}finally{setSaving(false)}
   }
   async function deleteQuery(){
     const query=queries.find(q=>q.id===deleting);if(!query||saving)return;
     setSaving(true);
-    try{if(query.savedId){const response=await fetch('/api/clusters/'+cluster+'/queries',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:query.savedId})});if(!response.ok){const data=await response.json();throw Error(data.error)}}
+    try{if(query.savedId){const response=await dashboardFetch('/api/clusters/'+cluster+'/queries',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:query.savedId})});if(!response.ok){const data=await response.json();throw Error(data.error)}}
       const remaining=queries.filter(q=>q.id!==query.id);
       if(!remaining.length)remaining.push({id:nextQuery.current++,sql:'',name:'Query 1'});
       setQueries(remaining);if(activeQuery===query.id){request.current?.abort();setBusy(false);setActiveQuery(remaining[0].id)}setDeleting(null);setSaveStatus('Query deleted');

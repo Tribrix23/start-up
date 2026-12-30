@@ -1,11 +1,12 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useCallback,useEffect,useState} from 'react';
 import styles from './connect-database-page.module.css';
 
 type RecordValue={key:string;document:Record<string,unknown>};
 async function readRecords(endpoint:string,signal?:AbortSignal):Promise<{records:RecordValue[];next:string}>{
- const response=await fetch(endpoint,{cache:'no-store',signal});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load records.');return result;
+ const response=await dashboardFetch(endpoint,{cache:'no-store',signal});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load records.');return result;
 }
 export default function PollybaseRecords({clusterId,databaseId,name,onChange}:{clusterId:string;databaseId:string;name:string;onChange:()=>Promise<void>}){
  const endpoint=`/api/clusters/${clusterId}/managed-databases/${databaseId}/records`;
@@ -18,9 +19,9 @@ export default function PollybaseRecords({clusterId,databaseId,name,onChange}:{c
   event.preventDefault();if(busy)return;setError('');let value;
   try{value=JSON.parse(document);if(!value||Array.isArray(value)||typeof value!=='object')throw Error('Provide a JSON object.')}catch{setError('Enter a valid JSON object.');return}
   setBusy(true);
-  try{const response=await fetch(endpoint+'/'+encodeURIComponent(key),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({document:value})});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not save record.');await load();await onChange()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  try{const response=await dashboardFetch(endpoint+'/'+encodeURIComponent(key),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({document:value})});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not save record.');await load();await onChange()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
- async function remove(recordKey:string){if(busy)return;setBusy(true);setError('');try{const response=await fetch(endpoint+'/'+encodeURIComponent(recordKey),{method:'DELETE'});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not delete record.');setConfirm('');await load();await onChange()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+ async function remove(recordKey:string){if(busy)return;setBusy(true);setError('');try{const response=await dashboardFetch(endpoint+'/'+encodeURIComponent(recordKey),{method:'DELETE'});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not delete record.');setConfirm('');await load();await onChange()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  return <section className={styles.recordEditor} aria-label={name+' records'}><header><h2>{name} records</h2><p>Save JSON objects by key. Saving an existing key replaces its document. View this database’s <code>public.records</code> table in Data Workspace.</p></header>
   <form onSubmit={event=>void save(event)}><label>Record key<input required maxLength={100} pattern="[a-zA-Z0-9_-]+" value={key} onChange={event=>setKey(event.target.value)} placeholder="e.g. customer_123" disabled={busy}/></label><label>JSON document<textarea required value={document} onChange={event=>setDocument(event.target.value)} rows={6} disabled={busy} spellCheck={false}/></label><button type="submit" disabled={busy} className={styles.recordSave}>{busy?'Working…':'Save record'}</button></form>
   {error&&<p role="alert" className={styles.managedError}>{error}</p>}

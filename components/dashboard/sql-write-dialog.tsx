@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import {generatedBatches,runGeneratedBatches,batchNotice,type BatchProgress} from '@/lib/clusters/generated-batches';
 import ActionNotice from "./action-notice";
 import {CircleNotch} from "@phosphor-icons/react";
@@ -30,8 +31,8 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
   async function load(){
    try{
     const [a,b]=await Promise.all([
-     fetch("/api/clusters/"+cluster+"/databases/"+selected[0].id+"/explore?sqlwrite=1",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sql:generatedBatches(sql)?.preview??sql}),signal:ctrl.signal}),
-     fetch("/api/clusters/"+cluster+"/topology",{cache:"no-store",signal:ctrl.signal})
+     dashboardFetch("/api/clusters/"+cluster+"/databases/"+selected[0].id+"/explore?sqlwrite=1",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sql:generatedBatches(sql)?.preview??sql}),signal:ctrl.signal}),
+     dashboardFetch("/api/clusters/"+cluster+"/topology",{cache:"no-store",signal:ctrl.signal})
     ]);
     const [plan,topology]=await Promise.all([a.json(),b.json()]);
     if(!a.ok||!b.ok)throw Error(plan.error||topology.error||"Could not prepare SQL.");
@@ -56,7 +57,7 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
   stop.current=false;setStopping(false);setBusy(true);setError("");
   try{
    const send=async(sql:string)=>{
-   const response=await fetch("/api/clusters/"+cluster+"/databases/"+node+"/explore?sqlwrite=1",{
+   const response=await dashboardFetch("/api/clusters/"+cluster+"/databases/"+node+"/explore?sqlwrite=1",{
     method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),
     body:JSON.stringify({sql,confirmedSQL:sql,confirmed:true,policy:chosen.policy,members})
    });

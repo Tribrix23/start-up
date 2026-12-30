@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch, reconnected } from "@/lib/dashboard/dashboard-fetch";
 import keyLayout from './cluster-key-layout.module.css';
 
 
@@ -51,7 +52,7 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
   const id = useId();
   type Rule={id:string;cidr:string;description:string;createdAt:string};
   const [loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[createdAt,setCreatedAt]=useState(''),[clusterState,setClusterState]=useState(''),[rules,setRules]=useState<Rule[]>([]),[cidr,setCidr]=useState(''),[cidrDescription,setCidrDescription]=useState(''),[confirmation,setConfirmation]=useState(''),[removeRule,setRemoveRule]=useState<Rule|null>(null);
-  const api=useCallback(async(action:string,method='GET',body?:unknown,targetCluster=clusterId)=>{const response=await fetch(`/api/clusters/${encodeURIComponent(targetCluster)}${action}`,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(15000)});const data=await response.json();if(!response.ok)throw new Error(data.error??'Could not update cluster.');return data;},[clusterId]);
+  const api=useCallback(async(action:string,method='GET',body?:unknown,targetCluster=clusterId)=>{const response=await dashboardFetch(`/api/clusters/${encodeURIComponent(targetCluster)}${action}`,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(15000)});const data=await response.json();if(!response.ok)throw new Error(data.error??'Could not update cluster.');return data;},[clusterId]);
   type ClusterKey={id:string;name:string;environment:string;prefix:string;scopes:string[];createdAt:string;expiresAt:string|null;lastUsedAt:string|null};
   const [keys,setKeys]=useState<ClusterKey[]>([]),[keysLoading,setKeysLoading]=useState(true),[keyToRevoke,setKeyToRevoke]=useState<ClusterKey|null>(null);
   useEffect(()=>{if(selected!==3)return;let active=true;api('/keys').then(data=>{if(active)setKeys(data.keys);}).catch(error=>{if(active)setStatus(error.message);}).finally(()=>{if(active)setKeysLoading(false);});return()=>{active=false;};},[api,selected]);
@@ -61,6 +62,12 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
   const [loadError,setLoadError]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const applyPolicy=useCallback((data:{status:string;security:Security;rules:Rule[];infrastructure:Infrastructure})=>{setInfrastructure(data.infrastructure ?? null);setClusterState(data.status);setRules(data.rules);setSecurity(data.security);},[]);
+  useEffect(() => {
+    if (!loadError || loaded) return;
+    function resume() { setLoadError(false); setStatus(""); setAttempt(value => value + 1); }
+    window.addEventListener(reconnected, resume);
+    return () => window.removeEventListener(reconnected, resume);
+  }, [loadError, loaded]);
   async function refresh(){const data=await api('/settings');applyPolicy(data);if(!data.infrastructure)throw new Error('Infrastructure data is unavailable. The settings service needs an update.');}
   useEffect(()=>{let active=true;api('/settings').then(data=>{if(!active)return;const general={name:data.name,description:data.description};setSaved(general);setDraft(general);setCreatedAt(data.createdAt);applyPolicy(data);setLoaded(true);if(!data.infrastructure)setStatus('Infrastructure data is unavailable. The settings service needs an update.');}).catch(error=>{if(active){setLoadError(true);setStatus(error.message);}});return()=>{active=false;};},[api,applyPolicy,attempt]);
   async function saveInfrastructure(changes:InfrastructureChange[]) {

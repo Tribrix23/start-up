@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "./workspace-link";
@@ -52,7 +53,7 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
       queuedPreferences.current = serialized;
       setPreferencesStatus('Saving preferences…');
       saveQueue.current = saveQueue.current.catch(() => {}).then(async () => {
-        const response = await fetch('/api/account/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: serialized, keepalive: true });
+        const response = await dashboardFetch('/api/account/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: serialized, keepalive: true });
         if (!response.ok) throw new Error('Could not save preferences. Change a setting to retry.');
         if (current) setPreferencesStatus('Preferences saved');
       }).catch(error => {
@@ -116,7 +117,7 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
     const error = validateClusterDraft(draft);
     if (error) return error;
     try {
-      const response = await fetch('/api/clusters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...draft, password, blueprint }) });
+      const response = await dashboardFetch('/api/clusters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...draft, password, blueprint }) });
       const result = await response.json();
       if (!response.ok) return result.error || 'Could not create cluster.';
       setDrafts(previous => [result.cluster, ...previous]);
@@ -129,7 +130,7 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
     if (signingOut) return;
     setLogout("pending"); setSignOutError("");
     try {
-      const response = await fetch("/api/auth/logout", {
+      const response = await dashboardFetch("/api/auth/logout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "{}",

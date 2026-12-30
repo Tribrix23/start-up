@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import {useEffect,useRef,useState} from 'react';
 import {generatedBatches,runGeneratedBatches,batchNotice,type BatchProgress} from '@/lib/clusters/generated-batches';
 import type {Source} from '@/lib/clusters/explorer';
@@ -23,7 +24,7 @@ export default function SQLScriptDialog({statements,source,cluster,close,done,re
     if(statements.length>50)throw Error('Run up to 50 statements in one script.');
     for(let i=0;i<statements.length;i++){
      if(/^\s*SELECT\b/i.test(statements[i]))continue;
-     const r=await fetch(endpoint+'?sqlwrite=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sql:generatedBatches(statements[i])?.preview??statements[i]}),signal:abort.signal});
+     const r=await dashboardFetch(endpoint+'?sqlwrite=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sql:generatedBatches(statements[i])?.preview??statements[i]}),signal:abort.signal});
      const data=await r.json();
      if(!r.ok)throw Error(`Statement ${i+1}: ${data.error||'Could not validate SQL.'}`);
      if(data.managed)throw Error(`Statement ${i+1} targets a sharded table. Run it separately through its policy.`);
@@ -41,7 +42,7 @@ export default function SQLScriptDialog({statements,source,cluster,close,done,re
    if(stop.current)throw Error('Script stopped.');
    const send=async(sql:string)=>{
    if(write)attemptedWrite=true;
-   const response=await fetch(endpoint+(write?'?sqlwrite=1':''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(write?{sql,confirmedSQL:sql,confirmed:true,policy:'',members:[source.id]}:{sql}),signal:AbortSignal.any([controller.current!.signal,AbortSignal.timeout(25000)])});
+   const response=await dashboardFetch(endpoint+(write?'?sqlwrite=1':''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(write?{sql,confirmedSQL:sql,confirmed:true,policy:'',members:[source.id]}:{sql}),signal:AbortSignal.any([controller.current!.signal,AbortSignal.timeout(25000)])});
    const data=await response.json();if(!response.ok)throw Error(data.error||'Could not execute statement.');return data;
    };
    const batches=generatedBatches(sql);

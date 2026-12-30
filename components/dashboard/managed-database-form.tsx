@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useCallback,useEffect,useId,useState} from 'react';
 import Link from 'next/link';
@@ -11,7 +12,7 @@ import {rememberDatabaseNotice} from '@/lib/clusters/database-notice';
 type Storage={databases?:{id:string;name:string}[];region?:string;regionLabel?:string;configured:boolean;limitBytes:number;backupUsedBytes:number;databaseAllocatedBytes:number;availableBytes:number;minimumBytes:number;};
 const megabyte=1_000_000;
 async function readStorage(endpoint:string,signal?:AbortSignal):Promise<Storage>{
- const response=await fetch(endpoint,{cache:'no-store',signal});const result=await response.json();
+ const response=await dashboardFetch(endpoint,{cache:'no-store',signal});const result=await response.json();
  if(!response.ok)throw Error(result.error??'Could not load your shared storage allowance.');return result;
 }
 export function storageLabel(bytes:number){return bytes>=1_000_000_000?`${Number((bytes/1_000_000_000).toFixed(2))} GB`:`${Number((bytes/megabyte).toFixed(2))} MB`;}
@@ -33,7 +34,7 @@ export default function ManagedDatabaseForm({clusterId,databasesHref}:{clusterId
  const minimumMB=Math.ceil((storage?.minimumBytes??megabyte)/megabyte);
  const allocationMB=maximumMB>=minimumMB?Math.min(maximumMB,Math.max(minimumMB,selectedMB??maximumMB)):0;
  async function inventory():Promise<{databases:RegionalDatabase[];regional:boolean}>{
-  const response=await fetch(`/api/clusters/${clusterId}/databases`,{cache:'no-store',signal:AbortSignal.timeout(6000)});
+  const response=await dashboardFetch(`/api/clusters/${clusterId}/databases`,{cache:'no-store',signal:AbortSignal.timeout(6000)});
   if(!response.ok)throw Error('Could not verify the regional database list.');
   const data=await response.json();
   if(!Array.isArray(data.databases))throw Error('Invalid regional database list.');
@@ -50,7 +51,7 @@ export default function ManagedDatabaseForm({clusterId,databasesHref}:{clusterId
    if(existing)throw Error(`This cluster already has a database named “${existing.name}”. Open Databases to view it.`);
    const reserved=storage?.databases?.find(db=>db.name.toLowerCase()===normalized);
    if(reserved)throw Error('This name is reserved, but the database is missing from the regional list. Check provisioning before trying again.');
-   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,capacityBytes:allocationMB*megabyte})});
+   const response=await dashboardFetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,capacityBytes:allocationMB*megabyte})});
    const result=await response.json();if(!response.ok)throw Error(result.error??'Could not request your database.');
    if(region && result.id && regional){
     setChecking(true);

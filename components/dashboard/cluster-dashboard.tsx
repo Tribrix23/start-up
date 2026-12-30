@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch, reconnected } from "@/lib/dashboard/dashboard-fetch";
 
 import Link from "next/link";
 import ClusterCard from "./cluster-card";
@@ -45,14 +46,14 @@ export default function ClusterDashboard({ userId }: { userId: string }) {
     const controller=new AbortController();
     async function load(){
       try{
-        const response=await fetch('/api/clusters',{cache:'no-store',signal:controller.signal});
+        const response=await dashboardFetch('/api/clusters',{cache:'no-store',signal:controller.signal});
         if(!response.ok)throw Error('Could not load cluster counts.');
         const data=await response.json();
         if(!controller.signal.aborted)setCounts(Object.fromEntries(data.clusters.map((cluster:{id:string;databaseCount?:number})=>[cluster.id,typeof cluster.databaseCount==='number'&&Number.isInteger(cluster.databaseCount)&&cluster.databaseCount>=0?cluster.databaseCount:null])));
-      }catch{if(!controller.signal.aborted)setCounts({});}
+      }catch{if(!controller.signal.aborted)setCounts(previous=>previous??{});}
     }
-    void load();window.addEventListener('focus',load);
-    return()=>{controller.abort();window.removeEventListener('focus',load);};
+    void load();window.addEventListener('focus',load);window.addEventListener(reconnected,load);
+    return()=>{controller.abort();window.removeEventListener('focus',load);window.removeEventListener(reconnected,load);};
   },[]);
   const newPath = `${clusterPath(userId)}/new`;
   const filtered = drafts.filter(draft => `${draft.name} ${draft.plan}`.toLowerCase().includes(query.trim().toLowerCase()));

@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch, reconnected } from "@/lib/dashboard/dashboard-fetch";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, Pulse, ChartBar, Database, HardDrives, Timer, WarningCircle } from "@phosphor-icons/react";
@@ -52,7 +53,7 @@ export default function DatabaseAnalytics({ clusterId, databases, refreshing, ca
       if(busy||document.hidden||!navigator.onLine)return;
       busy=true;
       try{
-        const response=await fetch('/api/clusters/'+clusterId+'/monitoring',{
+        const response=await dashboardFetch('/api/clusters/'+clusterId+'/monitoring',{
           cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])
         });
         if(!response.ok)throw Error();
@@ -65,11 +66,11 @@ export default function DatabaseAnalytics({ clusterId, databases, refreshing, ca
     void refresh();
     const timer=setInterval(refresh,60000);
     document.addEventListener('visibilitychange',refresh);
-    window.addEventListener('online',refresh);
+    window.addEventListener('online',refresh);window.addEventListener(reconnected,refresh);
     return ()=>{
       controller.abort();clearInterval(timer);
       document.removeEventListener('visibilitychange',refresh);
-      window.removeEventListener('online',refresh);
+      window.removeEventListener('online',refresh);window.removeEventListener(reconnected,refresh);
     };
   },[clusterId,canProbe]);
   const readings = useMemo(()=>canProbe&&history?databaseMetrics(databases,history.at,history.databases):databaseMetrics(databases),[databases,canProbe,history]);

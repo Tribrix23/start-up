@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import useCanvasWheel,{zoomCanvas} from "./use-canvas-wheel";
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -32,7 +33,7 @@ async function legacyPolicyLocks(clusterId:string, edges:TopologyEdge[], signal:
   const locks:PolicyLocks = {};
   for (const kind of ['sharding','replication'] as const) {
     if (!edges.some(edge=>edge.type===kind && !edge.draft)) continue;
-    const response=await fetch(`/api/clusters/${clusterId}/${kind}`,{cache:'no-store',signal});
+    const response=await dashboardFetch(`/api/clusters/${clusterId}/${kind}`,{cache:'no-store',signal});
     if (!response.ok) throw Error('Could not verify policy status. Refresh before editing.');
     const data=await response.json();
     if(kind==='sharding'){
@@ -124,7 +125,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
       loading=true;
       try{
         const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
-        const response=await fetch(`/api/clusters/${clusterId}/topology?includeLocks=1`,{cache:'no-store',signal});
+        const response=await dashboardFetch(`/api/clusters/${clusterId}/topology?includeLocks=1`,{cache:'no-store',signal});
         const {policyLocks:locks,...data}=await response.json();
         if(!response.ok)throw Error(data.error||'Could not load topology.');
         const states=locks??await legacyPolicyLocks(clusterId,data.edges,signal);
@@ -145,7 +146,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     const previous = saved.current;
     update(next);
     try {
-      const response = await fetch(`/api/clusters/${clusterId}/topology`, { method: 'PUT', signal: AbortSignal.timeout(20000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) });
+      const response = await dashboardFetch(`/api/clusters/${clusterId}/topology`, { method: 'PUT', signal: AbortSignal.timeout(20000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) });
       const data = await response.json();
       if (!response.ok) throw Error(data.error || 'Could not save topology.');
       saved.current=data; update(data); return true;
@@ -172,7 +173,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     const needsCheck=edge.type==='sharding'&&!isLocalPolicy(edge.id);
     setCheckingRemoval(needsCheck);
     if(needsCheck){try{
-      const response=await fetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store',signal:AbortSignal.timeout(20000)});
+      const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store',signal:AbortSignal.timeout(20000)});
       if(!response.ok)throw Error('Could not verify policy status. Close this dialog and try again.');
       const data:{supportsTableRelease?:boolean;collections:{policyId:string;table?:unknown;importState?:string;groupState?:string}[]}=await response.json();
       const collections=data.collections.filter(item=>item.policyId===edge.id);
@@ -193,7 +194,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     if(isLocalPolicy(removingEdge.id))setPending(current=>current.filter(edge=>edge.id!==removingEdge.id));
     else {
       if(!graph||busy.current)return;busy.current=true;setSaving(true);
-      try{const response=await fetch(`/api/clusters/${clusterId}/topology/policies/${removingEdge.id}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:deleteName,revision:graph.revision}),signal:AbortSignal.timeout(82000)});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not stop and delete policy.');saved.current=data;update(data);}
+      try{const response=await dashboardFetch(`/api/clusters/${clusterId}/topology/policies/${removingEdge.id}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:deleteName,revision:graph.revision}),signal:AbortSignal.timeout(82000)});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not stop and delete policy.');saved.current=data;update(data);}
       catch(reason){setRemovalError((reason as Error).message);return;}finally{busy.current=false;setSaving(false);}
     }
     removalDialog.current?.close();if(editing?.id===removingEdge.id){dialog.current?.close();setEditing(null);}setRemovingEdge(null);
@@ -205,7 +206,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     if(blocked){setError(blocked);return;}
     const unsaved=isLocalPolicy(edge.id);
     if(!unsaved&&edge.type==='sharding'){
-      try{const response=await fetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Could not verify policy status.');const data=await response.json();if(data.collections.some((item:{policyId:string})=>item.policyId===edge.id)){setError('This policy is live. Its connections cannot be cut. Use trash to stop and delete the policy.');return;}}
+      try{const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Could not verify policy status.');const data=await response.json();if(data.collections.some((item:{policyId:string})=>item.policyId===edge.id)){setError('This policy is live. Its connections cannot be cut. Use trash to stop and delete the policy.');return;}}
       catch(reason){setError((reason as Error).message);return;}
     }
     const routed=routedEdges.find(item=>item.edge.id===edge.id),position=edge.position??(routed?{x:routed.label.x-140,y:routed.label.y-55}:{x:80,y:80});

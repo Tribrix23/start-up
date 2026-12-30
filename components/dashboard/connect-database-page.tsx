@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import { useId, useRef, useState } from "react";
 import Link from "./workspace-link";
@@ -73,7 +74,7 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
     setFailed(false);
     setStatus("Checking authentication and TLS before saving the connection.");
     try {
-      const response = await fetch(`/api/clusters/${clusterId}/databases`, {
+      const response = await dashboardFetch(`/api/clusters/${clusterId}/databases`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),

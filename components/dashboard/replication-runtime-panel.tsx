@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useId,useRef,useState} from 'react';
 import {ArrowsClockwise,Pause,Play,Stop,X} from '@phosphor-icons/react';
@@ -25,15 +26,15 @@ export default function ReplicationRuntimePanel({clusterId,policy,databases,snap
  const eligible=!!limits?.active&&!waiting&&(mode!=='synchronous'||(!managed&&limits.synchronous))&&!!source&&destinations.length>0&&source.adapter!=='mongo'&&destinations.every(database=>database.adapter!=='mongo'&&(limits.federation||database.adapter===source.adapter));
  async function inspect(){
   setError('');setConfirmed(false);setCredentials(false);setTable('');setTables([]);if(!dialog.current?.open)dialog.current?.showModal();setLoading(true);
-  try{const response=await fetch(`/api/clusters/${clusterId}/replication/inspect`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policyId:policy.id}),signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not inspect replication source.');setTables(result.tables)}catch(e){setError((e as Error).message)}finally{setLoading(false)}
+  try{const response=await dashboardFetch(`/api/clusters/${clusterId}/replication/inspect`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policyId:policy.id}),signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not inspect replication source.');setTables(result.tables)}catch(e){setError((e as Error).message)}finally{setLoading(false)}
  }
  async function start(event:React.FormEvent){
   event.preventDefault();if(busy||!table||!confirmed||(!managed&&!credentials))return;setBusy(true);setError('');
-  try{const [schema,name]=JSON.parse(table);const response=await fetch(`/api/clusters/${clusterId}/replication`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policyId:policy.id,schema,table:name,confirm:true,confirmCredentials:!managed,confirmSnapshot:managed}),signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not start replication.');dialog.current?.close();await onRefresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  try{const [schema,name]=JSON.parse(table);const response=await dashboardFetch(`/api/clusters/${clusterId}/replication`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policyId:policy.id,schema,table:name,confirm:true,confirmCredentials:!managed,confirmSnapshot:managed}),signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not start replication.');dialog.current?.close();await onRefresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
  async function perform(){
   if(!action||busy)return;setBusy(true);setError('');
-  try{const response=await fetch(`/api/clusters/${clusterId}/replication/${action.job.id}/${action.kind}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not queue replication action.');confirmation.current?.close();setAction(null);await onRefresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  try{const response=await dashboardFetch(`/api/clusters/${clusterId}/replication/${action.job.id}/${action.kind}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not queue replication action.');confirmation.current?.close();setAction(null);await onRefresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
  return <section className={styles.runtime} aria-label="Table replication runtime">
   <header className={ui.runtimeHeader}><div><span className={ui.eyebrow}>POSTGRESQL REPLICATION</span><h3>Table replication</h3><p>{managed?'Read-only snapshots refresh about once a minute. Changes become visible after each successful refresh.':'Initial table synchronization, followed by continuous inserts, updates and deletes.'}</p></div><div className={styles.actions}><button type="button" className={styles.edit} onClick={()=>void onRefresh()} disabled={busy}><ArrowsClockwise size={15}/>Refresh status</button><button type="button" className={styles.primary} disabled={!eligible||busy||active.length>=(limits?.maxTablesPerPolicy??0)} onClick={()=>void inspect()}>Replicate a table</button></div></header>

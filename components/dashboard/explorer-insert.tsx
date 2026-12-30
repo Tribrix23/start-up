@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import ActionNotice from "./action-notice";
 import {useEffect,useRef,useState} from "react";
 import {CaretDown,Trash} from "@phosphor-icons/react";
@@ -42,7 +43,7 @@ function InsertDialog({group,cluster,mode,close,done,databases,selection,managed
  const [graph,setGraph]=useState<TopologyGraph|null>(null);
  useEffect(()=>{
   const ctrl=new AbortController();
-  fetch("/api/clusters/"+cluster+"/topology",{cache:"no-store",signal:ctrl.signal}).then(async r=>{
+  dashboardFetch("/api/clusters/"+cluster+"/topology",{cache:"no-store",signal:ctrl.signal}).then(async r=>{
     if(!r.ok)throw Error("Could not load policies.");
     setGraph(await r.json());
   }).catch(e=>{if(!ctrl.signal.aborted)setError(e.message)});
@@ -67,7 +68,7 @@ function InsertDialog({group,cluster,mode,close,done,databases,selection,managed
     try{
       const data=mode==="csv"?csv:[Object.fromEntries(group.columns.filter(c=>values[c.name]!==undefined||nulls.includes(c.name)).map(c=>[c.name,nulls.includes(c.name)?null:values[c.name]]))];
       if(!data?.length)throw Error("Choose CSV data first.");
-      const r=await fetch("/api/clusters/"+cluster+"/databases/"+target+"/explore?insert=1",{
+      const r=await dashboardFetch("/api/clusters/"+cluster+"/databases/"+target+"/explore?insert=1",{
         method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({schema:group.schema,table:group.name,rows:data,policy:chosen.policy,members}),signal:AbortSignal.timeout(20000)
       });
       const result=await r.json();if(!r.ok)throw Error(result.error||"Could not confirm insert. Refresh before retrying.");

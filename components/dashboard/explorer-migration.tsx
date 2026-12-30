@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { readExplorer } from "@/lib/clusters/explorer-request";
@@ -27,7 +28,7 @@ function copying(item: Migration) {
 }
 
 async function status<T>(path: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(path, { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) });
+  const response = await dashboardFetch(path, { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) });
   if (!response.ok) throw Error("Migration status unavailable");
   return response.json();
 }

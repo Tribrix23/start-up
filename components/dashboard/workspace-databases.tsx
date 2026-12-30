@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import Link from "./workspace-link";
 import {useEffect,useState} from "react";
@@ -24,7 +25,7 @@ const adapters = [
 
 type SQLRecovery={policyId:string;revision:number;tables:string[];members?:string[]};
 async function listDatabases(clusterId:string,signal?:AbortSignal):Promise<{databases:RegisteredDatabase[];pendingSQL?:SQLRecovery[]}>{
-  const response=await fetch(`/api/clusters/${clusterId}/databases`,{cache:'no-store',signal});
+  const response=await dashboardFetch(`/api/clusters/${clusterId}/databases`,{cache:'no-store',signal});
   if(!response.ok)throw Error('Could not load saved database connections.');
   return response.json();
 }
@@ -82,7 +83,7 @@ export default function WorkspaceDatabases({ connected, connectHref,clusterId }:
     setError(null);
     let refresh=!remove; // Failed probes can also update the saved verification status.
     try{
-      const response=await fetch(`/api/clusters/${clusterId}/databases/${id}${remove?'':'/test'}`,{method:remove?'DELETE':'POST',headers:{'Content-Type':'application/json'},body:remove?undefined:'{}'});
+      const response=await dashboardFetch(`/api/clusters/${clusterId}/databases/${id}${remove?'':'/test'}`,{method:remove?'DELETE':'POST',headers:{'Content-Type':'application/json'},body:remove?undefined:'{}'});
       if(!response.ok){
         if(remove&&response.status===409)refresh=true;
         const result=await response.json().catch(()=>null);
@@ -114,7 +115,7 @@ export default function WorkspaceDatabases({ connected, connectHref,clusterId }:
     setBusy(policyId);
     setError(null);
     try{
-      const response=await fetch(`/api/clusters/${clusterId}/topology/policies/${policyId}`,{
+      const response=await dashboardFetch(`/api/clusters/${clusterId}/topology/policies/${policyId}`,{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({name:'Restore direct SQL',revision})
       });

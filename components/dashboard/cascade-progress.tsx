@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import {useEffect,useEffectEvent,useId} from "react";
 import {Toaster} from "sonner";
 import {toast} from "@/lib/notifications/toast";
@@ -16,7 +17,7 @@ export default function CascadeProgress({cluster,onComplete}:{cluster:string;onC
    if(document.hidden||!navigator.onLine){timer=setTimeout(poll,10000);return}
    pending=true;
    try{
-    const response=await fetch('/api/clusters/'+cluster+'/cascades',{cache:'no-store',signal:ctrl.signal});
+    const response=await dashboardFetch('/api/clusters/'+cluster+'/cascades',{cache:'no-store',signal:ctrl.signal});
     if(!response.ok)throw Error('Status unavailable');
     const jobs:Job[]=await response.json();if(closed)return;
     active=jobs.some(job=>job.state!=='succeeded'&&job.state!=='failed');

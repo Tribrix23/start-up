@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Clock,Plus,Play,Pause,Trash,X,CheckCircle,WarningCircle} from '@phosphor-icons/react';
 import type {RegisteredDatabase} from '@/lib/clusters/database-overview';
@@ -15,7 +16,7 @@ type Job={id:string;name:string;schedule:string;policy:string;database:string;sq
 type TableAccess={schema:string;name:string;canModify:boolean;requiresPolicy:boolean;policies:{id:string;name:string}[];reason?:string};
 type Run={id:string;ruleId:string|null;name:string;status:string;summary:string;startedAt:string;trigger:string};
 const presets=[['*/5 * * * *','Every 5 minutes'],['0 * * * *','Every hour'],['0 0 * * *','Every day at midnight'],['0 0 * * 1','Every Monday'],['custom','Custom schedule']];
-async function api<T>(url:string,method='GET',body?:unknown,signal?:AbortSignal):Promise<T>{const r=await fetch(url,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});const data=await r.json();if(!r.ok)throw Error(data.error||'Cron service unavailable.');return data}
+async function api<T>(url:string,method='GET',body?:unknown,signal?:AbortSignal):Promise<T>{const r=await dashboardFetch(url,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});const data=await r.json();if(!r.ok)throw Error(data.error||'Cron service unavailable.');return data}
 export default function WorkspaceCron({clusterId,databases}:{clusterId:string;databases:RegisteredDatabase[]|null}){
  const [state,setState]=useState<{rules:Job[];runs:Run[]}|null>(null),[graph,setGraph]=useState<TopologyGraph|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState({message:'',title:'',tone:'success' as 'success'|'error',sequence:0}),[busy,setBusy]=useState(false),[formError,setFormError]=useState('');
  const [name,setName]=useState(''),[target,setTarget]=useState(''),[preset,setPreset]=useState('*/5 * * * *'),[schedule,setSchedule]=useState('*/5 * * * *'),[sql,setSQL]=useState(''),[confirmed,setConfirmed]=useState(false),[deleting,setDeleting]=useState<Job|null>(null),[height,setHeight]=useState<number>();

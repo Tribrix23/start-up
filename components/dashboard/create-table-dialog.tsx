@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
 import {Plus,Trash} from "@phosphor-icons/react";
 import type {Source} from "@/lib/clusters/explorer";
@@ -35,7 +36,7 @@ export default function CreateTableDialog({cluster,selected,databases,close,done
   return()=>{resizeDialog.current=()=>{};cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',resize)};
  },[]);
  useLayoutEffect(()=>{resizeDialog.current()},[columns,graph,scope]);
- useEffect(()=>{dialog.current?.showModal();const ctrl=new AbortController();fetch('/api/clusters/'+cluster+'/topology',{signal:ctrl.signal,cache:'no-store'}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error||'Could not load policies.');return data}).then(setGraph).catch(e=>{if(!ctrl.signal.aborted)setError(e.message)});return()=>ctrl.abort()},[cluster]);
+ useEffect(()=>{dialog.current?.showModal();const ctrl=new AbortController();dashboardFetch('/api/clusters/'+cluster+'/topology',{signal:ctrl.signal,cache:'no-store'}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error||'Could not load policies.');return data}).then(setGraph).catch(e=>{if(!ctrl.signal.aborted)setError(e.message)});return()=>ctrl.abort()},[cluster]);
  const targets=graph?createTableTargets(graph,databases):[];
  const initial=selected.length===1?targets.find(t=>t.id==='database:'+selected[0].id):targets.find(t=>t.policy&&t.members.length===selected.length&&t.members.every(id=>selected.some(db=>db.id===id)));
  const chosen=targets.find(t=>t.id===scope)??(!scope?initial:undefined);
@@ -47,7 +48,7 @@ export default function CreateTableDialog({cluster,selected,databases,close,done
   <form onSubmit={async e=>{
    e.preventDefault();if(busy||!chosen||duplicate)return;setBusy(true);setError('');
    try{
-    const response=await fetch('/api/clusters/'+cluster+'/databases/'+chosen.members[0]+'/explore',{method:'PATCH',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(85000),body:JSON.stringify({action:'create_table',schema:'public',table:name.trim(),policy:chosen.policy,members:chosen.members,columns:columns.map(c=>({name:c.name.trim(),options:{type:c.type,primary:c.primary,nullable:c.nullable,defaultMode:c.generated&&c.type==='uuid'?'uuid':'none'}}))})});
+    const response=await dashboardFetch('/api/clusters/'+cluster+'/databases/'+chosen.members[0]+'/explore',{method:'PATCH',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(85000),body:JSON.stringify({action:'create_table',schema:'public',table:name.trim(),policy:chosen.policy,members:chosen.members,columns:columns.map(c=>({name:c.name.trim(),options:{type:c.type,primary:c.primary,nullable:c.nullable,defaultMode:c.generated&&c.type==='uuid'?'uuid':'none'}}))})});
     const data=await response.json();if(!response.ok)throw Error(data.error||'Could not create table.');
     done('Table '+name.trim()+' created in '+data.databases+' '+(data.databases===1?'database.':'databases.'),name.trim(),chosen.members);
    }catch(e){setError((e as Error).message);setBusy(false)}

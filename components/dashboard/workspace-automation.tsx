@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {Trash,Lightning,Plus,X,Play,Pause,CheckCircle,WarningCircle,Clock} from '@phosphor-icons/react';
@@ -27,18 +28,18 @@ export default function WorkspaceAutomation({clusterId,databases,databasesHref,t
  const policies=graph?.edges.filter(edge=>!edge.draft&&policyDatabaseIDs(edge).length>=2&&policyDatabaseIDs(edge).every(id=>databases?.some(node=>node.id===id&&node.adapter!=='mongo')))??[];
  const hasDatabases=!!databases?.length;
  useEffect(()=>{const controller=new AbortController();let running=false;
-  async function load(){if(running||mutation.current||document.hidden)return;running=true;try{const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]);const [a,b]=await Promise.all([fetch(`/api/clusters/${clusterId}/automations`,{cache:'no-store',signal}),fetch(`/api/clusters/${clusterId}/topology`,{cache:'no-store',signal})]);const [state,topology]=await Promise.all([a.json(),b.json()]);if(!a.ok||!b.ok)throw Error(state.error||topology.error||'Could not load automations.');if(!mutation.current){setRules(state.rules);setRuns(state.runs);setGraph(topology);setLoaded(true);setLoadError('');}}catch(reason){if(!controller.signal.aborted)setLoadError((reason as Error).message);}finally{running=false}}
+  async function load(){if(running||mutation.current||document.hidden)return;running=true;try{const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]);const [a,b]=await Promise.all([dashboardFetch(`/api/clusters/${clusterId}/automations`,{cache:'no-store',signal}),dashboardFetch(`/api/clusters/${clusterId}/topology`,{cache:'no-store',signal})]);const [state,topology]=await Promise.all([a.json(),b.json()]);if(!a.ok||!b.ok)throw Error(state.error||topology.error||'Could not load automations.');if(!mutation.current){setRules(state.rules);setRuns(state.runs);setGraph(topology);setLoaded(true);setLoadError('');}}catch(reason){if(!controller.signal.aborted)setLoadError((reason as Error).message);}finally{running=false}}
   void load();const timer=setInterval(()=>void load(),5000);return()=>{controller.abort();clearInterval(timer)};
  },[clusterId]);
  function configure(){setName('Policy health check');setPolicy(policies[0]?.id??'');setTriggerType('policy.activity');setError('');setEditorError('');editor.current?.showModal();}
- async function mutate(path:string,method:string,body:unknown){if(mutation.current)return false;mutation.current=true;setBusy(true);setError('');setEditorError('');setNotice('');try{const response=await fetch(`/api/clusters/${clusterId}/automations${path}`,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not save automation.');const refreshed=await fetch(`/api/clusters/${clusterId}/automations`,{cache:'no-store'});if(!refreshed.ok)throw Error('Saved. Refresh to check automation status.');const state=await refreshed.json();setRules(state.rules);setRuns(state.runs);return true}catch(reason){const reportError=path===''?setEditorError:setError;reportError((reason as Error).message);return false}finally{mutation.current=false;setBusy(false)}}
+ async function mutate(path:string,method:string,body:unknown){if(mutation.current)return false;mutation.current=true;setBusy(true);setError('');setEditorError('');setNotice('');try{const response=await dashboardFetch(`/api/clusters/${clusterId}/automations${path}`,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not save automation.');const refreshed=await dashboardFetch(`/api/clusters/${clusterId}/automations`,{cache:'no-store'});if(!refreshed.ok)throw Error('Saved. Refresh to check automation status.');const state=await refreshed.json();setRules(state.rules);setRuns(state.runs);return true}catch(reason){const reportError=path===''?setEditorError:setError;reportError((reason as Error).message);return false}finally{mutation.current=false;setBusy(false)}}
  async function deleteRule(){
    if(!target || mutation.current)return;
    mutation.current=true;
    setBusy(true);
    setDeleteError('');
    try {
-     const response=await fetch(`/api/clusters/${clusterId}/automations/${target.id}`,{method:'DELETE',signal:AbortSignal.timeout(12000)});
+     const response=await dashboardFetch(`/api/clusters/${clusterId}/automations/${target.id}`,{method:'DELETE',signal:AbortSignal.timeout(12000)});
      if(!response.ok)throw Error((await response.json()).error || 'Could not delete rule.');
      setRules(current=>current.filter(rule=>rule.id!==target.id));
      setRuns(current=>current.map(run=>run.ruleId===target.id?{...run,ruleId:null,...(run.status==='queued'?{status:'stopped' as const,summary:'Rule deleted before this queued check started.'}:{})}:run));

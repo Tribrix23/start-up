@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "./workspace-link";
@@ -34,7 +35,7 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
   const [replication,setReplication]=useState<ReplicationSnapshot|null>(null);
   const [replicationError,setReplicationError]=useState('');
   const refreshReplication=useCallback(async()=>{
-    try{const response=await fetch('/api/clusters/'+clusterId+'/replication',{cache:'no-store',signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load replication status.');setReplication(result);setReplicationError('')}catch(e){setReplicationError((e as Error).message)}
+    try{const response=await dashboardFetch('/api/clusters/'+clusterId+'/replication',{cache:'no-store',signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load replication status.');setReplication(result);setReplicationError('')}catch(e){setReplicationError((e as Error).message)}
   },[clusterId]);
   const [graph, setGraph] = useState<(Omit<TopologyGraph,"edges"> & {edges: PolicyListEdge[]}) | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -54,7 +55,7 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
       if(controller.signal.aborted||running)return;
       if(document.hidden){timer=setTimeout(refresh,60000);return}
       if(timer)clearTimeout(timer);running=true;let delay=60000;
-      fetch('/api/clusters/'+clusterId+'/replication',{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])}).then(async response=>{const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load replication status.');if(!controller.signal.aborted){setReplication(result);setReplicationError('');if(result.jobs.some((job:{state:string})=>['queued','copying','stopping'].includes(job.state)))delay=5000}}).catch(error=>{if(!controller.signal.aborted)setReplicationError(error.message)}).finally(()=>{running=false;if(!controller.signal.aborted)timer=setTimeout(refresh,delay)});
+      dashboardFetch('/api/clusters/'+clusterId+'/replication',{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])}).then(async response=>{const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load replication status.');if(!controller.signal.aborted){setReplication(result);setReplicationError('');if(result.jobs.some((job:{state:string})=>['queued','copying','stopping'].includes(job.state)))delay=5000}}).catch(error=>{if(!controller.signal.aborted)setReplicationError(error.message)}).finally(()=>{running=false;if(!controller.signal.aborted)timer=setTimeout(refresh,delay)});
     }
     refresh();window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);
     return()=>{controller.abort();if(timer)clearTimeout(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)};
@@ -66,7 +67,7 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
   const ready = graph !== null && databases !== null;
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch(`/api/clusters/${clusterId}/topology`, { cache: "no-store", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000) });
+      const response = await dashboardFetch(`/api/clusters/${clusterId}/topology`, { cache: "no-store", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000) });
       const data = await response.json();
       if (!response.ok) throw Error(data.error || "Could not load policies.");
       let drafts: unknown = [];

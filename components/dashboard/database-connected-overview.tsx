@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import { useEffect, useState } from "react";
 import { ArrowsLeftRight, Clock, Cpu, TreeStructure } from "@phosphor-icons/react";
@@ -18,7 +19,7 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
       if(running||controller.signal.aborted||document.hidden||!navigator.onLine)return;
       running=true;
       try{
-        const response=await fetch(`/api/clusters/${clusterId}/settings`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
+        const response=await dashboardFetch(`/api/clusters/${clusterId}/settings`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
         if(!response.ok)throw Error('Compute unavailable');
         const {infrastructure}=await response.json();
         const name=infrastructure?.computeReady===true&&typeof infrastructure.compute?.name==='string'?infrastructure.compute.name:null;
@@ -39,7 +40,7 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
       running=true;
       try{
         const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
-        async function read(path:string){const response=await fetch(`/api/clusters/${clusterId}/${path}`,{cache:'no-store',signal});if(!response.ok)throw Error('Status unavailable');return response.json();}
+        async function read(path:string){const response=await dashboardFetch(`/api/clusters/${clusterId}/${path}`,{cache:'no-store',signal});if(!response.ok)throw Error('Status unavailable');return response.json();}
         const [graph,runtimes]=await Promise.all([read('topology'),read('sharding')]);
         const collections=runtimes.collections as {id:string}[];
         type Migration={schema:string;table:string;state:string;snapshotAt?:string;updatedAt?:string;createdAt?:string};
@@ -77,7 +78,7 @@ export default function DatabaseConnectedOverview({ name, databases, databasesHr
       for(const databaseId of ids){
         if(!active)break;
         try{
-          const response=await fetch(`/api/clusters/${clusterId}/databases/${databaseId}/observe`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:controller.signal});
+          const response=await dashboardFetch(`/api/clusters/${clusterId}/databases/${databaseId}/observe`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:controller.signal});
           if(!response.ok){const result=await response.json();throw Error(result.error??'Measurements are temporarily unavailable.');}
         }catch(error){if(active)failures.push((error as Error).message);}
       }

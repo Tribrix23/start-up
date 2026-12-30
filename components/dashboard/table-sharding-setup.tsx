@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {X} from '@phosphor-icons/react';
@@ -85,7 +86,7 @@ export default function TableShardingSetup({locked=false,tableAllowance,clusterI
  useEffect(()=>{
   if(!runReadiness)return;
   const controller=new AbortController();
-  void fetch(`/api/clusters/${clusterId}/sharding/groups?readiness=1&policyId=${encodeURIComponent(policyId)}&nodes=${encodeURIComponent(nodeKey)}`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(16000)])})
+  void dashboardFetch(`/api/clusters/${clusterId}/sharding/groups?readiness=1&policyId=${encodeURIComponent(policyId)}&nodes=${encodeURIComponent(nodeKey)}`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(16000)])})
    .then(async response=>{const data=await response.json();if(!response.ok)throw Error(data.error||'Could not check database readiness.');if(typeof data.ready!=='boolean'||!Array.isArray(data.checks))throw Error('The compatibility check returned an unexpected response. Check again.');if(!controller.signal.aborted)setReadinessResult({scope:readinessScope,data,error:''})})
    .catch(reason=>{if(!controller.signal.aborted)setReadinessResult({scope:readinessScope,data:null,error:(reason as Error).message})});
   return()=>controller.abort();
@@ -146,7 +147,7 @@ export default function TableShardingSetup({locked=false,tableAllowance,clusterI
   setSource(database);setTables([]);setSelected('');setChosenTables([]);setStarted(0);setRoutingColumn('');setError('');setLoading(!!database);
   if(!database)return;
   try{
-   const response=await fetch(`/api/clusters/${clusterId}/sharding/sources?sourceId=${encodeURIComponent(database)}&relational=1${nodes.map(node=>"&member="+encodeURIComponent(node.id)).join("")}`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
+   const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding/sources?sourceId=${encodeURIComponent(database)}&relational=1${nodes.map(node=>"&member="+encodeURIComponent(node.id)).join("")}`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
    const data=await response.json();
    if(!response.ok)throw Error(data.error||'Could not inspect tables.');
    if(controller.signal.aborted)return;
@@ -171,7 +172,7 @@ export default function TableShardingSetup({locked=false,tableAllowance,clusterI
    if(family&&!existing){
     const selected=tables.filter(item=>chosenTables.includes(String(item.oid)));
     if(!familyAllowed||selected.length!==family.family?.length||selected.some(item=>!family.family!.includes(item.oid)))throw Error('Choose the complete related family by itself. Every table uses one account slot.');
-    const response=await fetch(`/api/clusters/${clusterId}/sharding/groups`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policyId,resumeGroup:resume?.group,sourceId:source,nodes:nodes.map(node=>node.id),copies,confirmMaintenance:!online,confirmOnline:online,tables:selected.map(table=>({schema:table.schema,table:table.name}))}),signal:AbortSignal.timeout(25000)});
+    const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding/groups`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policyId,resumeGroup:resume?.group,sourceId:source,nodes:nodes.map(node=>node.id),copies,confirmMaintenance:!online,confirmOnline:online,tables:selected.map(table=>({schema:table.schema,table:table.name}))}),signal:AbortSignal.timeout(25000)});
     const data=await response.json();if(!response.ok)throw Error(data.error||'Could not start related-table migration.');
     setStarted(selected.length);dialog.current?.close();onConfigured();return;
    }
@@ -185,7 +186,7 @@ export default function TableShardingSetup({locked=false,tableAllowance,clusterI
     if(collectionId){url+=`/${collectionId}/table`;body={...input,copies};}
     else body={...input,policyId,name:(policyName.replace(/[^a-zA-Z0-9 _-]/g,'').replace(/^[^a-zA-Z0-9]+/,'').trim()+' '+table.name).slice(0,53)+' '+crypto.randomUUID().slice(0,8),nodes:nodes.map(node=>node.id),copies};
    }
-   const response=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
+   const response=await dashboardFetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
    const data=await response.json();
    if(!response.ok){
     const suggested=nodes.find(node=>node.id===data.suggestedSourceId&&node.id!==source);

@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch, reconnected } from "@/lib/dashboard/dashboard-fetch";
 
 import WorkspaceTour from "./workspace-tour";
 import { useCallback,useEffect,useState } from "react";
@@ -53,15 +54,15 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
     const controller=new AbortController();
     async function load(){
       try{
-        const response=await fetch(`/api/clusters/${persistentId}/databases`,{cache:'no-store',signal:controller.signal});
+        const response=await dashboardFetch(`/api/clusters/${persistentId}/databases`,{cache:'no-store',signal:controller.signal});
         if(!response.ok)throw Error('Could not load saved database connections.');
         const data=await response.json();
         if(!controller.signal.aborted){setSnapshot({clusterId:persistentId,databases:data.databases});setLoadError(null);}
       }catch(error){if(!controller.signal.aborted)setLoadError({clusterId:persistentId,message:(error as Error).message});}
     }
     void load();
-    const onFocus=()=>void load();window.addEventListener('focus',onFocus);
-    return()=>{controller.abort();window.removeEventListener('focus',onFocus);};
+    const onFocus=()=>void load();window.addEventListener('focus',onFocus);window.addEventListener(reconnected,onFocus);
+    return()=>{controller.abort();window.removeEventListener('focus',onFocus);window.removeEventListener(reconnected,onFocus);};
   },[persistentId,overviewVisible,refresh]);
   const databases=snapshot?.clusterId===persistentId?snapshot.databases:null;
   const registeredCount=databases?.length??null;
