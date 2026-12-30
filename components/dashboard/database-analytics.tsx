@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, ArrowsClockwise, ChartBar, Database, HardDrives, Timer, WarningCircle } from "@phosphor-icons/react";
+import { ArrowRight, Pulse, ChartBar, Database, HardDrives, Timer, WarningCircle } from "@phosphor-icons/react";
 import SpotlightCard from "@/components/landing/react-bits/SpotlightCard";
 import { databaseMetrics, type ProbeHistory } from "@/lib/clusters/database-metrics";
 import { databaseProviderLabels, formatDatabaseBytes, type RegisteredDatabase } from "@/lib/clusters/database-overview";
@@ -21,7 +21,7 @@ type Props = {
 const metrics = [
   { label: "Total queries", Icon: ChartBar, title: "Query history", detail: "Cumulative PollyDB operations and provider calls since tracking began or counters reset.", empty: "No query counters reported." },
   { label: "P95 connection latency", Icon: Timer, title: "P95 connection latency", detail: "Running 95th percentile of successful connection checks in the last 24 hours.", empty: "No successful connection checks recorded." },
-  { label: "Replication lag", Icon: ArrowsClockwise, title: "Replication lag", detail: "Highest reported replay delay across replicas.", empty: "No replica has reported replay lag." },
+  { label: "Probe success rate", Icon: Pulse, title: "Hourly probe success rate", detail: "Percentage of recorded database checks that passed each hour. Hours without checks are excluded.", empty: "Waiting for database probes." },
 ];
 const palette = ["#6355ed", "#20b5a2", "#659af6", "#eaa442", "#b57be9", "#e57591"];
 const color = (index: number) => palette[index % palette.length];
@@ -42,9 +42,10 @@ export default function DatabaseAnalytics({ clusterId, databases, refreshing, ca
   const id = useId();
   const [history,setHistory]=useState<{at:number;databases:ProbeHistory[]}|null>(null);
   const [probeError,setProbeError]=useState(false);
+  const canProbe=databases.some(db=>db.adapter!=="mongo"&&(db.adapter!=="pollybase"||!db.pollydbIsolation||db.pollydbIsolation==="ready"));
   const hasPollyDB=databases.some(db=>db.adapter==='pollybase');
   useEffect(()=>{
-    if(!hasPollyDB)return;
+    if(!canProbe)return;
     const controller=new AbortController();
     let busy=false;
     async function refresh(){
@@ -70,18 +71,20 @@ export default function DatabaseAnalytics({ clusterId, databases, refreshing, ca
       document.removeEventListener('visibilitychange',refresh);
       window.removeEventListener('online',refresh);
     };
-  },[clusterId,hasPollyDB]);
-  const readings = useMemo(()=>hasPollyDB&&history?databaseMetrics(databases,history.at,history.databases):databaseMetrics(databases),[databases,hasPollyDB,history]);
+  },[clusterId,canProbe]);
+  const readings = useMemo(()=>canProbe&&history?databaseMetrics(databases,history.at,history.databases):databaseMetrics(databases),[databases,canProbe,history]);
   const probeMode=readings.usingProbes||(hasPollyDB&&!readings.samples);
   const cards=probeMode?[metrics[0],{label:'P95 probe latency',title:'P95 probe latency',Icon:Timer,
     detail:'Running 95th percentile of successful database monitoring queries over the last 24 hours.',
     empty:probeError?'Monitoring unavailable.':'Waiting for successful database probes.'},metrics[2]]:metrics;
-  const values = [readings.queries,readings.p95,readings.lag];
+  const probeMessage = !canProbe ? "No supported databases" : probeError ? "Monitoring unavailable" : "Awaiting probes";
+  const values = [readings.queries,readings.p95,readings.successRate];
+  const units = ["", "ms", "%"];
   const notes = [
     readings.queries === null ? "Counters unavailable" : readings.partialQueries ? "Partial count" : "Since tracking or reset",
     probeMode ? (probeError ? (readings.samples?'Last known readings':'Monitoring unavailable') : readings.samples ? readings.samples+(readings.samples===1?' probe':' probes')+' in 24h':'Awaiting probes') :
       readings.samples + (readings.samples === 1 ? " check" : " checks") + " in 24h",
-    readings.lag === null ? "No lag reported" : "Highest reported lag",
+    readings.checks ? readings.passed+" of "+readings.checks+" passed"+(probeError?" · Last known":" in 24h") : probeMessage,
   ];
   const current = cards[selected];
   const points = readings.series[selected].filter(point=>point.at >= readings.now - hours * 3600000);
@@ -98,7 +101,7 @@ export default function DatabaseAnalytics({ clusterId, databases, refreshing, ca
               event.preventDefault();setSelected(next);tabs.current[next]?.focus();
             }}>
             <span className={s.label}><Icon size={17}/>{label}</span>
-            <strong>{value===null?"—":value.toLocaleString(undefined,{maximumFractionDigits:2})}{index>0&&value!==null&&<small> ms</small>}</strong>
+            <strong>{value===null?"—":value.toLocaleString(undefined,{maximumFractionDigits:2})}{units[index]&&value!==null&&<small>{index===1?" ":""}{units[index]}</small>}</strong>
             <span className={s.note}>{notes[index]}</span>
             <Sparkline points={readings.series[index]}/>
           </button>;
@@ -114,8 +117,8 @@ export default function DatabaseAnalytics({ clusterId, databases, refreshing, ca
           </div>
         </div>
         <p className={s.detail}>{current.detail}</p>
-        <DatabaseMetricChart key={selected+"-"+hours} points={points} label={current.label} unit={selected===0?"":"ms"}
-          empty={readings.series[selected].length?"No readings in the last "+hours+" hours.":current.empty}/>
+        <DatabaseMetricChart key={selected+"-"+hours} points={points} label={current.label} unit={units[selected]}
+          empty={readings.series[selected].length?"No readings in the last "+hours+"h.":selected===2?probeMessage:current.empty}/>
       </div>
     </section>
     <div className={s.pair}>

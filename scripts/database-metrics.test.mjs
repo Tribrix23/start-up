@@ -24,7 +24,7 @@ test('Pollydb counters remain separate, carry forward idle counts and never add 
 function database(id,source,queries,latency=100){return{id,name:id,status:'connected',verifiedAt:new Date(now).toISOString(),latencyMs:latency,telemetry:{source,queryCalls:queries,replicationLagMs:null,samples:[{at:new Date(now).toISOString(),latencyMs:latency,queryCalls:queries,replicationLagMs:null}]}};}
 test('query counters do not double count aliases of the same upstream database',()=>{
   const stats=databaseMetrics([database('first','shared',42),database('second','shared',42),database('third','other',10)],now);
-  assert.equal(stats.queries,52);assert.equal(stats.groups.length,2);assert.equal(stats.lag,null);
+  assert.equal(stats.queries,52);assert.equal(stats.groups.length,2);assert.equal(stats.successRate,null);
 });
 test('P95 uses measured connection checks and ignores observations older than 24 hours',()=>{
   assert.equal(percentile95(Array.from({length:20},(_,index)=>index+1)),19);
@@ -32,11 +32,24 @@ test('P95 uses measured connection checks and ignores observations older than 24
   const stats=databaseMetrics([database('current','current',null,123),old],now);
   assert.equal(stats.p95,123);assert.equal(stats.samples,1);assert.equal(stats.queries,null);
 });
-test('missing replication data is not shown as zero, and actual zero counters remain valid',()=>{
-  const row=database('first','shared',0);
-  const stats=databaseMetrics([row],now);assert.equal(stats.queries,0);assert.equal(stats.lag,null);
-  row.telemetry.replicationLagMs=0;row.telemetry.samples[0].replicationLagMs=0;
-  assert.equal(databaseMetrics([row],now).lag,0);
+test('probe success includes failures, excludes missing hours and weights each recorded check equally',()=>{
+  const sample=(offset,ok)=>({at:new Date(now+offset).toISOString(),ok,latency:ok?2:0});
+  const db=database('first','shared',0);
+  const other=database('second','external',7);
+  const history=[
+    {id:'first',samples:[sample(-86400001,true),sample(-7200000,false),sample(-100,true),sample(1,true),sample(0,undefined)]},
+    {id:'second',samples:[sample(0,true)]},
+    {id:'removed',samples:[sample(0,false)]},
+  ];
+  const stats=databaseMetrics([db,other],now,history);
+  assert.equal(stats.passed,2);
+  assert.equal(stats.checks,3);
+  assert.equal(stats.successRate,200/3);
+  assert.deepEqual(stats.series[2],[{at:now-7200000,value:0},{at:now,value:100}]);
+  assert.equal(stats.p95,100);
+  assert.equal(databaseMetrics([db],now).queries,0);
+  assert.equal(databaseMetrics([db],now).successRate,null);
+  assert.equal(databaseMetrics([db],now,[{id:'first',samples:[sample(0,false)]}]).successRate,0);
 });
 
 test('overview uses only successful current-cluster probes for the 24h P95',()=>{
@@ -47,6 +60,9 @@ test('overview uses only successful current-cluster probes for the 24h P95',()=>
   {id:'other',samples:[sample(333)]}];
  const result=databaseMetrics([db],now,history);
  assert.equal(result.samples,4);
+ assert.equal(result.passed,6);
+ assert.equal(result.checks,7);
+ assert.equal(result.series[2][0].value,600/7);
  assert.equal(result.p95,14.549);
  assert.equal(result.series[1].at(-1).value,result.p95);
  assert.deepEqual(result.series[0],databaseMetrics([db],now).series[0]);
