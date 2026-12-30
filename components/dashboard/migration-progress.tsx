@@ -7,6 +7,7 @@ export type MigrationSnapshot={measurement?:{rate:number;seconds:number};reusing
 
 function phaseLabel(progress:MigrationSnapshot){
  const table=`${progress.schema}.${progress.table}`;
+ const rows=`${progress.imported.toLocaleString()}${typeof progress.totalRows==='number'?` / ${progress.totalRows.toLocaleString()}`:''} rows`;
  if(progress.state==='succeeded')return `${table} is ready`;
  if(progress.state==='queued'&&progress.retryAt)return `${table} · Retry ${progress.retryCount} scheduled for ${new Date(progress.retryAt).toLocaleTimeString()}`;
  if(['failed','needs_review'].includes(progress.state))return `${table} needs attention`;
@@ -15,10 +16,10 @@ function phaseLabel(progress:MigrationSnapshot){
   case 'repairing':return `Restoring ${table} · ${progress.imported.toLocaleString()} / ${progress.totalRows??0} rows`;
   case 'rebalancing':return `Redistributing ${table} · ${progress.imported.toLocaleString()} / ${progress.totalRows??256} buckets`;
   case 'freezing':return `Securing ${table} for copying`;
-  case 'copying':return `${progress.reusingPlacement?'Reconciling':'Copying'} ${table} · ${progress.imported.toLocaleString()}${typeof progress.totalRows==='number'?` / ${progress.totalRows.toLocaleString()}`:''} rows`+(progress.measurement?` · ${progress.measurement.rate.toFixed(1)} rows/s (${progress.measurement.seconds}s avg)`:'');
-  case 'verifying':return `Verifying ${table} rows`;
+  case 'copying':return `${progress.reusingPlacement?'Reconciling':'Copying'} ${table} · ${rows}`+(progress.measurement?` · ${progress.measurement.rate.toFixed(1)} rows/s (${progress.measurement.seconds}s avg)`:'');
+  case 'verifying':return `Verifying ${table} · ${rows}`;
   case 'activating':return `Publishing ${table} on each shard`;
-  case 'catching_up':return `Applying recent changes to ${table}`;
+  case 'catching_up':return `Applying recent changes to ${table} · ${rows}`;
   case 'awaiting_cutover':return `Waiting to switch ${table} traffic`;
   case 'fenced':return `Finalizing ${table}`;
   default:return `Preparing ${table} for sharding`;
@@ -48,7 +49,7 @@ export default function MigrationProgress({progress,spinner=true}:{progress:Migr
  },[active,progress.id]);
  const measured=typeof progress.etaSeconds==='number'&&Number.isFinite(progress.etaSeconds)&&progress.etaSeconds>0?progress.etaSeconds:null;
  const seconds=measured;
- const estimating=active&&!['verifying','activating','fenced','awaiting_cutover'].includes(progress.phase??'');
+ const estimating=active&&!['catching_up','verifying','activating','fenced','awaiting_cutover'].includes(progress.phase??'');
  const estimate=seconds===null?null:seconds<60?`~${Math.ceil(seconds)}s`:`~${Math.ceil(seconds/60)} min`;
  return <span className={styles.progress} role="status" aria-live="polite">
   {spinner&&active&&<MigrationSpinner/>}

@@ -16,7 +16,7 @@ type ImportTable={schema:string;name:string;oid:number;key:string;columns:string
 type ImportStatus=MigrationSnapshot&{state:string;imported:number;message:string;schema:string;table:string;mode?:string;phase?:string;captureReady?:boolean;currentOwner?:string;snapshotComplete?:boolean;cutoverRequested?:boolean};
 type StoredMember={id:string;name:string;adapter:string;routedRecords:number;table:string;targetTable?:string;status:string;storage:null|{database:string;records:number;versions:number;samples:{key:string;version:string;bucket:number;document:Record<string,unknown>}[]}};
 type Placement={collectionId:string;checkedAt:string;table:string;members:StoredMember[]};
-type Runtime = {groupProgress?:ImportStatus|null;table:null|{schema:string;table:string;key:string;online?:boolean;reusingPlacement?:boolean;colocation?:{group:string}};groupState?:string;groupError?:string;id:string;policyId:string;name:string;copies:number;generation:number;records:number;movingBuckets:number;repairingRecords:number;totalBuckets:number;retiredBuckets:number;failedBuckets:number;nodes:string[];rebalanceTotal?:number;rebalanceEtaSeconds?:number|null;publicCleanupBuckets?:number;cleanupEtaSeconds?:number|null;plannedNodes?:string[];importState?:string};
+type Runtime = {groupId?:string;groupProgress?:ImportStatus|null;table:null|{schema:string;table:string;key:string;online?:boolean;reusingPlacement?:boolean;colocation?:{group:string}};groupState?:string;groupError?:string;id:string;policyId:string;name:string;copies:number;generation:number;records:number;movingBuckets:number;repairingRecords:number;totalBuckets:number;retiredBuckets:number;failedBuckets:number;nodes:string[];rebalanceTotal?:number;rebalanceEtaSeconds?:number|null;publicCleanupBuckets?:number;cleanupEtaSeconds?:number|null;plannedNodes?:string[];importState?:string};
 export type ShardingRuntimeState = 'none' | 'importing' | 'needs-review' | 'rebalancing' | 'ready' | 'table-ready';
 function runtimeState(runtime: Runtime | null, imported: ImportStatus | null): ShardingRuntimeState {
  if(!runtime)return 'none';
@@ -27,16 +27,29 @@ function runtimeState(runtime: Runtime | null, imported: ImportStatus | null): S
  if(runtime.failedBuckets)return 'needs-review';
  return runtime.movingBuckets||runtime.repairingRecords||runtime.publicCleanupBuckets?'rebalancing':runtime.table?'table-ready':'ready';
 }
+function activeCopy(options:Runtime[], selected:Runtime|null){
+ if(!selected?.groupId||selected.groupError||selected.groupState!=='migrating')return null;
+ const copy=selected.groupProgress;
+ if(copy?.state!=='running'||copy.phase!=='copying')return null;
+ return options.find(item=>item.groupId===selected.groupId&&item.table?.schema===copy.schema&&item.table.table===copy.table)??null;
+}
 function runtimeProgress(runtime:Runtime|null, imported:ImportStatus|null):MigrationSnapshot|null{
  if(runtime?.groupState&&runtime.groupState!=='active'){
-  const current=runtime.groupProgress;
-  const phase=current?.phase??(runtime.groupState==='migrating'?'activating':runtime.groupState==='copying'?'rebalancing':runtime.groupState);
-  return {id:current?.id??runtime.id,state:runtime.groupError?'needs_review':'running',
+  // The policy badge may follow another member. This panel always describes
+  // its own table, including the first render after a tab change.
+  const group=runtime.groupProgress;
+  const importing=runtime.groupState==='queued'||runtime.groupState==='migrating';
+  const current=importing
+   ? imported??(group&&group.table===runtime.table?.table&&group.schema===runtime.table.schema?group:null)
+   : group;
+  const phase=current?.phase??(runtime.groupState==='migrating'?'preparing':runtime.groupState==='copying'?'rebalancing':runtime.groupState);
+  return {id:current?.id??runtime.id,state:runtime.groupError?'needs_review':current?.state??'running',
+   reusingPlacement:runtime.table?.reusingPlacement,retryAt:current?.retryAt,retryCount:current?.retryCount,
    schema:current?.schema??runtime.table?.schema??'',table:current?.table??runtime.table?.table??runtime.name,
    phase,imported:current?.imported??(phase==='rebalancing'?Math.max(0,(runtime.rebalanceTotal||256)-runtime.movingBuckets):runtime.records),
    totalRows:current?.totalRows??(phase==='rebalancing'?runtime.rebalanceTotal||256:null),
    etaSeconds:current?.etaSeconds??(phase==='rebalancing'?runtime.rebalanceEtaSeconds:null),
-   message:runtime.groupError?runtime.groupError+'. Retrying automatically.':runtime.table?.online&&['queued','migrating'].includes(runtime.groupState)?'The family switches together after verification.':'Application access resumes after all related tables are verified.'};
+   message:runtime.groupError?runtime.groupError+'. Retrying automatically.':current?.retryAt||current?.state==='failed'||current?.state==='needs_review'?current.message:runtime.table?.online&&['queued','migrating'].includes(runtime.groupState)?'The family switches together after verification.':'Application access resumes after all related tables are verified.'};
  }
  // A dirty publication during import is part of copying, not a separate recovery.
  if(imported&&imported.state!=='succeeded')return {...imported,reusingPlacement:runtime?.table?.reusingPlacement};
@@ -84,6 +97,7 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
  useEffect(()=>{
   const controller=new AbortController();
   const meter=copyRateMeter();
+  let lastAutomaticId='';
   let inFlight=false,lastLoaded=0,pollDelay=10000;
   async function load(){
    if(inFlight||controller.signal.aborted||mutation.current%2||Date.now()-lastLoaded<pollDelay)return;lastLoaded=Date.now();
@@ -94,7 +108,11 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
     const response=await fetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store',signal});
     const data=await response.json();if(!response.ok)throw Error(data.error||'Could not load sharding runtimes.');
     const options:Runtime[]=data.collections.filter((item:Runtime)=>item.policyId===policyId);
-    const found:Runtime|null=options.find(item=>item.id===selectedCollection)??options[0]??null;
+    const pinned=options.find(item=>item.id===selectedCollection);
+    const initial=pinned??options.find(item=>item.id===lastAutomaticId)??options[0]??null;
+    const copying=activeCopy(options,initial);
+    const found=pinned??copying??initial;
+    lastAutomaticId=found?.id??'';
     let imported:ImportStatus|null=null;
     if(found){const state=await fetch(`/api/clusters/${clusterId}/sharding/${found.id}/import`,{cache:'no-store',signal});if(!state.ok)throw Error('Could not load collection import status.');imported=(await state.json()).import;}
     if(!controller.signal.aborted&&revision===mutation.current){setTableAllowance(data.tableAllowance);setCollections(options);setImportStatus(imported);setRuntime(found);
@@ -102,7 +120,10 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
      const key=snapshot?.state==='running'&&snapshot.phase==='copying'?JSON.stringify([found?.id,snapshot.id,snapshot.schema,snapshot.table,snapshot.retryCount]):'';
      const reading=meter(key,snapshot?.imported??0,performance.now());
      setMeasurement(reading);
-     onStatus(policyId,runtimeState(found,imported),snapshot&&{...snapshot,measurement:reading});
+     const badge=copying&&copying!==found
+      ?runtimeProgress(copying,copying.groupProgress??null)
+      :snapshot&&{...snapshot,measurement:reading};
+     onStatus(policyId,runtimeState(found,imported),badge);
      pollDelay=options.some(shardPolicyWorking)||imported&&!['succeeded','failed','needs_review'].includes(imported.state)?2000:10000;setLoaded(true);setError('');}
    }catch(reason){if(!controller.signal.aborted&&revision===mutation.current)setError((reason as Error).message);}finally{inFlight=false;}
   }
@@ -167,17 +188,17 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
  const canEnrollTable=!runtime||!runtime.table&&runtime.records===0&&!importStatus;
  if(!loaded&&!error)return <PolicyRuntimeSkeleton/>;
  return <div className={styles.runtime}>
-  <div className={ui.runtimeHeader}><div><span className={ui.eyebrow}>{runtime?.table?'TABLE SHARDING':runtime?'LEGACY DOCUMENT COLLECTION':'TABLE SHARDING'}</span><h3>{needsInitialization?'Set up table sharding':runtime?.table?`${runtime.table.schema}.${runtime.table.table}`:runtime?.name??'Set up table sharding'}</h3><p>{!loaded?'Loading collection…':needsInitialization?`Choose a table for ${uninitializedDatabases.map(node=>node.name).join(', ')}. Existing shards keep serving requests.`:initializingOnline?onlineStatus:migrating?'Application access starts after verification.':runtime?'Requests route through Pollybase to the current shard owners.':managedPolicy?'Waiting for isolated PollyDB storage.':'Select a real table to distribute across the connected databases.'}</p></div>{loaded&&!managedPolicy&&(needsInitialization?<TableShardingSetup locked={policyWorking} tableAllowance={tableAllowance} initialize label="Set up table sharding" clusterId={clusterId} policyId={policyId} policyName={policyName} strategy={strategy} keyMode={keyMode} policyKey={policyKey} nodes={storageOptions} enrolledTables={collections} onConfigured={id=>{if(id)setSelectedCollection(id);setRefresh(value=>value+1);}}/>:canEnrollTable?<TableShardingSetup locked={policyWorking} tableAllowance={tableAllowance} clusterId={clusterId} policyId={policyId} policyName={policyName} strategy={strategy} keyMode={keyMode} policyKey={policyKey} collectionId={runtime?.id} nodes={postgres.filter(node=>policyNodes.includes(node.id)&&(!runtime||runtime.nodes.includes(node.id)))} onConfigured={id=>{if(id)setSelectedCollection(id);setRefresh(value=>value+1);}}/>:<button type="button" className={styles.edit} disabled={policyWorking||busy||!runtime&&!!setupIssue||migrating} onClick={configure}>{runtime?'Manage shards':'Set up live collection'}</button>)}</div>
+  <div className={ui.runtimeHeader}><div><span className={ui.eyebrow}>{runtime?.table?'TABLE SHARDING':runtime?'LEGACY DOCUMENT COLLECTION':'TABLE SHARDING'}</span><h3>{needsInitialization?'Set up table sharding':runtime?.table?`${runtime.table.schema}.${runtime.table.table}`:runtime?.name??'Set up table sharding'}</h3><p>{!loaded?'Loading collection…':needsInitialization?`Choose a table for ${uninitializedDatabases.map(node=>node.name).join(', ')}. Existing shards keep serving requests.`:initializingOnline?onlineStatus:migrating?'Application access starts after verification.':runtime?'Requests route through Pollybase to the current shard owners.':managedPolicy?'Waiting for isolated PollyDB storage.':'Select a real table to distribute across the connected databases.'}</p></div>{loaded&&!managedPolicy&&(needsInitialization?<TableShardingSetup locked={policyWorking} tableAllowance={tableAllowance} initialize label="Set up table sharding" clusterId={clusterId} policyId={policyId} policyName={policyName} strategy={strategy} keyMode={keyMode} policyKey={policyKey} nodes={storageOptions} enrolledTables={collections} onConfigured={id=>{setSelectedCollection(id??'');setRefresh(value=>value+1);}}/>:canEnrollTable?<TableShardingSetup locked={policyWorking} tableAllowance={tableAllowance} clusterId={clusterId} policyId={policyId} policyName={policyName} strategy={strategy} keyMode={keyMode} policyKey={policyKey} collectionId={runtime?.id} nodes={postgres.filter(node=>policyNodes.includes(node.id)&&(!runtime||runtime.nodes.includes(node.id)))} onConfigured={id=>{setSelectedCollection(id??'');setRefresh(value=>value+1);}}/>:<button type="button" className={styles.edit} disabled={policyWorking||busy||!runtime&&!!setupIssue||migrating} onClick={configure}>{runtime?'Manage shards':'Set up live collection'}</button>)}</div>
 
   {loaded&&!managedPolicy&&<section className={ui.tableRoster} aria-label="Sharded tables">
-   <div className={ui.tableRosterHeading}><div><strong>Sharded tables</strong><p>{tableAllowance?`${tableAllowance.used} of ${tableAllowance.limit} used across your account · ${tableAllowance.plan}`:'Loading table allowance…'}</p></div><TableShardingSetup locked={policyWorking} tableAllowance={tableAllowance} label="Add table" clusterId={clusterId} policyId={policyId} policyName={policyName} strategy={strategy} keyMode={keyMode} policyKey={policyKey} nodes={storageOptions} onConfigured={id=>{if(id)setSelectedCollection(id);setRefresh(value=>value+1);}}/></div>
+   <div className={ui.tableRosterHeading}><div><strong>Sharded tables</strong><p>{tableAllowance?`${tableAllowance.used} of ${tableAllowance.limit} used across your account · ${tableAllowance.plan}`:'Loading table allowance…'}</p></div><TableShardingSetup locked={policyWorking} tableAllowance={tableAllowance} label="Add table" clusterId={clusterId} policyId={policyId} policyName={policyName} strategy={strategy} keyMode={keyMode} policyKey={policyKey} nodes={storageOptions} onConfigured={id=>{setSelectedCollection(id??'');setRefresh(value=>value+1);}}/></div>
    {!!collections.filter(item=>item.table).length&&<div className={ui.tableTabs}>{collections.filter(item=>item.table).map(item=><button type="button" key={item.id} aria-pressed={runtime?.id===item.id} onClick={()=>{selectTable(item.id);}}><Database size={15}/><span>{item.table!.schema}.{item.table!.table}</span></button>)}</div>}
    {tableAllowance&&tableAllowance.remaining===0&&<p className={ui.hint} role="status">Your {tableAllowance.plan} plan has no sharded table slots left. {!tableAllowance.limit?'Check your subscription.':tableAllowance.plan.toLowerCase()==='enterprise'?'Free up a slot or request a higher limit.':<>Free up a slot or <a href="/pricing" target="_blank" rel="noopener noreferrer">upgrade your plan</a>.</>} You can still manage existing tables.</p>}
   </section>}
   {loaded&&(!runtime||managedPolicy)&&setupIssue&&<p role="status" className={ui.hint}>{setupIssue}</p>}
   {error&&<div role="alert" className={styles.error}>{error}</div>}
-  {runtime&&<div className={ui.metrics}><div><span>{migrating?(runtime.table?.reusingPlacement?'Rows processed':'Rows copied'):'Routed records'}</span><strong>{(migrating && progress?.table===runtime.table?.table && progress?.schema===runtime.table?.schema ? progress?.imported??runtime.records : importStatus?.imported??runtime.records).toLocaleString()}</strong></div><div><span>Active databases</span><strong>{runtime.nodes.length}</strong></div><div><span>Copies per record</span><strong>{runtime.copies}<small>{runtime.copies===1?'No mirror':'Mirrored'}</small></strong></div></div>}
-  {progress&&<div className={ui.migration}>{progress.state==='succeeded'&&<CheckCircle size={19}/>}<div><MigrationProgress progress={progress}/><p>{progress.retryAt||progress.state==='failed'||progress.state==='needs_review'?progress.message:initializingOnline?'Only verified shards receive application traffic.':runtime?.groupState&&runtime.groupState!=='active'||rebalancing?progress.message:migrating?'Tables become visible while rows copy. Application access starts after verification.':progress.message}</p></div></div>}
+  {runtime&&<div className={ui.metrics}><div><span>{migrating?(runtime.table?.reusingPlacement?'Rows processed':'Rows copied'):'Routed records'}</span><strong>{(migrating ? importStatus?.imported??progress?.imported??runtime.records : runtime.records).toLocaleString()}</strong></div><div><span>Active databases</span><strong>{runtime.nodes.length}</strong></div><div><span>Copies per record</span><strong>{runtime.copies}<small>{runtime.copies===1?'No mirror':'Mirrored'}</small></strong></div></div>}
+  {progress&&<div className={ui.migration}>{progress.state==='succeeded'&&<CheckCircle size={19}/>}<div><MigrationProgress key={runtime?.id} progress={progress}/><p>{progress.retryAt||progress.state==='failed'||progress.state==='needs_review'?progress.message:initializingOnline?'Only verified shards receive application traffic.':runtime?.groupState&&runtime.groupState!=='active'||rebalancing?progress.message:migrating?'Tables become visible while rows copy. Application access starts after verification.':progress.message}</p></div></div>}
   {runtime&&<section className={ui.storage}><header><div><h4>Shard storage</h4><p>{runtime.table?`Row counts for ${runtime.table.schema}.${runtime.table.table} in each database.`:'Physical records in your connected databases.'}</p></div><span className={ui.hint} role="status">{checkingStorage?'Updating…':storageError?'Updates delayed':'Automatic updates'}</span><button type="button" className={styles.edit} disabled={checkingStorage} onClick={()=>setStorageRefresh(n=>n+1)}>Refresh counts</button></header>
    {storageError&&<p className={styles.error} role="alert">{storageError}</p>}
    {placement?<><div className={ui.tableScroll}><table><thead><tr><th>Database</th><th>Target table</th><th>Stored rows</th><th>{initializingOnline?'Assigned rows':'Routed records'}</th><th/></tr></thead><tbody>{placement.members.map(member=><tr key={member.id}><td><span className={ui.provider}><DatabaseProviderIcon adapter={member.adapter} size={19}/><strong>{member.name}</strong></span></td><td><code>{member.targetTable??member.table}</code><small>{member.status==='connected'?(migrating?'Table visible · migration in progress':'Public table ready'):member.status==='staging'?'Rows in private staging · awaiting publication':member.status==='preparing'?'Preparing destination table':member.status==='missing'?'Table missing · recovery pending':'Connection unavailable'}</small></td><td>{member.storage?.records.toLocaleString()??'—'}</td><td>{member.routedRecords.toLocaleString()}</td><td><button type="button" className={styles.edit} disabled={!member.storage} onClick={()=>{setInspected(member);inspector.current?.showModal();}}>{member.status==='staging'?'Preview copies':'View records'}</button></td></tr>)}</tbody></table></div><p className={ui.hint}>Checked {new Date(placement.checkedAt).toLocaleTimeString()}. During a move, counts can briefly include rows awaiting verified cleanup.</p></>:<div className={ui.storageEmpty}><Database size={20}/><p>Reading storage from your databases…</p></div>}
