@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CaretDown, Eye, EyeSlash } from "@phosphor-icons/react";
 import { useDashboard } from "./dashboard-shell";
 import { assessClusterPassword, clusterStrengthLabels, minimumClusterStrength } from "@/lib/clusters/password-policy";
-import { audiences, clusterPath, clusterPlans, providers, topologies, useCases } from "@/lib/dashboard/cluster-config";
+import { audiences, clusterPath, providers, topologies, useCases } from "@/lib/dashboard/cluster-config";
 import type { Blueprint } from "@/lib/dashboard/blueprints";
 import BlueprintPreview from "./blueprint-preview";
 import { ClusterBlueprints } from "./cluster-dashboard";
@@ -53,7 +53,7 @@ export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint })
     const secret = password.current?.value ?? "";
     if (!checkPassword(secret)) { password.current?.focus(); return; }
     setPending(true);
-    const validation = await addDraft({ region, name: String(form.get("name") ?? "").trim(), plan: String(form.get("plan") ?? ""), topology, audience: String(form.get("audience") ?? "Personal"), useCase: String(form.get("useCase") ?? ""), provider: String(form.get("provider") ?? "") }, secret, blueprint?.slug);
+    const validation = await addDraft({ region, name: String(form.get("name") ?? "").trim(), topology, audience: String(form.get("audience") ?? "Personal"), useCase: String(form.get("useCase") ?? ""), provider: String(form.get("provider") ?? "") }, secret, blueprint?.slug);
     setPending(false);
     if (validation) { setError(validation); return; }
     // Clear the secret after the server stores its salted hash.
@@ -69,10 +69,9 @@ export default function NewClusterForm({ blueprint }: { blueprint?: Blueprint })
       <Link href={`${clusterPath(userId)}/connect-cli`} transitionTypes={["cluster-navigation"]}>Connect via CLI</Link>
     </nav>
     <form className={styles.form} onSubmit={submit} aria-busy={pending} inert={pending}>
-      <header className={styles.intro}>{blueprint && <span className={styles.blueprintLabel}>CLUSTER BLUEPRINT</span>}<h1>{blueprint?.name ?? "Create a new cluster"}</h1><p>{blueprint?.description ?? "Clusters group your connected databases, topologies, and sharding rules. Each cluster can be configured with its own team seats and billing plan."}</p></header>
+      <header className={styles.intro}>{blueprint && <span className={styles.blueprintLabel}>CLUSTER BLUEPRINT</span>}<h1>{blueprint?.name ?? "Create a new cluster"}</h1><p>{blueprint?.description ?? "Clusters group your connected databases, topologies, and sharding rules."}</p></header>
       {blueprint && <BlueprintPreview blueprint={blueprint} />}
       <div className={styles.row}><label htmlFor="new-cluster-name">Name</label><div><input id="new-cluster-name" name="name" defaultValue={blueprint?.defaultName ?? "prod-core-infra"} required minLength={2} maxLength={63} pattern="[a-zA-Z0-9][a-zA-Z0-9 _\-]{1,62}" autoComplete="off" aria-describedby="cluster-name-help" /><p id="cluster-name-help">What’s the name of your cluster or team? You can change this later.</p></div></div>
-      <div className={styles.row}><label htmlFor="new-cluster-plan">Plan</label><div><select id="new-cluster-plan" name="plan" defaultValue="Developer" aria-describedby="cluster-plan-help">{clusterPlans.map(plan => <option key={plan.value} value={plan.value}>{plan.label}</option>)}</select><p id="cluster-plan-help">Developer is active for free. Paid selections are saved as requests until billing is available. <Link href="/pricing" scroll={false}>Learn more</Link>.</p></div></div>
       <div className={styles.row}>
         <label htmlFor="new-cluster-region">Region</label>
         <div>

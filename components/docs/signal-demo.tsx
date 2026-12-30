@@ -538,7 +538,7 @@ function vault(save: boolean) {
           postgres://••••••
         </Text>
         <Text x={92} y={99} fill={emerald}>
-          Test passed
+          {save ? "Verified" : "Verifying…"}
         </Text>
       </Card>
       {save ? (
@@ -652,10 +652,10 @@ const scenes = {
     ],
   ),
   vault: comparison(
-    "Test and save a database connection",
+    "How Pollybase saves a database connection",
     vault,
-    ["Test", "Testing checks authentication and reachability without saving the connection URI."],
-    ["Save", "After another successful check, the service encrypts the connection URI for storage."],
+    ["Verification", "Save database first checks authentication and reachability."],
+    ["Storage", "Once verification succeeds, Pollybase encrypts and stores the connection URI."],
   ),
 };
 export function Demo({ scene }: { scene: keyof typeof scenes }) {

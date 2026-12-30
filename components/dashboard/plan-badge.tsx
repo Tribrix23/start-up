@@ -2,7 +2,7 @@ import styles from "./plan-badge.module.css";
 
 export default function PlanBadge({ plan }: { plan: string }) {
   return (
-    <span className={styles.badge} title={plan + " workspace plan"}>
+    <span className={styles.badge} title={plan + " account plan"}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path fill="#d8ddff" d="M1 10 6 4h10l5 6-10 11Z" />
         <path fill="#92adff" d="m1 10 5-6 1 6Z" />

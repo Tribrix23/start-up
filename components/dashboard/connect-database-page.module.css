@@ -38,6 +38,7 @@
 .tls span span { display: block; font-size: 13px; line-height: 18px; color: var(--dashboard-muted,#64748b); }
 .details footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--dashboard-border,#e2e8f0); background: var(--dashboard-subtle,#f8fafc); }
 .details footer > div { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.details footer > div:only-child { margin-inline-start: auto; }
 .details footer .primary[aria-busy=true] { gap: 7px; cursor: progress; }
 .details footer .primary svg { flex-shrink: 0; }
 .details footer :is(a,button) { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 16px; border: 1px solid var(--dashboard-border,#e2e8f0); border-radius: 8px; background: var(--dashboard-surface,#fff); font-size: 12px; line-height: 16px; font-weight: 500; }

@@ -9,7 +9,6 @@ const previews = {
     title: "New cluster",
     fields: [
       ["Name", "notes-demo"],
-      ["Plan", "Developer"],
       ["Region", "Auto"],
       ["Password", "••••••••••••"],
     ],
@@ -35,11 +34,10 @@ const previews = {
       ["Cluster", "notes-demo"],
       ["Display name", "notes"],
       ["Connection URI", "••••••••••••"],
-      ["Test connection", "Verified"],
     ],
     result: "notes",
     status: "Database saved",
-    caption: "Test connection verifies the details. Save database adds the connection to your cluster.",
+    caption: "Save database tests the connection before adding it to your cluster.",
   },
 };
 

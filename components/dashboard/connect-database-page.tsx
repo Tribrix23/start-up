@@ -5,7 +5,7 @@ import Link from "./workspace-link";
 import Image from "next/image";
 import {regionFlagPath} from "@/lib/clusters/region-flag";
 import {useRouter,useSearchParams} from "next/navigation";
-import { ArrowLeft, Eye, EyeSlash, Info, Network } from "@phosphor-icons/react";
+import { ArrowLeft, CircleNotch, Eye, EyeSlash, Info } from "@phosphor-icons/react";
 import styles from "./connect-database-page.module.css";
 import ManagedDatabaseForm from "./managed-database-form";
 import DatabaseProviderIcon from "./database-provider-icon";
@@ -48,7 +48,7 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
     if (uri.current) { uri.current.value = ""; uri.current.setCustomValidity(""); }
     if (password.current) password.current.value = "";
   }
-  async function check(action: "test" | "save") {
+  async function saveDatabase() {
     if(busy)return;
     if (!form.current?.reportValidity()) return;
     if (mode === 0 && uri.current) {
@@ -69,16 +69,36 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
       const providerError = hosts.map(host => databaseProviderError(adapters[adapter].id, host)).find(Boolean);
       if (providerError) { setFailed(true); setStatus(providerError); return; }
     } catch { setFailed(true); setStatus('Enter a valid database hostname.'); return; }
-    setBusy(true);setFailed(false);setStatus(action==='test'?'Testing authentication and certificate-verified TLS…':'Verifying and saving database…');
-    try{const response=await fetch(`/api/clusters/${clusterId}/databases${action==='test'?'/test':''}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await response.json();if(!response.ok)throw Error(result.error??'Could not connect database.');if(typeof result.region==='string')setDetectedRegion(result.region||null);setStatus(action==='test'?`Connection verified · ${result.version} · ${result.latencyMs} ms. Credentials have not been saved.`:'Database verified and securely saved.');if(action==='save'){rememberDatabaseNotice(clusterId,'connected',body.name);if(uri.current)uri.current.value='';if(password.current)password.current.value='';router.push(databasesHref);router.refresh();}}
-    catch(error){setFailed(true);setStatus((error as Error).message);}finally{setBusy(false);}
-
+    setBusy(true);
+    setFailed(false);
+    setStatus("Checking authentication and TLS before saving the connection.");
+    try {
+      const response = await fetch(`/api/clusters/${clusterId}/databases`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not connect database.");
+      if (typeof result.region === "string") setDetectedRegion(result.region || null);
+      setStatus("Database verified and securely saved.");
+      rememberDatabaseNotice(clusterId, "connected", body.name);
+      if (uri.current) uri.current.value = "";
+      if (password.current) password.current.value = "";
+      router.push(databasesHref);
+      router.refresh();
+    } catch (error) {
+      setFailed(true);
+      setStatus(error instanceof Error ? error.message : "Could not connect database.");
+    } finally {
+      setBusy(false);
+    }
   }
   return <div className={styles.page}>
     <header><Link className={styles.back} href={databasesHref}><ArrowLeft size={16} />Back to Databases</Link><h1>Connect database</h1><p>Connect an existing database or create a PollyDB partition for <code>{name}</code>.</p></header>
     <div>
       <fieldset disabled={busy} className={styles.providers}><legend>1. Database provider</legend><div>{adapters.map((item,index)=><label className={styles.adapter} key={item.id}><input type="radio" name="provider" value={item.id} checked={adapter===index} onChange={()=>selectAdapter(index)}/><span className={styles.providerLogo}><DatabaseProviderIcon adapter={item.id} size={28}/></span><strong>{item.name}</strong><span className={styles.providerDetail}>{item.detail}</span></label>)}</div></fieldset>
-      {adapters[adapter].id==="pollybase"?<ManagedDatabaseForm clusterId={clusterId} databasesHref={databasesHref}/>:<form ref={form} onChange={() => setStatus("")} aria-busy={busy} onSubmit={event => { event.preventDefault(); void check("save"); }}>
+      {adapters[adapter].id==="pollybase"?<ManagedDatabaseForm clusterId={clusterId} databasesHref={databasesHref}/>:<form ref={form} onChange={() => setStatus("")} aria-busy={busy} onSubmit={event => { event.preventDefault(); void saveDatabase(); }}>
       <section className={styles.details} aria-labelledby={`${id}-details`}>
         <div className={styles.fields}>
           <h2 id={`${id}-details`}>2. Connection details</h2>
@@ -112,8 +132,16 @@ export default function ConnectDatabasePage({ name, databasesHref,clusterId }: {
             </div>
           </fieldset>
         </div>
-        <div className={styles.tls}><label><input type="checkbox" checked readOnly name="tls" /><span><strong>Enforce TLS / SSL verification</strong><span>Verifies the database server certificate and hostname when testing or saving this connection.</span></span></label></div>
-        <footer><button type="button" disabled={busy} onClick={() => void check("test")}><Network size={16} />Test connection</button><div><Link href={databasesHref}>Cancel</Link><button type="submit" disabled={busy} className={styles.primary}>{busy?"Working…":"Save database"}</button></div></footer>
+        <div className={styles.tls}><label><input type="checkbox" checked readOnly name="tls" /><span><strong>Enforce TLS / SSL verification</strong><span>Pollybase tests the connection and verifies the server certificate and hostname before saving.</span></span></label></div>
+        <footer>
+          <div>
+            <Link href={databasesHref}>Cancel</Link>
+            <button type="submit" disabled={busy} aria-busy={busy} className={styles.primary}>
+              {busy && <CircleNotch size={16} weight="bold" className={styles.refreshing} aria-hidden="true" />}
+              {busy ? "Verifying and saving…" : "Save database"}
+            </button>
+          </div>
+        </footer>
       </section>
       {status && <div role={failed?"alert":"status"} className={styles.status} style={failed?{color:"#dc2626"}:undefined}><Info size={18} /><div><strong>{failed?"Connection failed":busy?"Connecting…":"Connection verified"}</strong><p>{status}</p></div></div>}
     </form>}

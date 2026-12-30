@@ -10,7 +10,7 @@ import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscrib
 import { appearanceColors, normalizePreferences, type Preferences } from '@/lib/dashboard/appearance';
 import Brand from "@/components/brand/polybase-brand";
 import { useSiteActions } from "@/components/site/site-shell";
-import { resolveCluster, clusterPath, validateClusterDraft, type ClusterDraft } from "@/lib/dashboard/cluster-config";
+import { type NewCluster, clusterPath, validateClusterDraft, type ClusterDraft } from "@/lib/dashboard/cluster-config";
 import styles from "./cluster-dashboard.module.css";
 import DashboardTools from "./dashboard-tools";
 import WorkspaceSwitcher from "./workspace-switcher";
@@ -22,7 +22,7 @@ import { workspacePath } from "@/lib/dashboard/cluster-config";
 import type { AuthenticatedUser } from "@/lib/auth/sessions";
 import ActionNotice from './action-notice';
 
-type DashboardState = { preferences: Preferences; updatePreferences: (patch: Partial<Preferences>) => void; preferencesStatus: string; updateCluster:(id:string,changes:Partial<ClusterDraft>)=>void; removeCluster: (id:string) => void; userId: string; profile: AuthenticatedUser; drafts: ClusterDraft[]; addDraft: (draft: ClusterDraft, password: string, blueprint?: string) => Promise<string | null> };
+type DashboardState = { preferences: Preferences; updatePreferences: (patch: Partial<Preferences>) => void; preferencesStatus: string; updateCluster:(id:string,changes:Partial<ClusterDraft>)=>void; removeCluster: (id:string) => void; userId: string; profile: AuthenticatedUser; drafts: ClusterDraft[]; addDraft: (draft: NewCluster, password: string, blueprint?: string) => Promise<string | null> };
 const DashboardContext = createContext<DashboardState | null>(null);
 
 export function useDashboard() {
@@ -31,7 +31,7 @@ export function useDashboard() {
   return context;
 }
 
-export default function DashboardShell({ userId, profile, avatarUrls = [], children, initialClusters, initialPreferences }: { userId: string; profile: AuthenticatedUser; avatarUrls?: string[]; children: ReactNode; initialClusters: ClusterDraft[]; initialPreferences: Preferences }) {
+export default function DashboardShell({ userId, profile, avatarUrls = [], children, accountPlan, initialClusters, initialPreferences }: { userId: string; profile: AuthenticatedUser; avatarUrls?: string[]; children: ReactNode; accountPlan: string; initialClusters: ClusterDraft[]; initialPreferences: Preferences }) {
   const [preferences, setPreferences] = useState(initialPreferences);
   const [preferencesStatus, setPreferencesStatus] = useState('');
   const queuedPreferences = useRef(JSON.stringify(initialPreferences));
@@ -76,10 +76,7 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
     setDrafts(previous=>previous.filter(item=>item.id!==id));
     setDeletionNotice(previous=>({message:cluster?`${cluster.name} was deleted. Connected provider databases were kept.`:'Cluster deleted. Connected provider databases were kept.',sequence:previous.sequence+1}));
   }
-  const currentWorkspace=clusterId?resolveCluster(drafts,clusterId):undefined;
-  const paidPlans=["Pro","Business Basic","Business Pro","Enterprise"];
-  const plan=currentWorkspace?.plan??drafts.find(draft=>paidPlans.includes(draft.plan))?.plan;
-  const paid=!!plan&&paidPlans.includes(plan);
+  const paid = ["Pro", "Business Basic", "Business Pro", "Enterprise"].includes(accountPlan);
   const theme = useSyncExternalStore(subscribeTheme, readThemeSnapshot, getServerThemeSnapshot);
   const [preference, resolvedTheme] = theme.split(":");
   useEffect(() => {
@@ -113,7 +110,7 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
   }, [accountOpen]);
 
   const [clusterError, setClusterError] = useState('');
-  async function addDraft(draft: ClusterDraft, password: string, blueprint?: string) {
+  async function addDraft(draft: NewCluster, password: string, blueprint?: string) {
     const error = validateClusterDraft(draft);
     if (error) return error;
     try {
@@ -147,7 +144,7 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
           <DashboardTools />
           <button className={`${styles.iconButton} ${motion.trigger}`} type="button" aria-label="Documentation" onClick={() => open("docs")}><NavigationIcon name="docs" size={17} /><span>Docs</span></button>
         </nav>
-        {paid ? <PlanBadge plan={plan} /> : <Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>}
+        {paid ? <PlanBadge plan={accountPlan} /> : <Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>}
         <div ref={account} className={styles.account}>
           <button ref={accountButton} className={styles.accountButton} type="button" aria-label={`Account: ${profile.email}`} aria-expanded={accountOpen} aria-controls={accountOpen ? "dashboard-account-dropdown" : undefined} onClick={() => setAccountOpen(!accountOpen)}>
             <AccountAvatar key={avatarUrls.join("|")} profile={profile} sources={avatarUrls} />
