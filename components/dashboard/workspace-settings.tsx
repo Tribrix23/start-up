@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {useDashboard} from "./dashboard-shell";
 import {workspacePath,clusterPath} from "@/lib/dashboard/cluster-config";
-import { Copy, Plus, X } from "@phosphor-icons/react";
+import { Check, Plus, X } from "@phosphor-icons/react";
 import styles from "./workspace-settings.module.css";
 import motion from "./navigation-motion.module.css";
 import NavigationIcon from "./navigation-icon";
@@ -42,7 +42,9 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
   const [saved, setSaved] = useState({ name, description: "" });
   const [draft, setDraft] = useState(saved);
   const [status, setStatus] = useState("");
-  const [copyStatus, setCopyStatus] = useState("");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "manual">("idle");
+  const copyTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
   const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -83,9 +85,27 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
   }
 
   function preview(action: string) { setNotice(action); dialog.current?.showModal(); }
-  async function copyId() {
-    try { await navigator.clipboard.writeText(clusterId); setCopyStatus("Copied"); }
-    catch { setCopyStatus("Copy unavailable. Select the Cluster ID to copy it."); }
+  async function copyId(field: HTMLButtonElement) {
+    try {
+      await navigator.clipboard.writeText(clusterId);
+      if (!field.isConnected) return;
+      window.clearTimeout(copyTimer.current);
+      setCopyStatus("copied");
+      copyTimer.current = window.setTimeout(() => setCopyStatus("idle"), 1600);
+    } catch {
+      if (!field.isConnected) return;
+      window.clearTimeout(copyTimer.current);
+      setCopyStatus("manual");
+      const value = field.querySelector("code");
+      const selection = window.getSelection();
+      if (value && selection) {
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      copyTimer.current = window.setTimeout(() => setCopyStatus("idle"), 5000);
+    }
   }
   return <div className={styles.workspace}>
     <aside className={styles.navigation} aria-label="Cluster settings navigation">
@@ -108,8 +128,21 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
         <header><h1>General Settings</h1><p>Manage the cluster name, description and gateway access.</p></header>
         <form className={styles.card} onSubmit={event => { event.preventDefault(); void action(save); }}>
           <div className={styles.row}><div><label htmlFor="settings-name">Cluster name</label><p>Displayed across your cluster directory and switcher.</p></div><input id="settings-name" disabled={!loaded||busy} required minLength={2} maxLength={63} pattern="[a-zA-Z0-9][a-zA-Z0-9 _\-]{1,62}" value={draft.name} onChange={event => { setDraft({ ...draft, name: event.target.value }); setStatus(""); }} /></div>
-          <div className={styles.row}><div><label htmlFor="settings-cluster-id">Cluster ID</label><p>Immutable reference used in API routes and SDKs.</p></div><div className={styles.copy}><input id="settings-cluster-id" readOnly value={clusterId} /><button type="button" onClick={copyId}><Copy size={16} />{copyStatus === "Copied" ? "Copied" : "Copy"}</button></div></div>
-          {copyStatus && <p className={styles.feedback} role="status">{copyStatus}</p>}
+          <div className={styles.row}>
+            <div>
+              <strong>Cluster ID</strong>
+              <p role="status">{copyStatus === "manual" ? "Clipboard unavailable. Copy the selected ID manually." : "Click to copy this ID for API routes and SDKs."}</p>
+            </div>
+            <div className={styles.idField} data-copied={copyStatus === "copied"}>
+              <button type="button" id="settings-cluster-id" aria-label={"Copy cluster ID " + clusterId}
+                onClick={event => copyId(event.currentTarget)}>
+                <code>{clusterId}</code>
+              </button>
+              <span role="status" className={styles.copyFeedback}>
+                {copyStatus === "copied" && <><Check size={16} weight="bold" aria-hidden="true" />Copied</>}
+              </span>
+            </div>
+          </div>
           <div className={styles.row}><div><label htmlFor="settings-description">Description</label><p>What this cluster is used for.</p></div><textarea id="settings-description" disabled={!loaded||busy} rows={2} maxLength={1000} placeholder="e.g. Production orders and inventory" value={draft.description} onChange={event => { setDraft({ ...draft, description: event.target.value }); setStatus(""); }} /></div>
 
 

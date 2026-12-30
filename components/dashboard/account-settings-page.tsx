@@ -5,6 +5,7 @@ import Link from "next/link";
 import AccessTokens from "./access-tokens";
 import AccountMfa from "./account-mfa";
 import RoundedSelect from "./rounded-select";
+import { pointerSizes, setPointerSize, usePointerSize } from "@/components/site/pointer-size";
 import type { Preferences } from "@/lib/dashboard/appearance";
 import AccountGithub from "./account-github";
 import AccountGoogle from "./account-google";
@@ -98,6 +99,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
   const [username, setUsername] = useState(userId);
   const [profileSaved, setProfileSaved] = useState(false);
 
+  const pointerSize = usePointerSize();
   const { tint, contrast, brightness, layerContrast, sidebar: sidebarBehavior, shortcuts: enabledShortcuts } = preferences;
   const setTint = (tint:number) => updatePreferences({tint});
   const setContrast = (contrast:number) => updatePreferences({contrast});
@@ -557,6 +559,16 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                         <input id="slider-layer" type="range" min={0} max={100} value={layerContrast} onChange={(e) => setLayerContrast(Number(e.target.value))} className={styles.range} />
                       </div>
                     </div>
+                  </div>
+
+                  <div className={`${styles.cardRow} ${styles.cardRowEqual}`}>
+                    <div className={styles.fieldMeta}>
+                      <label htmlFor="pointer-size" className={styles.fieldLabel}>Cursor size</label>
+                      <p id="pointer-hint" className={styles.fieldHint}>Saved in this browser. Choose System cursor to use your device’s pointer size and style.</p>
+                    </div>
+                    <RoundedSelect id="pointer-size" aria-describedby="pointer-hint" value={pointerSize} onChange={event => setPointerSize(event.target.value)}>
+                      {Object.entries(pointerSizes).map(([value, option]) => <option key={value} value={value}>{option.label}</option>)}
+                    </RoundedSelect>
                   </div>
 
                   <div className={`${styles.cardRow} ${styles.cardRowEqual}`}>

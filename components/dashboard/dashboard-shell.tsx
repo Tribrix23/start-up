@@ -2,8 +2,8 @@
 
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "./workspace-link";
-import { useParams, useSearchParams } from "next/navigation";
-import { CaretDown, X } from "@phosphor-icons/react";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
+import { CaretDown, PlayCircle, X } from "@phosphor-icons/react";
 import { SignOutScreen } from "@/components/auth/workspace-launch";
 import AccountAvatar from "./account-avatar";
 import PlanBadge from "./plan-badge";
@@ -64,6 +64,7 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
   }, [preferences]);
   const { open } = useSiteActions();
   const params = useParams();
+  const inWorkspace = usePathname().endsWith("/workspace");
   const search = useSearchParams();
   const clusterId = typeof params.clusterId === "string" ? params.clusterId : null;
   const [accountOpen, setAccountOpen] = useState(false);
@@ -161,6 +162,11 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
             <span>Signed in as</span><strong>{profile.email}</strong>
             <div className={styles.accountLinks}>
               {clusterId && <Link href={`/dashboard/${userId}/account`} className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="account" size={16} /><span>Account</span></Link>}
+              {inWorkspace && <button type="button" className={motion.trigger} aria-haspopup="dialog" onClick={() => {
+                setAccountOpen(false);
+                accountButton.current?.focus({ preventScroll: true });
+                window.dispatchEvent(new Event("pollybase:workspace-tour"));
+              }}><PlayCircle size={16} /><span>Workspace tour</span></button>}
               <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="previews" size={16} /><span>Feature previews</span></button>
               <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="changelog" size={16} /><span>Changelog</span></button>
             </div>

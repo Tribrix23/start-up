@@ -1,5 +1,6 @@
 "use client";
 
+import WorkspaceTour from "./workspace-tour";
 import { useCallback,useEffect,useState } from "react";
 import Link from "./workspace-link";
 import { useSearchParams } from "next/navigation";
@@ -108,6 +109,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
         </> : current.id === "databases" ? <WorkspaceDatabases clusterId={persistentId} connected={connected} connectHref={href("connect")} /> : current.id === "topology" ? <WorkspaceTopology key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} policiesHref={href("policies")} /> : current.id === "policies" ? <WorkspacePolicies key={persistentId} clusterId={persistentId} databases={databases} topologyHref={href("topology")} databasesHref={href("connect")} /> : current.id === "cron" ? <WorkspaceCron clusterId={persistentId} databases={databases} /> : current.id === "automation" ? <WorkspaceAutomation clusterId={persistentId} databases={databases} databasesHref={href("connect")} topologyHref={href("topology")} /> : current.id === "data" ? <WorkspaceData key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} /> : current.id === "operations" ? <WorkspaceOperations key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} policiesHref={href("policies")} /> : current.id === "monitoring" ? <WorkspaceMonitoring clusterId={persistentId} databasesHref={href("connect")} /> : current.id === "events" ? <WorkspaceLogs key={persistentId} clusterId={persistentId} /> : <WorkspaceSettings key={clusterUUID??cluster?.id??clusterId} name={name} clusterId={clusterUUID??cluster?.id??clusterId} />}
       </div>
     </main>
+    <WorkspaceTour autoOffer={current.id === "home" && !connected && databases !== null} />
   </div>;
 }
 
