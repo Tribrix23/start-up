@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import PublicOverview from "@/components/site/public-overview";
 import styles from "@/components/site/public-overview.module.css";
 
-export const metadata: Metadata = { title: "SDKs & Integrations — Pollybase", description: "Server-side SDKs and web, mobile, and backend integration examples for Pollybase." };
+export const metadata: Metadata = {
+  title: "SDKs & Integrations — Pollybase",
+  description: "Server-side SDKs and web, mobile, and backend integration examples for Pollybase.",
+  alternates: { canonical: "/developers/sdk" },
+};
 
 const example = `import { createClient } from '@pollybase/sdk';
 

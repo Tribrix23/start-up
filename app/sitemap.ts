@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { sections } from "@/lib/docs/sidebar";
+import { siteOrigin } from "@/lib/site-metadata";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const paths = new Set([
@@ -19,5 +20,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }
   }
 
-  return Array.from(paths, path => ({ url: "https://pollybase.com" + path }));
+  return Array.from(paths, path => ({ url: siteOrigin + path }));
 }

@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import PublicOverview from "@/components/site/public-overview";
 
-export const metadata: Metadata = { title: "PollyDB — Pollybase", description: "Built-in storage partitions for JSON records and typed PostgreSQL tables in Pollybase." };
+export const metadata: Metadata = {
+  title: "PollyDB — Pollybase",
+  description: "Built-in storage partitions for JSON records and typed PostgreSQL tables in Pollybase.",
+  alternates: { canonical: "/product/pollydb" },
+};
 
 export default function PollyDBPage() {
   return <PublicOverview category="Platform" name="PollyDB" title="Built-in storage." emphasis="Ready for your application."

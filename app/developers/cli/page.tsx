@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import PublicOverview from "@/components/site/public-overview";
 import styles from "@/components/site/public-overview.module.css";
 
-export const metadata: Metadata = { title: "Command-line Tools — Pollybase", description: "Download the standalone Pollybase CLI for Windows, Linux, and macOS." };
+export const metadata: Metadata = {
+  title: "Command-line Tools — Pollybase",
+  description: "Download the standalone Pollybase CLI for Windows, Linux, and macOS.",
+  alternates: { canonical: "/developers/cli" },
+};
 
 const downloads = [
   { name: "Windows", architecture: "x86-64 · .exe", file: "pollybase-windows-amd64.exe" },

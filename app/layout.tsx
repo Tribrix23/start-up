@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { dashboardThemeInitializer } from "@/lib/dashboard/theme-initializer";
 import { currentUser } from "@/lib/auth/current-user";
 import { userDestination } from "@/lib/auth/sessions";
+import { siteDescription, siteOrigin } from "@/lib/site-metadata";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -21,13 +22,13 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteOrigin),
   title: "Pollybase — Manage and Scale Databases Across Providers",
   icons: {
     icon: { url: "/icon.png", type: "image/png", sizes: "32x32" },
     apple: "/pollybase-symbol-transparent.png",
   },
-  description:
-    "Connect PostgreSQL and MongoDB or start with PollyDB. Route queries, split data across shards, and monitor database health from one workspace.",
+  description: siteDescription,
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

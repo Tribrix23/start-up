@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import PublicOverview from "@/components/site/public-overview";
 
-export const metadata: Metadata = { title: "Database Connections — Pollybase", description: "Connect PostgreSQL, AWS RDS, Neon, Supabase, and MongoDB databases to Pollybase." };
+export const metadata: Metadata = {
+  title: "Database Connections — Pollybase",
+  description: "Connect PostgreSQL, AWS RDS, Neon, Supabase, and MongoDB databases to Pollybase.",
+  alternates: { canonical: "/product/connections" },
+};
 
 export default function ConnectionsPage() {
   return <PublicOverview category="Platform" name="Database connections" title="Keep your databases." emphasis="Bring them into one workspace."
