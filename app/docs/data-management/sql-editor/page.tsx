@@ -49,6 +49,15 @@ LIMIT 5;`}</CodeSample>
                 five may simply have a different position. To check one note, use its full ID in a
                 condition.
               </p>
+              <p>
+                Use <code>COUNT(*)</code> to count all matching rows. Combine compatible results with{" "}
+                <code>UNION ALL</code> to keep duplicates. A final <code>ORDER BY</code> or{" "}
+                <code>LIMIT</code> applies to the combined result.
+              </p>
+              <CodeSample language="sql" label="SQL · Compare two table counts">{`SELECT 'categories' AS source, COUNT(*) AS total FROM public.categories
+UNION ALL
+SELECT 'items', COUNT(*) FROM public.items
+ORDER BY source;`}</CodeSample>
               <CodeSample language="sql" label="SQL · Replace the sample UUID">{`SELECT id, title
 FROM public.demo_notes
 WHERE id = '22222222-2222-4222-8222-222222222222';`}</CodeSample>
@@ -61,10 +70,10 @@ WHERE id = '22222222-2222-4222-8222-222222222222';`}</CodeSample>
           body: (
             <>
               <p>
-                When a script contains several statements, use the statement picker to run one. For{" "}
-                <strong>Run all</strong>, select exactly one supported PostgreSQL or PollyDB target. Review
-                the statements in order and type <code>RUN ALL</code> only when you intend to execute the
-                whole script.
+                Select one PostgreSQL or PollyDB database and paste statements separated by semicolons.
+                Choose <strong>Run all</strong> or press Ctrl+Enter (⌘+Enter on Mac). Review the target
+                and statements, then type <code>RUN ALL</code> once to confirm. Choose <strong>Run one</strong>
+                {" "}to pick a single statement instead. Explorer refreshes after writes.
               </p>
               <Demo scene="script" />
               <p>

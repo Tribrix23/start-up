@@ -13,7 +13,7 @@ import base from "./workspace-policies.module.css";
 import styles from "./explorer-actions.module.css";
 
 type Preview={plan:{Action:string;Schema:string;Table:string;Column:string;Object?:string};managed:boolean;policy:string};
-export default function SQLWriteDialog({sql,cluster,selected,databases,close,done}:{sql:string;cluster:string;selected:Source[];databases:Source[];close:()=>void;done:(summary:string)=>void}){
+export default function SQLWriteDialog({sql,cluster,selected,databases,close,done,refresh}:{refresh:()=>void;sql:string;cluster:string;selected:Source[];databases:Source[];close:()=>void;done:(summary:string)=>void}){
  const stop=useRef(false);
  const [progress,setProgress]=useState<BatchProgress|null>(null);
  const [stopping,setStopping]=useState(false);
@@ -70,6 +70,7 @@ export default function SQLWriteDialog({sql,cluster,selected,databases,close,don
    if(creating){done(`Table creation completed on ${result.databases} database(s).${result.skipped?` ${result.skipped} existing table(s) left unchanged.`:""}`);return}
    done(count===undefined?"Schema change completed.":count+" "+(count===1?"row":"rows")+" affected.");
   }catch(e){setError((e as Error).message);setBusy(false)}
+  finally{refresh()}
  }
  return <dialog ref={dialog} className={styles.popup+" "+styles.insertDialog} aria-labelledby="sql-write-title" onCancel={e=>{if(busy)e.preventDefault();else close()}}>
   <header><h2 id="sql-write-title">Confirm SQL changes</h2><button type="button" disabled={busy} aria-label="Close confirmation" onClick={close}>×</button></header>

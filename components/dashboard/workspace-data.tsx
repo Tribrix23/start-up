@@ -40,7 +40,7 @@ function StatementPicker({statements,choose,close}:{statements:string[];choose:(
   return <dialog ref={ref} className={actionStyles.popup} aria-labelledby={title} onCancel={e=>{e.preventDefault();close()}}>
     <header><h2 id={title}>Choose a statement</h2><button type="button" aria-label="Close" onClick={close}>×</button></header>
     <div className={styles.statementList}>
-      <p>Your editor contains {statements.length} statements. Choose one to run. Changes require confirmation before execution.</p>
+      <p>Your editor contains {statements.length} statements. Choose one to run, or select one database to run the entire script.</p>
       {statements.map((sql,i)=><button type="button" key={i} onClick={()=>choose(sql)}><strong>Statement {i+1} · {sql.match(/^\w+/)?.[0].toUpperCase()??"SQL"}</strong><code><SQLCode sql={sql}/></code></button>)}
     </div>
     <footer><button className={base.edit} onClick={close}>Cancel</button></footer>
@@ -215,7 +215,7 @@ function Explorer({notify,refresh,revision,rowRevision,selection,setSelected,clu
     </div>:selection!=="[]"&&!catalog?<Skeleton/>:<div className={styles.message}><span>{placeholder}</span>{selection!=="[]"&&databases?.some(db=>db.adapter!=="mongo")&&<button type="button" className={base.edit} onClick={()=>setCreating(true)}><NavigationIcon name="data" size={16}/>New table</button>}{!!catalog?.errors.length&&<button type="button" className={base.edit} onClick={refresh}>Retry loading tables</button>}</div>}
   </div>;
   return <>{creating&&<CreateTableDialog cluster={cluster} selected={JSON.parse(selection)} databases={databases??[]} close={()=>setCreating(false)} done={createdTable}/>}<WorkspaceTabs urlKey="option" label="Data workspace tools" items={["Explorer","SQL","Schema"].map(label=>({
-    id:label.toLowerCase(),label,className:styles.panel,content:label==="Schema"?<div className={styles.body}><SchemaDiagram groups={groups} cluster={cluster} selection={selection} loading={!catalog&&selection!=="[]"}/></div>:label==="SQL"?<Runner notify={notify} cluster={cluster} databases={databases} databasesHref={databasesHref} table={table} initial={JSON.parse(selection)}/>:panel(label.toLowerCase())
+    id:label.toLowerCase(),label,className:styles.panel,content:label==="Schema"?<div className={styles.body}><SchemaDiagram groups={groups} cluster={cluster} selection={selection} loading={!catalog&&selection!=="[]"}/></div>:label==="SQL"?<Runner refresh={refresh} notify={notify} cluster={cluster} databases={databases} databasesHref={databasesHref} table={table} initial={JSON.parse(selection)}/>:panel(label.toLowerCase())
   }))}/></>;
 }
 
@@ -336,12 +336,12 @@ function SchemaPicker({schemas,current,groups,onChange}:{schemas:string[];curren
   </details>;
 }
 
-function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Props,"clusterId">&{notify:(message:string)=>void;cluster:string;initial:Source[];table?:Group}) {
+function Runner({refresh,notify,cluster,databases,databasesHref,initial,table}:Omit<Props,"clusterId">&{refresh:()=>void;notify:(message:string)=>void;cluster:string;initial:Source[];table?:Group}) {
   const [targets,setTargets,targetsReady]=useExplorerSelection("pollybase:sql-targets:"+cluster,initial.map(db=>db.id));
   type QueryResult=Omit<Awaited<ReturnType<typeof collect<Page>>>,"pending"|"completed"> & {summary?:string};
   const [pendingWrite,setPendingWrite]=useState<{sql:string;sources:Source[]}|null>(null);
   const [statements,chooseStatement]=useState<string[]|null>(null);
-  const [script,setScript]=useState<string[]|null>(null);
+  const [script,setScript]=useState<{parts:string[];source:Source}|null>(null);
   const [queries,setQueries]=useState<{id:number;sql:string|null;result?:QueryResult|null;savedId?:string;name?:string;savedSQL?:string}[]>([{id:1,sql:null}]);
   const [activeQuery,setActiveQuery]=useState(1);
   const nextQuery=useRef(2);
@@ -365,7 +365,11 @@ function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Prop
   const currentQuery=queries.find(q=>q.id===activeQuery)!;
   const draft=currentQuery.sql;
   const result=currentQuery.result??null;
-  function setDraft(sql:string){setQueries(list=>list.map(q=>q.id===activeQuery?{...q,sql}:q))}
+  function setDraft(sql:string){
+    const name=sql.trim()?sqlQueryName(sql):undefined;
+    setQueries(list=>list.map(q=>q.id===activeQuery?{...q,sql,name}:q));
+    setSaveStatus("");
+  }
   function setResult(result:QueryResult|null){setQueries(list=>list.map(q=>q.id===activeQuery?{...q,result}:q))}
   const [busy,setBusy]=useState(false);
 
@@ -380,8 +384,8 @@ function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Prop
     if(saving||!loadedQueries||!sql.trim())return;
     const query=currentQuery, text=sql, savedId=query.savedId??crypto.randomUUID();
     setSaving(true);setSaveStatus('Saving…');
-    try{const response=await fetch('/api/clusters/'+cluster+'/queries',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:savedId,name:query.name??'Query '+(queries.indexOf(query)+1),sql:text})});const data=await response.json();if(!response.ok)throw Error(data.error);
-      setQueries(list=>list.map(q=>q.id===query.id?{...q,sql:q.sql??text,savedId,savedSQL:text}:q));setSaveStatus('Saved');
+    try{const response=await fetch('/api/clusters/'+cluster+'/queries',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:savedId,name:sqlQueryName(text),sql:text})});const data=await response.json();if(!response.ok)throw Error(data.error);
+      setQueries(list=>list.map(q=>q.id===query.id?{...q,sql:q.sql??text,name:q.sql===null?sqlQueryName(text):q.name,savedId,savedSQL:text}:q));setSaveStatus('Saved');
     }catch(e){setSaveStatus((e as Error).message||'Could not save query.')}finally{setSaving(false)}
   }
   async function deleteQuery(){
@@ -393,25 +397,22 @@ function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Prop
       setQueries(remaining);if(activeQuery===query.id){request.current?.abort();setBusy(false);setActiveQuery(remaining[0].id)}setDeleting(null);setSaveStatus('Query deleted');
     }catch(e){setSaveStatus((e as Error).message)}finally{setSaving(false)}
   }
-  function renameAfterRun(statement:string){
-    const name=sqlQueryName(statement),query=currentQuery;
-    setQueries(list=>list.map(q=>q.id===query.id?{...q,name}:q));
-    if(query.savedId&&query.savedSQL){
-      void fetch('/api/clusters/'+cluster+'/queries',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:query.savedId,name,sql:query.savedSQL})}).then(async response=>{if(!response.ok){const data=await response.json();throw Error(data.error)}}).catch(()=>setSaveStatus('Query ran, but its new name could not be saved.'));
-    }
-  }
   function reset(){
     request.current?.abort();
     setBusy(false);
     setResult(null);
   }
-  function runAll(){if(busy||included.length!==1)return;try{const parts=sqlStatements(sql);if(parts.length)setScript(parts)}catch(e){setResult({items:[],errors:[(e as Error).message]})}}
-  function run(){
+  function run(single=false){
     if(!sql.trim()||!included.length||busy)return;
     try{
-      const statements=sqlStatements(sql);
-      if(statements.length>1){setResult(null);chooseStatement(statements);return;}
-      if(statements.length)void execute(statements[0]);
+      const parts=sqlStatements(sql);
+      if(parts.length>1){
+        setResult(null);
+        if(single||included.length!==1)chooseStatement(parts);
+        else setScript({parts,source:included[0]});
+        return;
+      }
+      if(parts.length)void execute(parts[0]);
     }catch(error){setResult({items:[],errors:[(error as Error).message]})}
   }
   async function execute(statement:string){
@@ -425,17 +426,19 @@ function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Prop
     const controller=new AbortController();
     request.current=controller;
     setBusy(true);
-    setDraft(sql);
+    if(draft===null)setDraft(sql);
     setResult(null);
 
     const data=await collect(included,source=>read<Page>(cluster,source.id,{sql:statement},controller.signal),controller.signal);
-    if(!controller.signal.aborted){setResult(data);if(data.items.length)renameAfterRun(statement);setBusy(false);}
+    if(!controller.signal.aborted){setResult(data);setBusy(false);}
   }
+  let multiple=false;
+  try { multiple=sqlStatements(sql).length>1; } catch { /* Run reports incomplete SQL. */ }
   return <div className={styles.body+" "+styles.sqlBody}>
-    {script&&<SQLScriptDialog statements={script} source={included[0]} cluster={cluster} close={()=>setScript(null)} done={summary=>{setScript(null);notify(summary);setResult({items:[],errors:[],summary})}}/>}
+    {script&&<SQLScriptDialog statements={script.parts} source={script.source} refresh={refresh} cluster={cluster} close={()=>setScript(null)} done={summary=>{setScript(null);notify(summary);setResult({items:[],errors:[],summary})}}/>}
     {statements&&<StatementPicker statements={statements} close={()=>chooseStatement(null)} choose={statement=>{chooseStatement(null);void execute(statement)}}/>}
     {deleting!==null&&<DeleteQueryDialog busy={saving} close={()=>setDeleting(null)} remove={()=>void deleteQuery()}/>}
-    {pendingWrite&&<SQLWriteDialog sql={pendingWrite.sql} selected={pendingWrite.sources} databases={databases??[]} cluster={cluster} close={()=>setPendingWrite(null)} done={summary=>{notify(summary);renameAfterRun(pendingWrite.sql);setResult({items:[],errors:[],summary});setPendingWrite(null)}}/>}
+    {pendingWrite&&<SQLWriteDialog refresh={refresh} sql={pendingWrite.sql} selected={pendingWrite.sources} databases={databases??[]} cluster={cluster} close={()=>setPendingWrite(null)} done={summary=>{notify(summary);setResult({items:[],errors:[],summary});setPendingWrite(null)}}/>}
     <div className={styles.layout}>
       <aside className={styles.history}>
         <button className={base.edit} onClick={()=>{
@@ -468,7 +471,8 @@ function Runner({notify,cluster,databases,databasesHref,initial,table}:Omit<Prop
         <header className={styles.runnerBar}>
           <strong>{currentQuery.name??"Query "+(queries.indexOf(currentQuery)+1)}</strong><span role="status" className={styles.saveStatus}>{saveStatus}</span><button className={base.edit} disabled={saving||!loadedQueries||!sql.trim()} onClick={()=>void saveQuery()}>{saving?"Saving…":"Save"}</button>
           <Picker pending={!targetsReady} sql databases={databases} databasesHref={databasesHref} selected={targets} setSelected={ids=>{reset();setTargets(ids)}}/>
-          <button className={base.edit} title={included.length!==1?"Select one database to run a script":"Run every statement in order"} disabled={busy||included.length!==1||!sql.trim()} onClick={runAll}>Run all</button><button className={base.primary} disabled={busy||!included.length||!sql.trim()} onClick={run}>{busy?"Running…":"Run query"}</button>
+          {multiple&&included.length===1&&<button className={base.edit} disabled={busy} onClick={()=>run(true)}>Run one</button>}
+          <button className={base.primary} disabled={busy||!included.length||!sql.trim()} onClick={()=>run()}>{busy?"Running…":multiple&&included.length===1?"Run all":"Run query"}</button>
         </header>
         <SQLEditor className={styles.editor} aria-label="SQL query" spellCheck={false} maxLength={16384} value={sql}
           onChange={e=>{reset();setDraft(e.target.value)}} placeholder="SELECT * FROM public.users LIMIT 25;"

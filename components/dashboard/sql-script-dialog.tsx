@@ -8,7 +8,7 @@ import styles from './explorer-actions.module.css';
 import base from './workspace-policies.module.css';
 import layout from './sql-script-dialog.module.css';
 
-export default function SQLScriptDialog({statements,source,cluster,close,done}:{statements:string[];source:Source;cluster:string;close:()=>void;done:(summary:string)=>void}){
+export default function SQLScriptDialog({statements,source,cluster,close,done,refresh}:{refresh:()=>void;statements:string[];source:Source;cluster:string;close:()=>void;done:(summary:string)=>void}){
  const stop=useRef(false);
  const [progress,setProgress]=useState<BatchProgress|null>(null);
  const [stopping,setStopping]=useState(false);
@@ -35,10 +35,12 @@ export default function SQLScriptDialog({statements,source,cluster,close,done}:{
  async function run(){
   if(busy||checking||error||confirmation!=='RUN ALL'||finished)return;
   stop.current=false;setBusy(true);
+  let attemptedWrite=false;
   const result=await executeSQLScript(statements,async sql=>{
    const write=!/^\s*SELECT\b/i.test(sql);
    if(stop.current)throw Error('Script stopped.');
    const send=async(sql:string)=>{
+   if(write)attemptedWrite=true;
    const response=await fetch(endpoint+(write?'?sqlwrite=1':''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(write?{sql,confirmedSQL:sql,confirmed:true,policy:'',members:[source.id]}:{sql}),signal:AbortSignal.any([controller.current!.signal,AbortSignal.timeout(25000)])});
    const data=await response.json();if(!response.ok)throw Error(data.error||'Could not execute statement.');return data;
    };
@@ -47,6 +49,8 @@ export default function SQLScriptDialog({statements,source,cluster,close,done}:{
    try{return await runGeneratedBatches(batches,send,setProgress,()=>stop.current)}
    finally{setProgress(null)}
   },entry=>setEntries(values=>[...values,entry]));
+  // Earlier statements can be committed even if a later statement failed.
+  if(attemptedWrite)refresh();
   if(controller.current?.signal.aborted)return;
   setBusy(false);setFinished(true);
   if(result.failed)setError(`Stopped at statement ${result.failed}. ${result.completed} earlier statement(s) completed and remain committed. Later statements were not run. If the failure was a timeout or connection loss, verify its outcome before retrying.`);
@@ -59,7 +63,7 @@ export default function SQLScriptDialog({statements,source,cluster,close,done}:{
    <p>Write syntax is checked before execution. PostgreSQL checks table dependencies and permissions when each statement runs. Unsupported write syntax is reported before any writes begin. SELECT syntax is checked when its statement runs.</p>
    {statements.some(sql=>generatedBatches(sql))&&<p>{batchNotice}</p>}{busy&&progress&&<p role="status">{progress.completed.toLocaleString()} of {progress.total.toLocaleString()} rows committed</p>}
    {checking&&<p role="status">Checking script syntax…</p>}
-   {statements.map((sql,i)=><details key={i}><summary>Statement {i+1} · {entries[i]?.status??(busy&&entries.length===i?'running':'pending')}</summary><pre className={styles.sqlPreview}><SQLCode sql={sql}/></pre>{entries[i]?.error&&<p role="alert">{entries[i].error}</p>}{entries[i]?.result!==undefined&&<pre className={styles.sqlPreview}>{JSON.stringify(entries[i].result,null,2)?.slice(0,12000)}</pre>}</details>)}
+   {statements.map((sql,i)=><details key={i} open={statements.length<=3}><summary>Statement {i+1} · {entries[i]?.status??(busy&&entries.length===i?'running':'pending')}</summary><pre className={styles.sqlPreview}><SQLCode sql={sql}/></pre>{entries[i]?.error&&<p role="alert">{entries[i].error}</p>}{entries[i]?.result!==undefined&&<pre className={styles.sqlPreview}>{JSON.stringify(entries[i].result,null,2)?.slice(0,12000)}</pre>}</details>)}
    {error&&<p role="alert">{error}</p>}
 
   </div>
