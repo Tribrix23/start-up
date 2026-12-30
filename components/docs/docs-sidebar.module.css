@@ -131,6 +131,11 @@
   display: none;
 }
 .drawer {
+  --ink: #111827;
+  --muted: #596982;
+  --line: #e2e8f0;
+  --accent: #4f46e5;
+  --subtle: #f8fafc;
   padding: 0;
   border: 0;
   color: var(--ink);
@@ -150,8 +155,11 @@
   font-weight: 600;
 }
 .drawer header button {
-  padding: 7px;
-  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
 }
 .drawer header button:hover {
   background: var(--subtle);
@@ -167,7 +175,7 @@
 }
 .drawer > div {
   min-height: 100%;
-  padding: 0 14px 22px;
+  padding: 0 14px calc(22px + env(safe-area-inset-bottom, 0px));
 }
 :global(html):has(.drawer[open]) {
   overflow: hidden;
@@ -193,9 +201,15 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-height: 44px;
     font-size: 13px;
     font-weight: 500;
-    padding: 14px 0;
+    padding: 10px 6px;
+    border-radius: 7px;
+  }
+  .menu:hover {
+    background: var(--subtle);
+    color: var(--accent);
   }
 }
 @media (min-width: 881px) {

@@ -153,6 +153,8 @@
   margin: 0;
   line-height: 1.72;
   overflow: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 18px;
   white-space: pre;
   tab-size: 2;
@@ -182,8 +184,12 @@
 }
 @media (max-width: 480px) {
   .example > div {
-    padding: 7px 8px;
+    padding: 7px 10px;
     font-size: 12px;
+  }
+  .example button {
+    min-height: 36px;
+    padding: 6px 10px;
   }
   .example pre {
     padding: 12px;

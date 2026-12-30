@@ -132,7 +132,17 @@ function SectionList({ current, dismiss }: { current: string; dismiss?: () => vo
   );
 }
 
-export default function DocsSidebar({ current, mobile = false }: { current: string; mobile?: boolean }) {
+export default function DocsSidebar({
+  current,
+  mobile = false,
+  triggerClassName,
+  triggerLabel = "Sections",
+}: {
+  current: string;
+  mobile?: boolean;
+  triggerClassName?: string;
+  triggerLabel?: string;
+}) {
   const drawer = useRef<HTMLDialogElement>(null);
   const [visible, setVisible] = useState(false);
   if (!mobile)
@@ -145,14 +155,14 @@ export default function DocsSidebar({ current, mobile = false }: { current: stri
     <>
       <button
         type="button"
-        className={s.menu}
+        className={triggerClassName ?? s.menu}
         aria-haspopup="dialog"
         onClick={() => {
           setVisible(true);
           drawer.current?.showModal();
         }}
       >
-        <List size={17} /> Sections
+        <List size={17} aria-hidden /> {triggerLabel}
       </button>
       <dialog
         ref={drawer}

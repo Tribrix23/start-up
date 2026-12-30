@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, Code, Copy, Sparkle } from "@phosphor-icons/react";
 import { agentSnippet, cliSnippet } from "@/lib/docs/content";

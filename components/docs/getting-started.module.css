@@ -85,6 +85,9 @@
   padding: 19px;
   line-height: 1.6;
 }
+.mobileExplain {
+  display: none;
+}
 .callout > svg {
   color: var(--accent);
   margin-bottom: 10px;
@@ -405,28 +408,44 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     top: var(--header);
     z-index: 5;
     overflow: visible;
     max-height: none;
-    background: #fffffff5;
-    backdrop-filter: blur(10px);
-    padding: 0;
+    background: #fffffffa;
+    padding: 4px 0;
     border-bottom: 1px solid var(--line);
   }
   .callout,
+  .desktopExplain,
   .outline h2,
   .outline div[data-expanded="false"] {
     display: none;
+  }
+  .mobileExplain {
+    display: block;
+    margin-top: 24px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--subtle);
   }
   .outline button {
     display: flex;
     align-items: center;
     gap: 8px;
-    width: 100%;
+    width: auto;
+    min-height: 44px;
     font-size: 13px;
     font-weight: 500;
-    padding: 14px 0;
+    padding: 10px 6px;
+    border-radius: 7px;
+    white-space: nowrap;
+  }
+  .outline button:hover {
+    background: var(--subtle);
+    color: var(--accent);
   }
   .outline button svg:last-child {
     margin-left: auto;
@@ -437,7 +456,7 @@
   .outline > div {
     position: absolute;
     inset: 100% 0 auto;
-    padding: 10px 0;
+    padding: 8px 0 calc(10px + env(safe-area-inset-bottom, 0px));
     background: white;
     box-shadow: 0 14px 28px #14184315;
     border: 1px solid var(--line);
@@ -458,11 +477,9 @@
     padding: 22px 0 0;
   }
   .article,
-  .article section {
-    scroll-margin-top: 42px;
-  }
+  .article section,
   .article section + section {
-    scroll-margin-top: 20px;
+    scroll-margin-top: 132px;
   }
 }
 @media (max-width: 640px) {
@@ -493,12 +510,32 @@
   }
   .toolbar > a {
     gap: 6px;
+    min-height: 36px;
   }
   .copy {
-    padding: 9px 8px;
+    min-height: 36px;
+    padding: 8px 10px;
   }
 }
 @media (max-width: 520px) {
+  .article footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .article footer a {
+    max-width: 100%;
+    min-height: 48px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--subtle);
+  }
+  .article footer a:last-child {
+    margin-left: 0;
+    justify-content: space-between;
+    text-align: left;
+  }
   .diagram text {
     font-size: 22px;
   }
