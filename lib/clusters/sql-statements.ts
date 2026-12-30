@@ -54,16 +54,22 @@ export function nextQueryName(names: string[]): string {
 
 /** A local SQL title derived from the command and its first target table. */
 export function sqlQueryName(sql: string): string {
-  const statement=sqlStatements(sql)[0]??'';
+  // The draft may end inside a literal or comment while the user is typing.
+  // Keep execution strict, but still derive a title from the leading command.
+  let statement: string;
+  try { statement=sqlStatements(sql)[0]??''; }
+  catch { statement=sql; }
   const tokens=statement.match(/\$(?:[A-Za-z_]\w*)?\$[\s\S]*?\$(?:[A-Za-z_]\w*)?\$|'(?:''|[^'])*'|"(?:""|[^"])*"|[A-Za-z_][\w$]*|[.(),]/g)??[];
   const words=tokens.filter(t=>!t.startsWith("'")&&!t.startsWith('$'));
   const command=words[0]?.toUpperCase()??'SQL';
   const targets:Record<string,string>={SELECT:'FROM',INSERT:'INTO',DELETE:'FROM',ALTER:'TABLE',CREATE:'TABLE',DROP:'TABLE',TRUNCATE:'TABLE'};
-  const index=command==='UPDATE'?1:words.findIndex(t=>t.toUpperCase()===targets[command])+1;
+  let index=command==='UPDATE'?1:words.findIndex(t=>t.toUpperCase()===targets[command])+1;
+  if(command==='CREATE' && index>0 && words.slice(index,index+3).join(' ').toUpperCase()==='IF NOT EXISTS')index+=3;
   let table='';
   if(index>0&&words[index]&&/^[A-Za-z_"]/.test(words[index])){
     table=words[index];
     if(words[index+1]==='.'&&words[index+2])table+='.'+words[index+2];
   }
+  if(!/^[A-Z_][A-Z_0-9$]*$/.test(command))return 'SQL query';
   return ((command.charAt(0)+command.slice(1).toLowerCase())+(table?' '+table:' query')).slice(0,100);
 }

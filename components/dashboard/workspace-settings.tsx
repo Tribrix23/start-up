@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch, reconnected } from "@/lib/dashboard/dashboard-fetch";
 import keyLayout from './cluster-key-layout.module.css';
 
 
@@ -6,7 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {useDashboard} from "./dashboard-shell";
 import {workspacePath,clusterPath} from "@/lib/dashboard/cluster-config";
-import { Copy, Plus, X } from "@phosphor-icons/react";
+import { Check, Plus, X } from "@phosphor-icons/react";
 import styles from "./workspace-settings.module.css";
 import motion from "./navigation-motion.module.css";
 import NavigationIcon from "./navigation-icon";
@@ -42,14 +43,16 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
   const [saved, setSaved] = useState({ name, description: "" });
   const [draft, setDraft] = useState(saved);
   const [status, setStatus] = useState("");
-  const [copyStatus, setCopyStatus] = useState("");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "manual">("idle");
+  const copyTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
   const [notice, setNotice] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   type Rule={id:string;cidr:string;description:string;createdAt:string};
   const [loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[createdAt,setCreatedAt]=useState(''),[clusterState,setClusterState]=useState(''),[rules,setRules]=useState<Rule[]>([]),[cidr,setCidr]=useState(''),[cidrDescription,setCidrDescription]=useState(''),[confirmation,setConfirmation]=useState(''),[removeRule,setRemoveRule]=useState<Rule|null>(null);
-  const api=useCallback(async(action:string,method='GET',body?:unknown,targetCluster=clusterId)=>{const response=await fetch(`/api/clusters/${encodeURIComponent(targetCluster)}${action}`,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(15000)});const data=await response.json();if(!response.ok)throw new Error(data.error??'Could not update cluster.');return data;},[clusterId]);
+  const api=useCallback(async(action:string,method='GET',body?:unknown,targetCluster=clusterId)=>{const response=await dashboardFetch(`/api/clusters/${encodeURIComponent(targetCluster)}${action}`,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(15000)});const data=await response.json();if(!response.ok)throw new Error(data.error??'Could not update cluster.');return data;},[clusterId]);
   type ClusterKey={id:string;name:string;environment:string;prefix:string;scopes:string[];createdAt:string;expiresAt:string|null;lastUsedAt:string|null};
   const [keys,setKeys]=useState<ClusterKey[]>([]),[keysLoading,setKeysLoading]=useState(true),[keyToRevoke,setKeyToRevoke]=useState<ClusterKey|null>(null);
   useEffect(()=>{if(selected!==3)return;let active=true;api('/keys').then(data=>{if(active)setKeys(data.keys);}).catch(error=>{if(active)setStatus(error.message);}).finally(()=>{if(active)setKeysLoading(false);});return()=>{active=false;};},[api,selected]);
@@ -59,12 +62,18 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
   const [loadError,setLoadError]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const applyPolicy=useCallback((data:{status:string;security:Security;rules:Rule[];infrastructure:Infrastructure})=>{setInfrastructure(data.infrastructure ?? null);setClusterState(data.status);setRules(data.rules);setSecurity(data.security);},[]);
+  useEffect(() => {
+    if (!loadError || loaded) return;
+    function resume() { setLoadError(false); setStatus(""); setAttempt(value => value + 1); }
+    window.addEventListener(reconnected, resume);
+    return () => window.removeEventListener(reconnected, resume);
+  }, [loadError, loaded]);
   async function refresh(){const data=await api('/settings');applyPolicy(data);if(!data.infrastructure)throw new Error('Infrastructure data is unavailable. The settings service needs an update.');}
   useEffect(()=>{let active=true;api('/settings').then(data=>{if(!active)return;const general={name:data.name,description:data.description};setSaved(general);setDraft(general);setCreatedAt(data.createdAt);applyPolicy(data);setLoaded(true);if(!data.infrastructure)setStatus('Infrastructure data is unavailable. The settings service needs an update.');}).catch(error=>{if(active){setLoadError(true);setStatus(error.message);}});return()=>{active=false;};},[api,applyPolicy,attempt]);
   async function saveInfrastructure(changes:InfrastructureChange[]) {
     setBusy(true);setStatus('');
     try {for(const change of changes){
-      if(change.storage){const {clusterId:targetCluster,...storage}=change.storage;await api('/settings','PATCH',{storage},targetCluster||clusterId);}
+      if(change.storage){const {clusterId:targetCluster,...storage}=change.storage;if(targetCluster&&targetCluster!==clusterId)throw new Error('Storage changes must belong to the selected cluster.');await api('/settings','PATCH',{storage});}
       else await api('/settings','PATCH',change);
     }await refresh();}
     catch(error){await refresh().catch(()=>{});throw error;}
@@ -83,9 +92,27 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
   }
 
   function preview(action: string) { setNotice(action); dialog.current?.showModal(); }
-  async function copyId() {
-    try { await navigator.clipboard.writeText(clusterId); setCopyStatus("Copied"); }
-    catch { setCopyStatus("Copy unavailable. Select the Cluster ID to copy it."); }
+  async function copyId(field: HTMLButtonElement) {
+    try {
+      await navigator.clipboard.writeText(clusterId);
+      if (!field.isConnected) return;
+      window.clearTimeout(copyTimer.current);
+      setCopyStatus("copied");
+      copyTimer.current = window.setTimeout(() => setCopyStatus("idle"), 1600);
+    } catch {
+      if (!field.isConnected) return;
+      window.clearTimeout(copyTimer.current);
+      setCopyStatus("manual");
+      const value = field.querySelector("code");
+      const selection = window.getSelection();
+      if (value && selection) {
+        const range = document.createRange();
+        range.selectNodeContents(value);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      copyTimer.current = window.setTimeout(() => setCopyStatus("idle"), 5000);
+    }
   }
   return <div className={styles.workspace}>
     <aside className={styles.navigation} aria-label="Cluster settings navigation">
@@ -108,8 +135,21 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
         <header><h1>General Settings</h1><p>Manage the cluster name, description and gateway access.</p></header>
         <form className={styles.card} onSubmit={event => { event.preventDefault(); void action(save); }}>
           <div className={styles.row}><div><label htmlFor="settings-name">Cluster name</label><p>Displayed across your cluster directory and switcher.</p></div><input id="settings-name" disabled={!loaded||busy} required minLength={2} maxLength={63} pattern="[a-zA-Z0-9][a-zA-Z0-9 _\-]{1,62}" value={draft.name} onChange={event => { setDraft({ ...draft, name: event.target.value }); setStatus(""); }} /></div>
-          <div className={styles.row}><div><label htmlFor="settings-cluster-id">Cluster ID</label><p>Immutable reference used in API routes and SDKs.</p></div><div className={styles.copy}><input id="settings-cluster-id" readOnly value={clusterId} /><button type="button" onClick={copyId}><Copy size={16} />{copyStatus === "Copied" ? "Copied" : "Copy"}</button></div></div>
-          {copyStatus && <p className={styles.feedback} role="status">{copyStatus}</p>}
+          <div className={styles.row}>
+            <div>
+              <strong>Cluster ID</strong>
+              <p role="status">{copyStatus === "manual" ? "Clipboard unavailable. Copy the selected ID manually." : "Click to copy this ID for API routes and SDKs."}</p>
+            </div>
+            <div className={styles.idField} data-copied={copyStatus === "copied"}>
+              <button type="button" id="settings-cluster-id" aria-label={"Copy cluster ID " + clusterId}
+                onClick={event => copyId(event.currentTarget)}>
+                <code>{clusterId}</code>
+              </button>
+              <span role="status" className={styles.copyFeedback}>
+                {copyStatus === "copied" && <><Check size={16} weight="bold" aria-hidden="true" />Copied</>}
+              </span>
+            </div>
+          </div>
           <div className={styles.row}><div><label htmlFor="settings-description">Description</label><p>What this cluster is used for.</p></div><textarea id="settings-description" disabled={!loaded||busy} rows={2} maxLength={1000} placeholder="e.g. Production orders and inventory" value={draft.description} onChange={event => { setDraft({ ...draft, description: event.target.value }); setStatus(""); }} /></div>
 
 
@@ -121,7 +161,7 @@ export default function WorkspaceSettings({ name, clusterId }: { name: string; c
         <div className={`${styles.actionCard} ${styles.danger}`}><div><h2>Delete cluster configuration</h2><p>Removes this Pollybase cluster boundary and its policies. Externally hosted databases are not deleted.</p></div><button type="button" disabled={!loaded||busy} onClick={() => openAction("Delete cluster")}>Delete cluster</button></div>
       </section>
       <section className={styles.section} hidden={selected !== 1} role="tabpanel" tabIndex={0} id={`${id}-panel-infrastructure`} aria-labelledby={`${id}-tab-infrastructure`}>
-        <InfrastructurePanel data={infrastructure} loading={!loaded && !loadError} busy={busy}
+        <InfrastructurePanel clusterId={clusterId} data={infrastructure} loading={!loaded && !loadError} busy={busy}
           access={clusterState} topologyHref={workspacePath(userId,clusterId,'topology')} databasesHref={workspacePath(userId,clusterId,'databases')} onSave={saveInfrastructure} />
       </section>
       <section className={styles.section} hidden={selected !== 2} role="tabpanel" tabIndex={0} id={`${id}-panel-security`} aria-labelledby={`${id}-tab-security`}>

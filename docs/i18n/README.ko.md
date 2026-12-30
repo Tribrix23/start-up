@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>여러 데이터베이스를 하나의 제어 영역으로.</strong></p>
 <p align="center">이미 사용 중인 데이터베이스를 연결하고 PollyDB로 개발하세요. 데이터와 운영을 하나의 워크스페이스에 모으세요.</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>Pollybase 살펴보기 ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">문서</a> ·
+  <a href="https://pollybase.com"><strong>Pollybase 살펴보기 ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">문서</a> ·
   <a href="../../CONTRIBUTING.md">기여하기</a>
 </p>
 
@@ -85,6 +85,6 @@ API 활동을 검색하고 소스, 시간, 심각도별로 이벤트를 필터�
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>워크스페이스 살펴보기 ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>워크스페이스 살펴보기 ↗</strong></a></p>
 
 [기여하기](../../CONTRIBUTING.md) · [행동 강령](../../CODE_OF_CONDUCT.md) · [보안](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

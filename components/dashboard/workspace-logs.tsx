@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {ArrowClockwise,Bell,CheckCircle,Plus,Receipt,X} from '@phosphor-icons/react';
@@ -31,12 +32,12 @@ export default function WorkspaceLogs({clusterId}:{clusterId:string}){
  const endpoint=`/api/clusters/${clusterId}`;
  const refresh=useCallback(async(signal?:AbortSignal)=>{
   setRefreshing(true);
-  try{const response=await fetch(`${endpoint}/events`,{cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});const body=await response.json();if(!response.ok)throw Error(body.error||'Could not load events.');if(!signal?.aborted){setData(body);setError('');setUpdated(new Date().toISOString())}}
+  try{const response=await dashboardFetch(`${endpoint}/events`,{cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});const body=await response.json();if(!response.ok)throw Error(body.error||'Could not load events.');if(!signal?.aborted){setData(body);setError('');setUpdated(new Date().toISOString())}}
   catch(reason){if(!signal?.aborted)setError((reason as Error).message)}finally{if(!signal?.aborted)setRefreshing(false)}
  },[endpoint]);
  useEffect(()=>{const controller=new AbortController();queueMicrotask(()=>{if(!controller.signal.aborted)void refresh(controller.signal)});return()=>controller.abort()},[refresh]);
  async function mutate(path:string,method:string,body?:unknown){
-  const response=await fetch(endpoint+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+  const response=await dashboardFetch(endpoint+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
   const result=await response.json();if(!response.ok)throw Error(result.error||'Could not save changes.');
  }
  function edit(rule?:Rule){setDraft(rule?{...rule}:blank());setFormError('');editor.current?.showModal()}

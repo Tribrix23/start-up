@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import DashboardShell from "@/components/dashboard/dashboard-shell";
 import { isValidUserId } from "@/lib/dashboard/cluster-config";
 import {requireDashboardUser} from "@/lib/auth/dashboard-access";
-import { listClusters } from "@/lib/clusters/service";
+import { loadClusterDashboard } from "@/lib/clusters/service";
 import {ClusterServiceUnavailableError} from "@/lib/clusters/service-error";
 import ClusterServiceUnavailable from "@/components/dashboard/cluster-service-unavailable";
 import {DashboardReady} from "@/components/dashboard/dashboard-loading-gate";
@@ -16,14 +16,14 @@ export default async function DashboardLayout({ children, params }: { children: 
   const user = await requireDashboardUser(userId);
   if (!user.goalAnswered || !user.sourceAnswered) redirect("/onboarding");
   if (!user.planSelected) redirect("/onboarding/pricing");
-  let clusters:Awaited<ReturnType<typeof listClusters>>;
+  let dashboard:Awaited<ReturnType<typeof loadClusterDashboard>>;
   let preferences:Awaited<ReturnType<typeof loadPreferences>>;
   try {
-    [clusters,preferences] = await Promise.all([listClusters(),loadPreferences(userId)]);
+    [dashboard,preferences] = await Promise.all([loadClusterDashboard(),loadPreferences(userId)]);
   } catch(error) {
     if(!(error instanceof ClusterServiceUnavailableError)) throw error;
     return <DashboardSessionBoundary userId={userId}><PageTransition><DashboardReady/><ClusterServiceUnavailable/></PageTransition></DashboardSessionBoundary>;
   }
   const {avatarUrls, ...initialPreferences} = preferences;
-  return <DashboardSessionBoundary userId={userId}><PageTransition><DashboardReady/><DashboardShell key={userId} userId={userId} profile={user} avatarUrls={avatarUrls} initialClusters={clusters} initialPreferences={initialPreferences}>{children}</DashboardShell></PageTransition></DashboardSessionBoundary>;
+  return <DashboardSessionBoundary userId={userId}><PageTransition><DashboardReady/><DashboardShell key={userId} userId={userId} profile={user} avatarUrls={avatarUrls} accountPlan={dashboard.accountPlan} initialClusters={dashboard.clusters} initialPreferences={initialPreferences}>{children}</DashboardShell></PageTransition></DashboardSessionBoundary>;
 }

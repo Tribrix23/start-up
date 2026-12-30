@@ -8,7 +8,7 @@ test("verification emails preserve leading zeroes and include a plain-text alter
   const email = createVerificationEmail(example);
   assert.match(email.html, /012 345/);
   assert.match(email.text, /012345/);
-  assert.match(email.html, /https:\/\/pollybase\.vercel\.app\/pollybase-wordmark\.png/);
+  assert.match(email.html, /https:\/\/pollybase\.com\/pollybase-wordmark\.png/);
   assert.match(email.text, /10 minutes/);
   assert.doesNotMatch(email.html, /<script|<svg|fonts\.googleapis|cdn\.tailwindcss/);
   assert.doesNotMatch(email.html, /Verify email address<\/a>/);
@@ -17,7 +17,7 @@ test("verification emails preserve leading zeroes and include a plain-text alter
 });
 
 test("untrusted personalization and link parameters cannot inject HTML", () => {
-  const { html } = createVerificationEmail({ ...example, firstName: '<img src=x onerror="alert(1)">', email: "<script>bad</script>", verificationUrl: 'https://pollybase.vercel.app/verify?token=a&next="test"' });
+  const { html } = createVerificationEmail({ ...example, firstName: '<img src=x onerror="alert(1)">', email: "<script>bad</script>", verificationUrl: 'https://pollybase.com/verify?token=a&next="test"' });
   assert.match(html, /&lt;img/);
   assert.match(html, /&lt;script&gt;/);
   assert.doesNotMatch(html, /<script>|<img src=x/);

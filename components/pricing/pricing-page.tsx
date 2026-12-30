@@ -1,10 +1,21 @@
 "use client";
 
 import { ViewTransition, useState } from "react";
+import CountUp from "./count-up";
 import { Check } from "@phosphor-icons/react";
 import { useSiteActions } from "@/components/site/site-shell";
 import { business, comparison, developer, enterprise, pro, type Billing, type BusinessTier } from "@/lib/pricing/plans";
 import styles from "./pricing-page.module.css";
+
+function Price({ amount }: { amount: number }) {
+  const [initial] = useState(amount);
+  return (
+    <strong>
+      <CountUp from={initial} to={amount} prefix="$" mode="roll" easing="expo"
+        trigger="load" duration={0.65} decimals={0} />
+    </strong>
+  );
+}
 
 export default function PricingPage({ onboarding = false, onStartFree, pending = false }: { onboarding?: boolean; onStartFree?: (billing: Billing) => void; pending?: boolean }) {
   const [billing, setBilling] = useState<Billing>("monthly");
@@ -41,7 +52,7 @@ export default function PricingPage({ onboarding = false, onStartFree, pending =
             </div>
             <p className={styles.description}>{plan.description}</p>
             <div className={styles.price} aria-live="polite">
-              <strong>{plan.price ? `$${plan.price[billing]}` : "Contact us"}</strong>
+              {plan.price ? <Price amount={plan.price[billing]} /> : <strong>Contact us</strong>}
               {billing === "annual" && plan.price && plan.price.monthly > plan.price.annual && (
                 <s className={styles.originalPrice}>${plan.price.monthly}</s>
               )}

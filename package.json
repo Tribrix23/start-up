@@ -23,6 +23,7 @@
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
     "jose": "^6.3.1",
+    "motion": "^15.0.3",
     "next": "16.5.3",
     "otpauth": "^9.6.0",
     "pg": "^8.23.1",

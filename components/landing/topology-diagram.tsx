@@ -1,4 +1,5 @@
 import Image from "next/image";
+import symbol from "@/public/pollybase-symbol-transparent.png";
 import { useState } from "react";
 import s from "./feature-motion.module.css";
 
@@ -58,7 +59,7 @@ export default function Topology() {
           ))}
         </svg>
         <div className={s.hub}>
-          <Image src="/pollybase-symbol-transparent.png" alt="" width={46} height={46} unoptimized />
+          <Image src={symbol} alt="" width={46} height={46} />
         </div>
         {modes[mode].labels.map((label, i) => (
           <div key={i} className={s.endpoint} style={{ top: 15 + i * 35 + "%" }}>

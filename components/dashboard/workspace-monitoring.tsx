@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useEffect,useMemo,useState} from 'react';
 import Link from 'next/link';
@@ -17,7 +18,7 @@ export default function WorkspaceMonitoring({clusterId,databasesHref}:{clusterId
   const controller=new AbortController();let pending=false,lastAttempt=0,timer:ReturnType<typeof setTimeout>|undefined;
   async function refresh(){
    if(pending||document.hidden||controller.signal.aborted||Date.now()-lastAttempt<MONITORING_INTERVAL_MS)return;pending=true;lastAttempt=Date.now();clearTimeout(timer);
-   try{const response=await fetch('/api/clusters/'+clusterId+'/monitoring',{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});const body=await response.json();if(!response.ok)throw Error(body.error||'Monitoring unavailable.');if(!controller.signal.aborted){setData(body.databases);setError('');setUpdated(new Date())}}
+   try{const response=await dashboardFetch('/api/clusters/'+clusterId+'/monitoring',{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});const body=await response.json();if(!response.ok)throw Error(body.error||'Monitoring unavailable.');if(!controller.signal.aborted){setData(body.databases);setError('');setUpdated(new Date())}}
    catch(e){if(!controller.signal.aborted)setError((e as Error).message)}finally{pending=false;if(!controller.signal.aborted)timer=setTimeout(()=>void refresh(),Math.max(0,MONITORING_INTERVAL_MS-(Date.now()-lastAttempt)))}
   }
   void refresh();window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{controller.abort();clearTimeout(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)};

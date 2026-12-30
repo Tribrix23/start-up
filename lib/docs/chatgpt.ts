@@ -1,4 +1,4 @@
-const publicSite = "https://pollybase.vercel.app";
+const publicSite = "https://pollybase.com";
 
 export function chatgptHandoff(current: string, origin: string, content: string) {
   const site = new URL(origin);

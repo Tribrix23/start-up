@@ -10,11 +10,11 @@ test("dashboard identifiers reject markup, traversal, and encoded separators", (
   assert.equal(clusterPath("a/b"), "/dashboard/a%2Fb/cluster");
 });
 
-const draft = { name: "Production cluster", plan: "Developer", topology: "Custom", audience: "Personal", useCase: "", provider: "" };
+const draft = { name: "Production cluster", topology: "Custom", audience: "Personal", useCase: "", provider: "" };
 test("cluster validation rejects markup, overlong inputs, and unexpected select values", () => {
   assert.equal(validateClusterDraft(draft), null);
   for (const name of ["<img src=x onerror=alert(1)>", "<script>alert(1)</script>", "a".repeat(64), "a", ""]) assert.ok(validateClusterDraft({ ...draft, name }));
-  for (const field of ["plan", "topology", "audience", "useCase", "provider"]) assert.ok(validateClusterDraft({ ...draft, [field]: "__proto__" }));
+  for (const field of ["topology", "audience", "useCase", "provider"]) assert.ok(validateClusterDraft({ ...draft, [field]: "__proto__" }));
 });
 
 test("production CSP and headers block inline script handlers, embedding, and MIME sniffing", () => {

@@ -89,17 +89,14 @@ export default function Page() {
                   database name, username, and password separately.
                 </li>
                 <li>
-                  Select <strong>Test connection</strong>. Pollybase checks authentication and verifies the
-                  server certificate and hostname.
-                </li>
-                <li>
-                  After the test succeeds, select <strong>Save database</strong>. Pollybase verifies the
-                  connection again and returns you to Databases.
+                  Select <strong>Save database</strong>. Pollybase checks your credentials, the server
+                  certificate, and the hostname. If the checks pass, it saves the connection and returns
+                  you to <strong>Databases</strong>.
                 </li>
               </ol>
               <Tip>
-                <strong>Test connection</strong> leaves the credentials unsaved. If the test fails, confirm
-                the provider and hostname match. For passwords with special characters, try the separate
+                If verification fails, Pollybase leaves the form open without saving your credentials.
+                Check that the provider and hostname match. For special characters, try the separate
                 credential fields with the original password.
               </Tip>
             </>

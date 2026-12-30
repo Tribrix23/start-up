@@ -2,7 +2,7 @@
 
 Install the local ESM client into your server project using Node.js 20.3 or newer. Replace the path with the actual path on your machine.
 
-See the [full JavaScript and TypeScript guide](javascript/README.md) for discovery, SQL reads, PollyDB records, conditional collection writes, pagination and cancellation. For the existing Vercel deployment use `https://pollybase.vercel.app/api/gateway/pb-<reference>` with the real cluster reference from Connect.
+See the [full JavaScript and TypeScript guide](javascript/README.md) for discovery, SQL reads, PollyDB records, conditional collection writes, pagination and cancellation. For the existing Vercel deployment use `https://pollybase.com/api/gateway/pb-<reference>` with the real cluster reference from Connect.
 
 ```sh
 npm install /path/to/start-up/sdk/javascript

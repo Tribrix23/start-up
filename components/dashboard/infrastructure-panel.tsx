@@ -4,15 +4,18 @@ import Link from "./workspace-link";
 import {ArrowSquareOut, Cpu, Database, Globe, Info, CaretDown} from "@phosphor-icons/react";
 import styles from "./infrastructure-panel.module.css";
 import ActionNotice from "./action-notice";
+import {clusterStorageView, maximumPartitionBytes, type StoragePartition} from "@/lib/clusters/infrastructure-storage";
 
 export type Infrastructure = {
+ clusterId?:string;region?:string;
+ shardingBase?:number;shardingMax?:number;shardingBonus?:Record<string,number>;
  eligibleComputeTiers?:string[];computePlanName?:string;computeTierRequirements?:Record<string,string>;
  computeReady?:boolean;
  queueTimeoutMs?:number;poolAcquireTimeoutMs?:number;shardScanRows?:number;shardScanBytes?:number;
  sharedProviderSlots?:number;
  compute?:{name:string;maxConcurrentRequests:number;requestTimeoutSeconds:number};
  storageFrozen?:boolean;
- partitions?:{id:string;clusterId:string;name:string;label:string;allocatedBytes:string;usedBytes:string}[];
+ partitions?:StoragePartition[];
  tier:'starter_edge';endpointReference:string;databaseCount:number;allocatedBytes:string;usedBytes:string;
  requestedTier?:string;poolMaxConnections?:number;poolPlanLimit?:number;poolPlanName?:string;
  accountStorage?:{limitBytes:string;documentBytes:string;reservedBytes:string;backupBytes:string;availableBytes:string};
@@ -41,9 +44,9 @@ export function formatStorage(raw:string|number) {
 function Value({loading,children}:{loading:boolean;children:React.ReactNode}) {
  return loading?<span className={styles.skeleton} role="status" aria-label="Loading value"/>:<>{children}</>;
 }
-type Props={data:Infrastructure|null;loading:boolean;busy:boolean;databasesHref:string;topologyHref:string;access:string;onSave:(changes:InfrastructureChange[])=>Promise<void>};
-function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
- const partitions=data?.partitions??(data?.databases??[]).map((db,index)=>({...db,clusterId:"",label:"Partition "+(index+1)}));
+type Props={clusterId:string;data:Infrastructure|null;loading:boolean;busy:boolean;databasesHref:string;topologyHref:string;access:string;onSave:(changes:InfrastructureChange[])=>Promise<void>};
+function ResourceEditor({clusterId,data,loading,busy,databasesHref,onSave}:Props) {
+ const {partitions,otherAllocated}=clusterStorageView(data,clusterId);
  const [selected,setSelected]=useState(data?.requestedTier||data?.tier||"starter_edge");
  const [pool,setPool]=useState(String(data?.poolMaxConnections??2));
  const [allocations,setAllocations]=useState<Record<string,string>>(()=>Object.fromEntries(partitions.map(d=>[d.id,String(Number(d.allocatedBytes)/1000000)])));
@@ -55,7 +58,8 @@ function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
  const used=documents+backups,committed=used+reserved;
  const colors=["#6550ed","#9b7cf6","#bca5fa","#8972d9","#c7baf4","#a69bdf"];
  const segments=[...partitions.map((partition,index)=>({name:partition.label,detail:partition.name,bytes:Number(partition.allocatedBytes),kind:partition.id,color:colors[index%colors.length]})),
-  {name:"Backups",detail:"Private backups",bytes:backups,kind:"backups",color:"#f2a899"},
+  ...(otherAllocated>0?[{name:"Other clusters",detail:"Account storage allocated outside this cluster",bytes:otherAllocated,kind:"other-clusters",color:"#a69bdf"}]:[]),
+  {name:"Account backups",detail:"Private backups across all clusters",bytes:backups,kind:"backups",color:"#f2a899"},
   {name:"Available space",detail:"Unallocated plan storage",bytes:Number(budget?.availableBytes??0),kind:"available",color:""}];
  const scale=Math.max(capacity,committed,1);
  const percent=capacity>0?Math.min(100,committed/capacity*100):0;
@@ -88,6 +92,7 @@ function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
     {data?.computeReady&&data.compute&&<div className={styles.limits}>
      <strong>Active query limits</strong>
      <p>Up to <b>{data.compute.maxConcurrentRequests} simultaneous data requests</b> across this cluster. Each request has a {data.compute.requestTimeoutSeconds}-second deadline, including wait time.</p>
+     {data.shardingMax!=null&&data.shardingBase!=null&&<p>Initial sharding targets <b>{data.shardingMax.toLocaleString()} rows/sec</b> across this cluster ({data.computePlanName} base {data.shardingBase} + active compute {data.shardingMax-data.shardingBase}). Actual speed depends on the source and destination databases. Upgrades apply after activation.</p>}
      {data.queueTimeoutMs!=null&&<p>When all slots are busy, requests wait up to {data.queueTimeoutMs/1000} seconds before being turned away. For repeated delays, check Logs &amp; Alerts for slow requests and reduce parallel queries.</p>}
      {data.shardScanRows!=null&&data.shardScanBytes!=null&&<p>Global sorting, range and pattern filters on sharded tables can scan up to {data.shardScanRows.toLocaleString()} rows and {data.shardScanBytes/1048576} MiB. For larger tables, use a record-key lookup.</p>}
     </div>}
@@ -96,7 +101,12 @@ function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
       <div className={styles.tierTop}><div><strong>{tier.name}</strong>{data?.tier===tier.id&&<span className={styles.current}>Current</span>}{data?.requestedTier===tier.id&&<span className={styles.current}>Requested</span>}</div><span className={styles.price}>{tier.price}</span></div>
       <p>{tier.description}</p>
       {data&&tier.id!==data.tier&&<span className={styles.price}>{data.eligibleComputeTiers?.includes(tier.id)?`Available on ${data.computePlanName}`:`Requires ${data.computeTierRequirements?.[tier.id]??'eligible plan'}`}</span>}
-      <ul>{tier.features.map((feature,i)=><li key={feature}>{i===0?<Cpu size={14}/>:i===1?<Database size={14}/>:<Globe size={14}/>}<span>{feature}</span></li>)}</ul>
+      <ul>
+       {data?.shardingBonus?.[tier.id]!=null&&<li><Globe size={14}/><span>
+        {tier.id==="starter_edge"?"Plan rate only":`+${data.shardingBonus[tier.id].toLocaleString()} rows/sec`} · initial sharding
+        {data.shardingBase!=null&&data.eligibleComputeTiers?.includes(tier.id)&&<strong style={{display:"block"}}>Target {(data.shardingBase+data.shardingBonus[tier.id]).toLocaleString()} rows/sec</strong>}
+       </span></li>}
+       {tier.features.map((feature,i)=><li key={feature}>{i===0?<Cpu size={14}/>:i===1?<Database size={14}/>:<Globe size={14}/>}<span>{feature}</span></li>)}</ul>
      </button>)}</div>
     {selected!=="starter_edge"&&<p className={styles.upgradeNote}>Save to request {tiers.find(t=>t.id===selected)?.name}. Pricing and deployment require confirmation before the running tier changes.</p>}
    </section>
@@ -125,15 +135,15 @@ function ResourceEditor({data,loading,busy,databasesHref,onSave}:Props) {
      <div className={styles.settings}>
       {data?.storageFrozen&&<p className={styles.frozenNotice} role="alert">PollyDB partitions are frozen because allocations exceed your current plan allowance. Reduce allocations, free storage or upgrade to restore access. Your data is retained.</p>}
       <details className={styles.partitionGroup}>
-       <summary><div><strong>Storage partitions</strong><p>View named partitions and adjust their allocated capacity.</p></div><span>{loading?"…":partitions.length+" partitions"}<CaretDown size={16}/></span></summary>
+       <summary><div><strong>Storage partitions</strong><p>Only this cluster’s partitions are listed here. Adjust their allocated capacity.</p></div><span>{loading?"…":partitions.length+" partitions"}<CaretDown size={16}/></span></summary>
        <div className={styles.partitionList}>
         {partitions.map(db=>{
          const minimum=Math.max(1,Math.ceil(Number(db.usedBytes)/1000000));
          const original=Number(db.allocatedBytes);
          const others=partitions.filter(p=>p.id!==db.id).reduce((total,p)=>total+Number(allocations[p.id]??Number(p.allocatedBytes)/1000000)*1000000,0);
-         const maximum=Math.floor(Math.max(original,capacity-backups-others)/1000000);
+         const maximum=Math.floor(maximumPartitionBytes(capacity,backups,otherAllocated,others,original)/1000000);
          return <details key={db.id} className={styles.partition}>
-          <summary><div><strong>{db.label}</strong><span>{db.name}</span>{data?.storageFrozen&&<em className={styles.frozenBadge}>Frozen</em>}</div><span>{formatStorage(db.allocatedBytes)}<CaretDown size={14}/></span></summary>
+          <summary><div><strong>{db.label}</strong><span>{db.name}{db.region?` · ${db.region}`:""}</span>{data?.storageFrozen&&<em className={styles.frozenBadge}>Frozen</em>}</div><span>{formatStorage(db.allocatedBytes)}<CaretDown size={14}/></span></summary>
           <div className={styles.partitionBody}>
            <div className={styles.partitionUsage}><span>Stored <strong>{formatStorage(db.usedBytes)}</strong></span><span>Available in partition <strong>{formatStorage(Math.max(0,original-Number(db.usedBytes)))}</strong></span></div>
            <div className={styles.settingRow}><div><label htmlFor={"allocation-"+db.id}>Partition size</label><p>Minimum {minimum} MB based on stored data.</p></div><div className={styles.inputUnit}><input id={"allocation-"+db.id} type="number" min={minimum} max={maximum} step="1" required value={allocations[db.id]??""} onChange={e=>setAllocations({...allocations,[db.id]:e.target.value})}/><span>MB</span></div></div>
@@ -164,7 +174,7 @@ export default function InfrastructurePanel(props:Props) {
    <div><span>Edge regions</span><strong>Shared gateway</strong><small>Additional regions unavailable</small></div>
    <div><span>Storage allowance</span><strong><Value loading={loading}>{data?.accountStorage?formatStorage(Number(data.accountStorage.reservedBytes)+Number(data.accountStorage.backupBytes))+" / "+formatStorage(data.accountStorage.limitBytes):"Unavailable"}</Value></strong><small>Shared across all clusters</small></div>
   </div>
-  <ResourceEditor key={data?"ready":"loading"} {...props}/>
+  <ResourceEditor key={`${props.clusterId}:${data?.clusterId??""}:${data?"ready":"loading"}`} {...props}/>
  </div>;
 }
 

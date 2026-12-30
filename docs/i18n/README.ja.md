@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>データベースを、ひとつのコントロールプレーンに。</strong></p>
 <p align="center">既存のデータベースを接続し、PollyDBで開発。データと運用をひとつのワークスペースにまとめます。</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>Pollybaseを見る ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">ドキュメント</a> ·
+  <a href="https://pollybase.com"><strong>Pollybaseを見る ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">ドキュメント</a> ·
   <a href="../../CONTRIBUTING.md">貢献する</a>
 </p>
 
@@ -85,6 +85,6 @@ APIの動作を検索し、発生元、時刻、重要度でイベントを絞�
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>ワークスペースを見る ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>ワークスペースを見る ↗</strong></a></p>
 
 [貢献する](../../CONTRIBUTING.md) · [行動規範](../../CODE_OF_CONDUCT.md) · [セキュリティ](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

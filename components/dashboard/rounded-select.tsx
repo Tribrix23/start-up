@@ -13,7 +13,7 @@ function flatten(children:ReactNode,group?:string):Option[]{
     return flatten(el.props.children,el.type==='optgroup'?el.props.label:group);
   });
 }
-export default function RoundedSelect({children,value,defaultValue,name,onChange,disabled,id,"aria-label":ariaLabel,"aria-labelledby":ariaLabelledby,renderOption}:SelectHTMLAttributes<HTMLSelectElement>&{renderOption?:(value:string,label:ReactNode)=>ReactNode}){
+export default function RoundedSelect({children,value,defaultValue,name,onChange,disabled,id,"aria-label":ariaLabel,"aria-labelledby":ariaLabelledby,"aria-describedby":ariaDescribedby,renderOption}:SelectHTMLAttributes<HTMLSelectElement>&{renderOption?:(value:string,label:ReactNode)=>ReactNode}){
   const menuId=useId();
   const options=flatten(children);
   const [local,setLocal]=useState(String(defaultValue??options[0]?.value??""));
@@ -55,7 +55,7 @@ export default function RoundedSelect({children,value,defaultValue,name,onChange
   }
   return <span className={styles.selectWrap}>
     {name&&<input type="hidden" name={name} value={current}/>}
-    <button ref={button} type="button" id={id} aria-label={ariaLabel} aria-labelledby={ariaLabelledby} aria-controls={menuId} disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
+    <button ref={button} type="button" id={id} aria-label={ariaLabel} aria-labelledby={ariaLabelledby} aria-describedby={ariaDescribedby} aria-controls={menuId} disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
       className={styles.selectButton} onClick={()=>{
         const p=pop.current!;
         if(p.matches(":popover-open")){p.hidePopover();return}

@@ -1,0 +1,106 @@
+.deck {
+  grid-column: 1 / -1;
+  container-type: inline-size;
+  --tile: calc((100cqw - 48px) / 4);
+  --full: minmax(0, 1fr);
+  --closed: minmax(0, 0fr);
+  display: grid;
+  grid-template-columns: var(--full) var(--full) var(--full) var(--full);
+  gap: 16px;
+  overflow-anchor: none;
+}
+
+.pair { display: contents; }
+
+.cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  border-radius: 15px;
+}
+
+/* Keep the original tile's line breaks while its column changes width. */
+.cell > div {
+  grid-area: 1 / 1;
+  width: var(--tile);
+}
+
+.cell video {
+  grid-area: 1 / 1;
+  align-self: center;
+  z-index: 1;
+  width: 100%;
+  max-height: max(260px, 100svh - 100px);
+  object-fit: contain;
+  min-height: 0;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.cell[data-expanded] {
+  background: #fbfbff;
+  box-shadow: 0 0 0 1px #dadbf2, 0 12px 42px #4f46e512;
+}
+.cell[data-expanded] > div { opacity: 0; pointer-events: none; }
+.cell[data-expanded] video { opacity: 1; }
+
+/* Keep the sum of the track weights constant as one card takes the row. */
+@media (width > 930px) {
+  .deck:has([data-expanded]) {
+    column-gap: 0;
+    grid-template-columns: var(--a, var(--closed)) var(--b, var(--closed)) var(--c, var(--closed)) var(--d, var(--closed));
+  }
+  .deck:has(.pair:first-child > [data-expanded]:first-child) { --a: minmax(0, 4fr); }
+  .deck:has(.pair:first-child > [data-expanded]:last-child) { --b: minmax(0, 4fr); }
+  .deck:has(.pair:last-child > [data-expanded]:first-child) { --c: minmax(0, 4fr); }
+  .deck:has(.pair:last-child > [data-expanded]:last-child) { --d: minmax(0, 4fr); }
+  .deck:has([data-expanded]) .cell:not([data-expanded]) {
+    visibility: hidden;
+    opacity: 0;
+    overflow: clip;
+  }
+}
+
+@media (max-width: 930px) {
+  .deck { grid-template-columns: var(--full); --tile: calc((100cqw - 16px) / 2); }
+  .pair { display: grid; grid-template-columns: var(--full) var(--full); gap: 16px; }
+}
+
+@media (580px < width <= 930px) {
+  .pair:has(> [data-expanded]) { column-gap: 0; }
+  .pair:has(> [data-expanded]:first-child) { grid-template-columns: minmax(0, 2fr) var(--closed); }
+  .pair:has(> [data-expanded]:last-child) { grid-template-columns: var(--closed) minmax(0, 2fr); }
+  .pair:has(> [data-expanded]) .cell:not([data-expanded]) {
+    visibility: hidden;
+    opacity: 0;
+    overflow: clip;
+  }
+}
+
+@media (max-width: 580px) {
+  .deck, .pair { grid-template-columns: var(--full); gap: 14px; }
+  .deck { --tile: 100%; }
+  .cell[data-expanded] { margin-inline: -10px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck, .pair {
+    --expand: 520ms cubic-bezier(.65, 0, .25, 1);
+    transition: grid-template-columns var(--expand), column-gap var(--expand);
+  }
+  .cell {
+    transition: opacity 160ms ease 330ms, visibility 0s 330ms, box-shadow 300ms, margin-inline var(--expand);
+  }
+  .deck:has([data-expanded]) .cell {
+    transition-delay: 0s, 160ms, 0s, 0s;
+  }
+  .deck .cell > div {
+    transition: opacity 160ms ease 210ms, translate 300ms ease, box-shadow 300ms ease;
+  }
+  .deck .cell[data-expanded] > div { transition-delay: 0s; }
+  .cell video { transition: opacity 180ms ease; }
+  .cell[data-expanded] video { transition-delay: 110ms; }
+}

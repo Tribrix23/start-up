@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {Key,TerminalWindow,Copy,Check} from '@phosphor-icons/react';
@@ -11,7 +12,7 @@ export default function AccessTokens({userId,create=false}:{userId:string;create
  const [expiryLabel,setExpiryLabel]=useState('Expires in 30 days');
  useEffect(()=>{const timer=window.setTimeout(()=>setExpiryLabel(`Expires ${new Date(Date.now()+Number(days)*86400000).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}`),0);return()=>window.clearTimeout(timer);},[days]);
  const command='curl "$POLLYBASE_URL/api/clusters" -H "Authorization: Bearer $POLLYBASE_ACCESS_TOKEN"';
- async function api(method='GET',body?:unknown){const response=await fetch('/api/access-tokens',{method,cache:'no-store',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const data=await response.json();if(!response.ok)throw Error(data.error??'Unable to manage tokens.');return data;}
+ async function api(method='GET',body?:unknown){const response=await dashboardFetch('/api/access-tokens',{method,cache:'no-store',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const data=await response.json();if(!response.ok)throw Error(data.error??'Unable to manage tokens.');return data;}
  useEffect(()=>{let active=true;api().then(data=>{if(active)setTokens(data.tokens);}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[]);
  async function generate(){if(busy)return;setBusy(true);setError('');try{const data=await api('POST',{name,days:Number(days),scopes});setSecret(data.token);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function revoke(id:string){if(busy)return;setBusy(true);setError('');try{await api('DELETE',{id});setTokens(items=>items.filter(item=>item.id!==id));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}

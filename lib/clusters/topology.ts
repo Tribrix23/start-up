@@ -13,6 +13,33 @@ export type PortSide='left'|'right';
 export type PolicyPorts={source?:PortSide;input?:PortSide;output?:PortSide;targets?:Record<string,PortSide>};
 export type TopologyEdge = { id: string; source: string; target: string; targets?: string[]; type: string; name: string; description: string; draft?:boolean; position?: TopologyPoint; ports?:PolicyPorts; settings?: PolicySettings };
 export type TopologyGraph = { revision: number; positions: Record<string, TopologyPoint>; edges: TopologyEdge[] };
+
+/** Browser-only designs remain visible without becoming executable policies. */
+export type PolicyListEdge = TopologyEdge & {localOnly?: true};
+export function mergePolicyDrafts(saved: TopologyEdge[], stored: unknown): PolicyListEdge[] {
+  const result: PolicyListEdge[] = saved.map(({...edge}) => edge), ids = new Set(saved.map(edge => edge.id));
+  if (!Array.isArray(stored)) return result;
+  for (const item of stored) {
+    if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !item.id || ids.has(item.id) ||
+        !policyTypes.includes(item.type) || typeof item.source !== 'string' || typeof item.target !== 'string' ||
+        typeof item.name !== 'string' || typeof item.description !== 'string' ||
+        (item.targets !== undefined && (!Array.isArray(item.targets) || !item.targets.every((id: unknown) => typeof id === 'string')))) continue;
+    result.push({...item, draft: true, localOnly: true});
+    ids.add(item.id);
+  }
+  return result;
+}
+
+export function shardPolicyWorking(item: {
+  groupState?: string; importState?: string; movingBuckets?: number;
+  repairingRecords?: number; retiredBuckets?: number; publicCleanupBuckets?: number;
+}): boolean {
+  return !!(
+    (item.groupState && item.groupState !== 'active') ||
+    (item.importState && !['succeeded', 'failed', 'needs_review'].includes(item.importState)) ||
+    item.movingBuckets || item.repairingRecords || item.retiredBuckets || item.publicCleanupBuckets
+  );
+}
 export function policyDatabaseIDs(edge: Pick<TopologyEdge,'source'|'target'|'targets'>):string[] {
   return [...new Set([edge.source,edge.target,...edge.targets??[]].filter(Boolean))];
 }
@@ -109,4 +136,14 @@ export function topologyLinkGeometry(edges: TopologyEdge[], positions: Record<st
     const segmentNodes=[...(a?[edge.source]:[]),...targets];
     return {edge,path:segments.join(' '),segments,segmentNodes,label:{x:card.x+140,y:card.y+55}};
   }));
+}
+
+export function policyConfigurationStatus(edge: TopologyEdge, persisted: boolean, databases: readonly {id: string; adapter: string; pollydbIsolation?: string}[]) {
+  if (!persisted) return {label: 'Unsaved draft', detail: 'This design is kept in this browser tab. Save it in Topology to persist the policy.'};
+  if (edge.type === 'sharding' && policyDatabaseIDs(edge).some(id => databases.some(db => db.id === id && db.adapter === 'pollybase' && db.pollydbIsolation !== 'ready'))) {
+    return {label: 'Saved · Activation blocked', detail: 'The policy configuration is saved. These PollyDB partitions use shared storage, which this sharding runtime does not support. Storage isolation and regional sharding support must be ready before activation.'};
+  }
+  if (edge.draft && policyDatabaseIDs(edge).length < 2) return {label: 'Saved · Connections incomplete', detail: 'The policy configuration is saved. Connect at least two databases to finish configuration.'};
+  if (edge.draft) return {label: 'Saved · Not active', detail: 'The policy configuration is saved, but it is not eligible for runtime activation yet. Review its configuration in Topology.'};
+  return {label: 'Saved', detail: 'The policy configuration is saved. Table deployment and runtime status are shown separately.'};
 }

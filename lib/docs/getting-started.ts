@@ -9,7 +9,7 @@ export const guides = {
     title: "Create your first cluster",
     href: "/docs/getting-started/create-cluster",
     description:
-      "Set up a workspace called notes-demo. You’ll choose a plan, pick a region, and set a password before adding any databases.",
+      "Set up a workspace called notes-demo. You’ll pick a region and set a password before adding any databases.",
   },
   database: {
     title: "Connect a database",

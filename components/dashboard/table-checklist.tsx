@@ -3,7 +3,7 @@ import {useCallback,useEffect,useId,useRef,useState} from 'react';
 import {CaretDown} from '@phosphor-icons/react';
 import styles from './table-checklist.module.css';
 
-type Option={value:string;label:string;blockers:string[]};
+type Option={value:string;label:string;description?:string;blockers:string[];showPlans?:boolean};
 export default function TableChecklist({options,selected,limit,disabled,placeholder,onToggle}:{options:Option[];selected:string[];limit:number;disabled:boolean;placeholder:string;onToggle:(value:string)=>void}){
  const id=useId(),button=useRef<HTMLButtonElement>(null),menu=useRef<HTMLDivElement>(null);
  const [open,setOpen]=useState(false);
@@ -44,7 +44,11 @@ export default function TableChecklist({options,selected,limit,disabled,placehol
   }}>
    {options.map(option=>{const checked=selected.includes(option.value),blocked=option.blockers.length>0;return <label key={option.value} className={styles.option}>
     <input type="checkbox" checked={checked} disabled={disabled||!checked&&(blocked||selected.length>=limit)} onChange={()=>onToggle(option.value)}/>
-    <span>{option.label}{blocked&&<small>{option.blockers.join(' ')}</small>}</span>
+    <span>{option.label}{option.description&&<small>{option.description}</small>}
+     {option.blockers.map((message,index)=><small key={index}>{message}
+      {option.showPlans&&index===option.blockers.length-1&&<> <a href="/pricing" target="_blank" rel="noopener noreferrer">Compare plans ↗</a></>}
+     </small>)}
+    </span>
    </label>})}
    {!options.length&&<p>No tables loaded.</p>}
   </div>

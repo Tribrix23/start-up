@@ -1,4 +1,4 @@
-import { createVerificationEmail } from "@/lib/email/verification";
+import { createVerificationEmail, siteUrl } from "@/lib/email/verification";
 
 export function GET() {
   if (process.env.NODE_ENV !== "development") return new Response(null, { status: 404 });
@@ -11,7 +11,7 @@ export function GET() {
 
   // Keep the development preview within the app's same-origin image policy.
   // Delivered emails retain the absolute, publicly hosted wordmark URL.
-  const preview = html.replace('src="https://pollybase.vercel.app/pollybase-wordmark.png"', 'src="/pollybase-wordmark.png"').replace('href="https://pollybase.vercel.app/authenticate/copy-code#', 'href="/authenticate/copy-code#');
+  const preview = html.replace(`src="${siteUrl}/pollybase-wordmark.png"`, 'src="/pollybase-wordmark.png"');
 
   return new Response(preview, {
     headers: {

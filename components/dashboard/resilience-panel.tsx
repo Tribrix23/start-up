@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import { useRef, useState } from "react";
 import { replicationLabels, type ReplicationSnapshot } from "@/lib/clusters/replication";
@@ -25,7 +26,7 @@ export default function ResiliencePanel({ clusterId, snapshot, error, refresh, o
     setBusy(true);
     setProblem("");
     try {
-      const response = await fetch(`/api/clusters/${clusterId}/replication/${choice.job}/promote`, {
+      const response = await dashboardFetch(`/api/clusters/${clusterId}/replication/${choice.job}/promote`, {
         method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({ confirm: true, targetId: choice.target, table: typed }),
       });

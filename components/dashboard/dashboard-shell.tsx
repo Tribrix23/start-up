@@ -1,16 +1,18 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "./workspace-link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { CaretDown, X } from "@phosphor-icons/react";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
+import { CaretDown, PlayCircle, X } from "@phosphor-icons/react";
+import { SignOutScreen } from "@/components/auth/workspace-launch";
 import AccountAvatar from "./account-avatar";
 import PlanBadge from "./plan-badge";
 import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
 import { appearanceColors, normalizePreferences, type Preferences } from '@/lib/dashboard/appearance';
 import Brand from "@/components/brand/polybase-brand";
 import { useSiteActions } from "@/components/site/site-shell";
-import { resolveCluster, clusterPath, validateClusterDraft, type ClusterDraft } from "@/lib/dashboard/cluster-config";
+import { type NewCluster, clusterPath, validateClusterDraft, type ClusterDraft } from "@/lib/dashboard/cluster-config";
 import styles from "./cluster-dashboard.module.css";
 import DashboardTools from "./dashboard-tools";
 import WorkspaceSwitcher from "./workspace-switcher";
@@ -22,7 +24,7 @@ import { workspacePath } from "@/lib/dashboard/cluster-config";
 import type { AuthenticatedUser } from "@/lib/auth/sessions";
 import ActionNotice from './action-notice';
 
-type DashboardState = { preferences: Preferences; updatePreferences: (patch: Partial<Preferences>) => void; preferencesStatus: string; updateCluster:(id:string,changes:Partial<ClusterDraft>)=>void; removeCluster: (id:string) => void; userId: string; profile: AuthenticatedUser; drafts: ClusterDraft[]; addDraft: (draft: ClusterDraft, password: string, blueprint?: string) => Promise<string | null> };
+type DashboardState = { preferences: Preferences; updatePreferences: (patch: Partial<Preferences>) => void; preferencesStatus: string; updateCluster:(id:string,changes:Partial<ClusterDraft>)=>void; removeCluster: (id:string) => void; userId: string; profile: AuthenticatedUser; drafts: ClusterDraft[]; addDraft: (draft: NewCluster, password: string, blueprint?: string) => Promise<string | null> };
 const DashboardContext = createContext<DashboardState | null>(null);
 
 export function useDashboard() {
@@ -31,7 +33,7 @@ export function useDashboard() {
   return context;
 }
 
-export default function DashboardShell({ userId, profile, avatarUrls = [], children, initialClusters, initialPreferences }: { userId: string; profile: AuthenticatedUser; avatarUrls?: string[]; children: ReactNode; initialClusters: ClusterDraft[]; initialPreferences: Preferences }) {
+export default function DashboardShell({ userId, profile, avatarUrls = [], children, accountPlan, initialClusters, initialPreferences }: { userId: string; profile: AuthenticatedUser; avatarUrls?: string[]; children: ReactNode; accountPlan: string; initialClusters: ClusterDraft[]; initialPreferences: Preferences }) {
   const [preferences, setPreferences] = useState(initialPreferences);
   const [preferencesStatus, setPreferencesStatus] = useState('');
   const queuedPreferences = useRef(JSON.stringify(initialPreferences));
@@ -51,7 +53,7 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
       queuedPreferences.current = serialized;
       setPreferencesStatus('Saving preferences…');
       saveQueue.current = saveQueue.current.catch(() => {}).then(async () => {
-        const response = await fetch('/api/account/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: serialized, keepalive: true });
+        const response = await dashboardFetch('/api/account/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: serialized, keepalive: true });
         if (!response.ok) throw new Error('Could not save preferences. Change a setting to retry.');
         if (current) setPreferencesStatus('Preferences saved');
       }).catch(error => {
@@ -62,12 +64,13 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
     return () => { current = false; window.clearTimeout(timer); };
   }, [preferences]);
   const { open } = useSiteActions();
-  const router = useRouter();
   const params = useParams();
+  const inWorkspace = usePathname().endsWith("/workspace");
   const search = useSearchParams();
   const clusterId = typeof params.clusterId === "string" ? params.clusterId : null;
   const [accountOpen, setAccountOpen] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
+  const [logout, setLogout] = useState<"idle" | "pending" | "complete">("idle");
+  const signingOut = logout !== "idle";
   const [signOutError, setSignOutError] = useState("");
   const [drafts, setDrafts] = useState<ClusterDraft[]>(initialClusters);
   const [deletionNotice,setDeletionNotice]=useState({message:'',sequence:0});
@@ -76,10 +79,7 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
     setDrafts(previous=>previous.filter(item=>item.id!==id));
     setDeletionNotice(previous=>({message:cluster?`${cluster.name} was deleted. Connected provider databases were kept.`:'Cluster deleted. Connected provider databases were kept.',sequence:previous.sequence+1}));
   }
-  const currentWorkspace=clusterId?resolveCluster(drafts,clusterId):undefined;
-  const paidPlans=["Pro","Business Basic","Business Pro","Enterprise"];
-  const plan=currentWorkspace?.plan??drafts.find(draft=>paidPlans.includes(draft.plan))?.plan;
-  const paid=!!plan&&paidPlans.includes(plan);
+  const paid = ["Pro", "Business Basic", "Business Pro", "Enterprise"].includes(accountPlan);
   const theme = useSyncExternalStore(subscribeTheme, readThemeSnapshot, getServerThemeSnapshot);
   const [preference, resolvedTheme] = theme.split(":");
   useEffect(() => {
@@ -113,11 +113,11 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
   }, [accountOpen]);
 
   const [clusterError, setClusterError] = useState('');
-  async function addDraft(draft: ClusterDraft, password: string, blueprint?: string) {
+  async function addDraft(draft: NewCluster, password: string, blueprint?: string) {
     const error = validateClusterDraft(draft);
     if (error) return error;
     try {
-      const response = await fetch('/api/clusters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...draft, password, blueprint }) });
+      const response = await dashboardFetch('/api/clusters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...draft, password, blueprint }) });
       const result = await response.json();
       if (!response.ok) return result.error || 'Could not create cluster.';
       setDrafts(previous => [result.cluster, ...previous]);
@@ -128,14 +128,20 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
 
   async function signOut() {
     if (signingOut) return;
-    setSigningOut(true); setSignOutError("");
+    setLogout("pending"); setSignOutError("");
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-      if (!response.ok) throw new Error("Could not sign out. Please try again.");
-      signOutDialog.current?.close(); setDrafts([]);
-      router.replace("/authenticate/login"); router.refresh();
-    } catch (error) { setSignOutError(error instanceof Error ? error.message : "Could not sign out. Please try again."); }
-    finally { setSigningOut(false); }
+      const response = await dashboardFetch("/api/auth/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error("Logout failed");
+      setLogout("complete");
+    } catch {
+      setSignOutError("Could not sign out. Please try again.");
+      setLogout("idle");
+    }
   }
 
   return <DashboardContext.Provider value={{ preferences, updatePreferences, preferencesStatus, userId, profile, drafts, addDraft,updateCluster:(id,changes)=>setDrafts(previous=>previous.map(cluster=>cluster.id===id?{...cluster,...changes}:cluster)), removeCluster }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme} style={appearanceColors(preferences, resolvedTheme === "dark")}>
@@ -147,7 +153,7 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
           <DashboardTools />
           <button className={`${styles.iconButton} ${motion.trigger}`} type="button" aria-label="Documentation" onClick={() => open("docs")}><NavigationIcon name="docs" size={17} /><span>Docs</span></button>
         </nav>
-        {paid ? <PlanBadge plan={plan} /> : <Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>}
+        {paid ? <PlanBadge plan={accountPlan} /> : <Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>}
         <div ref={account} className={styles.account}>
           <button ref={accountButton} className={styles.accountButton} type="button" aria-label={`Account: ${profile.email}`} aria-expanded={accountOpen} aria-controls={accountOpen ? "dashboard-account-dropdown" : undefined} onClick={() => setAccountOpen(!accountOpen)}>
             <AccountAvatar key={avatarUrls.join("|")} profile={profile} sources={avatarUrls} />
@@ -157,6 +163,11 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
             <span>Signed in as</span><strong>{profile.email}</strong>
             <div className={styles.accountLinks}>
               {clusterId && <Link href={`/dashboard/${userId}/account`} className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="account" size={16} /><span>Account</span></Link>}
+              {inWorkspace && <button type="button" className={motion.trigger} aria-haspopup="dialog" onClick={() => {
+                setAccountOpen(false);
+                accountButton.current?.focus({ preventScroll: true });
+                window.dispatchEvent(new Event("pollybase:workspace-tour"));
+              }}><PlayCircle size={16} /><span>Workspace tour</span></button>}
               <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="previews" size={16} /><span>Feature previews</span></button>
               <button type="button" className={motion.trigger} onClick={() => setAccountOpen(false)}><NavigationIcon name="changelog" size={16} /><span>Changelog</span></button>
             </div>
@@ -164,15 +175,16 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
               <span>Appearance</span>
               {([{ value: "light", label: "Light mode", icon: "light" }, { value: "dark", label: "Dark mode", icon: "dark" }, { value: "system", label: "System", icon: "system" }] as const).map(({ value, label, icon }) => <button key={value} type="button" className={motion.trigger} aria-pressed={preference === value} onClick={() => updatePreferences({theme:value as ThemePreference})}><NavigationIcon name={icon} size={16} /><span>{label}</span><i aria-hidden="true">{preference === value ? "✓" : ""}</i></button>)}
             </div>
-            <button type="button" className={`${styles.signOut} ${motion.trigger}`} onClick={() => { setAccountOpen(false); signOutDialog.current?.showModal(); }}><NavigationIcon name="signout" size={16} />Sign out</button>
+            <button type="button" className={`${styles.signOut} ${motion.trigger}`} onClick={() => { setAccountOpen(false); setSignOutError(""); signOutDialog.current?.showModal(); }}><NavigationIcon name="signout" size={16} />Sign out</button>
           </div>}
         </div>
       </div>
     </header>{clusterError && <p role="alert">{clusterError}</p>}{children}
-    <dialog ref={signOutDialog} className={styles.signOutDialog} aria-labelledby="sign-out-title" onClick={event => { if (event.target === event.currentTarget) signOutDialog.current?.close(); }}>
+    {signingOut && <SignOutScreen ready={logout === "complete"} />}
+    <dialog ref={signOutDialog} className={styles.signOutDialog} aria-labelledby="sign-out-title" onCancel={event => { if (signingOut) event.preventDefault(); }} onClick={event => { if (!signingOut && event.target === event.currentTarget) signOutDialog.current?.close(); }}>
       <header className={styles.signOutHeader}>
         <h2 id="sign-out-title">Sign out</h2>
-        <button type="button" aria-label="Close confirmation" onClick={() => signOutDialog.current?.close()}><X size={16} /></button>
+        <button type="button" aria-label="Close confirmation" disabled={signingOut} onClick={() => signOutDialog.current?.close()}><X size={16} /></button>
       </header>
       <p className={styles.signOutBody}>Are you sure you want to sign out of <strong>{profile.email}</strong>? Any unsaved UI session drafts will be cleared.</p>
       {signOutError && <p className={styles.signOutBody} role="alert">{signOutError}</p>}

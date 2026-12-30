@@ -5,9 +5,11 @@ import Link from "next/link";
 import AccessTokens from "./access-tokens";
 import AccountMfa from "./account-mfa";
 import RoundedSelect from "./rounded-select";
+import { pointerSizes, setPointerSize, usePointerSize } from "@/components/site/pointer-size";
 import type { Preferences } from "@/lib/dashboard/appearance";
 import AccountGithub from "./account-github";
 import AccountGoogle from "./account-google";
+import { SignOutScreen } from "@/components/auth/workspace-launch";
 import SessionActions from "./session-actions";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowsClockwise, CheckCircle, CreditCard, Lock, Password, Plus, Question, } from "@phosphor-icons/react";
@@ -97,6 +99,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
   const [username, setUsername] = useState(userId);
   const [profileSaved, setProfileSaved] = useState(false);
 
+  const pointerSize = usePointerSize();
   const { tint, contrast, brightness, layerContrast, sidebar: sidebarBehavior, shortcuts: enabledShortcuts } = preferences;
   const setTint = (tint:number) => updatePreferences({tint});
   const setContrast = (contrast:number) => updatePreferences({contrast});
@@ -190,6 +193,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
 
   type Activity = { id:string; current:boolean; createdAt:string; metadata:{deviceModel?:string;os?:string;browser?:string;location?:string} };
   const signOutAllDialog=useRef<HTMLDialogElement>(null);
+  const [signedOutHere, setSignedOutHere] = useState(false);
   const [sessionBusy,setSessionBusy]=useState<string|null>(null);
   const [activeSessions,setActiveSessions]=useState<Activity[]>([]);
   type AccountEvent=Activity&{id:string;category:string;event:string;source:string;status:string};
@@ -207,13 +211,31 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
   async function saveNotifications(){if(!notificationsReady||settingsBusy)return;setSettingsBusy(true);setAccountError('');try{await api('/api/account/notifications','PUT',{primaryEmail:notifPrimaryEmail,backupEmail:notifBackupEmail,alerts:alertPrefs,digest:digestCadence,quiet:quietHours,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone});setNotifSaved(true);}catch(error){setAccountError((error as Error).message);}finally{setSettingsBusy(false);}}
   async function saveBilling(){if(!billingReady||settingsBusy)return;setSettingsBusy(true);setAccountError('');try{await api('/api/account/billing','PUT',{email:billingEmail,entity:billingEntity,country:billingCountry});setBillingSaved(true);}catch(error){setAccountError((error as Error).message);}finally{setSettingsBusy(false);}}
 
-  async function api(path:string,method='GET',body?:unknown){const response=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not save account.');return result;}
+  async function api(path:string,method='GET',body?:unknown,signal?:AbortSignal){const response=await fetch(path,{method,signal,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not save account.');return result;}
   useEffect(()=>{let active=true;api('/api/account').then(data=>{if(!active)return;setFirstName(data.profile.firstName);setLastName(data.profile.lastName);setPrimaryEmail(data.profile.email);setUsername(data.profile.username);setActiveSessions(data.sessions);setPrefsReady(true);}).catch(error=>{if(active)setAccountError(error.message);});return()=>{active=false;};},[]);
   useEffect(()=>{if(tab!=='activity')return;let active=true;api(`/api/account/activity?category=${encodeURIComponent(activityFilter)}`).then(data=>{if(active)setEvents(data.events);}).catch(error=>{if(active)setAccountError(error.message);}).finally(()=>{if(active)setActivityLoading(false);});return()=>{active=false;};},[activityFilter,tab]);
   async function refreshActivity(){setActivityLoading(true);setAccountError('');try{const [activity,account]=await Promise.all([api(`/api/account/activity?category=${encodeURIComponent(activityFilter)}`),api('/api/account')]);setEvents(activity.events);setActiveSessions(account.sessions);}catch(error){setAccountError((error as Error).message);}finally{setActivityLoading(false);}}
   async function saveProfile(){try{await api('/api/account/profile','PATCH',{firstName,lastName,username});setProfileSaved(true);setAccountError('');router.refresh();}catch(error){setAccountError((error as Error).message);}}
   async function changePassword(){try{await api('/api/auth/password/change','POST',{current:currentPassword,password:newPassword,confirmation:confirmPassword});setCurrentPassword('');setNewPassword('');setConfirmPassword('');setPasswordSaved(true);setAccountError('');}catch(error){setAccountError((error as Error).message);}}
-  async function signOutDevice(id?:string,all=false){if(sessionBusy)return;setSessionBusy(all?'all':id??'');setAccountError('');try{const result=await api('/api/account/sessions/signout','POST',all?{all:true}:{id});if(result.signedOutCurrent){signOutAllDialog.current?.close();router.replace('/authenticate/login');router.refresh();return;}const data=await api('/api/account');setActiveSessions(data.sessions);}catch(error){setAccountError((error as Error).message);}finally{setSessionBusy(null);}}
+  const signingOutHere = sessionBusy === "all" || (!!sessionBusy && activeSessions.some(session => session.current && session.id === sessionBusy));
+  async function signOutDevice(id?: string, all = false) {
+    if (sessionBusy || signedOutHere) return;
+    setSessionBusy(all ? "all" : id ?? "");
+    setAccountError("");
+    try {
+      const result = await api("/api/account/sessions/signout", "POST", all ? { all: true } : { id }, AbortSignal.timeout(15000));
+      if (result.signedOutCurrent) {
+        setSignedOutHere(true);
+        return;
+      }
+      const data = await api("/api/account");
+      setActiveSessions(data.sessions);
+    } catch (error) {
+      setAccountError((error as Error).message);
+    } finally {
+      setSessionBusy(null);
+    }
+  }
   async function revokeSessions(){if(sessionBusy)return;setSessionBusy('others');setAccountError('');try{await api('/api/account/sessions/revoke','POST',{});const data=await api('/api/account');setActiveSessions(data.sessions);}catch(error){setAccountError((error as Error).message);}finally{setSessionBusy(null);}}
 
   const activeClusterId = drafts[0]?.name ?? "cluster";
@@ -221,6 +243,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
   return (
     <div className={styles.shell}>
       {accountError && <p role="alert">{accountError}</p>}
+      {(signingOutHere || signedOutHere) && <SignOutScreen ready={signedOutHere} />}
       <dialog ref={signOutAllDialog} className={styles.sessionDialog} aria-labelledby="all-devices-title" onCancel={event=>{if(sessionBusy)event.preventDefault();}}><h2 id="all-devices-title">Sign out all devices?</h2><p>This signs out every session on your account, including this device. You will need to sign in again.</p>{accountError&&<p role="alert">{accountError}</p>}<footer><button className={styles.secondaryBtn} disabled={!!sessionBusy} onClick={()=>signOutAllDialog.current?.close()}>Cancel</button><button className={styles.dangerBtn} disabled={!!sessionBusy} onClick={()=>void signOutDevice(undefined,true)}>{sessionBusy==='all'?'Signing out…':'Sign out all devices'}</button></footer></dialog>
       <aside
         className={`${workspaceStyles.sidebar} ${(sidebarBehavior === "Open" || (sidebarBehavior === "Expand on hover" && sidebarExpanded)) ? workspaceStyles.sidebarExpanded : ""}`}
@@ -536,6 +559,16 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                         <input id="slider-layer" type="range" min={0} max={100} value={layerContrast} onChange={(e) => setLayerContrast(Number(e.target.value))} className={styles.range} />
                       </div>
                     </div>
+                  </div>
+
+                  <div className={`${styles.cardRow} ${styles.cardRowEqual}`}>
+                    <div className={styles.fieldMeta}>
+                      <label htmlFor="pointer-size" className={styles.fieldLabel}>Cursor size</label>
+                      <p id="pointer-hint" className={styles.fieldHint}>Saved in this browser. Choose System cursor to use your device’s pointer size and style.</p>
+                    </div>
+                    <RoundedSelect id="pointer-size" aria-describedby="pointer-hint" value={pointerSize} onChange={event => setPointerSize(event.target.value)}>
+                      {Object.entries(pointerSizes).map(([value, option]) => <option key={value} value={value}>{option.label}</option>)}
+                    </RoundedSelect>
                   </div>
 
                   <div className={`${styles.cardRow} ${styles.cardRowEqual}`}>

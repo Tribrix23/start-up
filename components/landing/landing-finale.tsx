@@ -1,4 +1,5 @@
 import Image from "next/image";
+import symbol from "@/public/pollybase-symbol-transparent.png";
 import { useState } from "react";
 import { ArrowUpRight, Pause, Play } from "@phosphor-icons/react";
 import { providerMarks } from "@/lib/landing/content";
@@ -94,7 +95,7 @@ export default function LandingFinale() {
           <Ridge front />
         </div>
         <div className={s.content}>
-          <Image src="/pollybase-symbol-transparent.png" alt="" width={45} height={45} unoptimized />
+          <Image src={symbol} alt="" width={45} height={45} />
           <h2 id="launch-title">Bring your databases together.</h2>
           <p>Connect an existing database or start fresh with PollyDB.</p>
           <div className={s.actions}>

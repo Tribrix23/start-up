@@ -5,13 +5,13 @@ import { ChartLine } from "@phosphor-icons/react";
 import type { MetricPoint } from "@/lib/clusters/database-metrics";
 import s from "./database-metric-chart.module.css";
 
-function geometry(points: MetricPoint[], padding: number) {
+function geometry(points: MetricPoint[], padding: number, percentage=false) {
   const first=points[0].at, last=points[points.length-1].at;
   const values=points.map(p=>p.value);
   const low=Math.min(...values), high=Math.max(...values);
   const margin=Math.max(1,(high-low)*padding);
-  const floor=Math.max(0,Math.floor(low-margin));
-  const ceiling=floor+4*Math.max(1,Math.ceil((high+margin-floor)/4));
+  const floor=percentage?0:Math.max(0,Math.floor(low-margin));
+  const ceiling=percentage?100:floor+4*Math.max(1,Math.ceil((high+margin-floor)/4));
   const x=(at:number)=>first===last?50:100*(at-first)/(last-first);
   const y=(v:number)=>100*(ceiling-v)/(ceiling-floor);
   const path=points.map(({at,value},i)=>(i?"L":"M")+x(at).toFixed(3)+","+y(value).toFixed(3)).join(" ");
@@ -32,8 +32,8 @@ export default function DatabaseMetricChart({points,label,empty,unit}:{points:Me
   const [hover,setHover]=useState<number|null>(null);
   const gradient=useId();
   if(!points.length)return <div className={s.empty}><ChartLine size={26}/>{empty}</div>;
-  const {first,last,floor,ceiling,x,y,path}=geometry(points,0.12);
-  const format=(v:number)=>v.toLocaleString(undefined,{maximumFractionDigits:2})+(unit?" "+unit:"");
+  const {first,last,floor,ceiling,x,y,path}=geometry(points,0.12,unit==="%");
+  const format=(v:number)=>v.toLocaleString(undefined,{maximumFractionDigits:2})+(unit==="ms"?" ms":unit);
   const index=hover===null?points.length-1:Math.min(hover,points.length-1);
   const active=points[index], left=x(active.at)+"%";
   function inspect(event:PointerEvent<HTMLDivElement>){

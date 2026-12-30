@@ -20,7 +20,7 @@
 .price { display: flex; align-items: baseline; gap: 6px; min-height: 37px; }
 .price strong { font-size: 27px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .originalPrice { color: #8c9ab0; font-size: 16px; font-weight: 500; text-decoration: line-through; font-variant-numeric: tabular-nums; }
-.price span { color: #607089; font-size: 11px; }
+.price > span { color: #607089; font-size: 11px; }
 .plan ul { display: grid; align-content: start; gap: 10px; list-style: none; padding: 8px 0 0; margin: 0; }
 .plan li { display: flex; align-items: start; gap: 7px; color: #52627a; font-size: 12px; }
 .plan li svg { color: #4338a9; flex-shrink: 0; }

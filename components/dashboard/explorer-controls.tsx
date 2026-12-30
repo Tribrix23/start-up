@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import ActionNotice from "./action-notice";
 
 import {useRef,useState,useEffect,useId} from "react";
@@ -137,7 +138,7 @@ export function ColumnDialog({edit,group,cluster,close,refresh,databases,selecti
   const [policy,setPolicy]=useState("");
   useEffect(()=>{
     const ctrl=new AbortController();
-    fetch("/api/clusters/"+cluster+"/topology",{signal:ctrl.signal,cache:"no-store"}).then(async r=>{
+    dashboardFetch("/api/clusters/"+cluster+"/topology",{signal:ctrl.signal,cache:"no-store"}).then(async r=>{
       if(!r.ok)throw Error("Could not load policies.");
       setGraph(await r.json());
     }).catch(err=>{if(!ctrl.signal.aborted)setError(err.message)});
@@ -156,7 +157,7 @@ export function ColumnDialog({edit,group,cluster,close,refresh,databases,selecti
       if(busy||!chosen||duplicate||confirmation!==edit.column)return;
       setBusy(true);
       try{
-        const r=await fetch("/api/clusters/"+cluster+"/databases/"+(members[0]??group.sources[0].id)+"/explore",{
+        const r=await dashboardFetch("/api/clusters/"+cluster+"/databases/"+(members[0]??group.sources[0].id)+"/explore",{
           method:"PATCH",headers:{"Content-Type":"application/json"},
           body:JSON.stringify({...edit,schema:group.schema,table:group.name,newName:name.trim(),confirmation,policy:chosen.policy,members})
         });

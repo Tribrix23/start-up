@@ -35,12 +35,11 @@ export default function Page() {
         },
         {
           id: "plan-region",
-          title: "Choose a plan and region",
+          title: "Choose a region",
           body: (
             <>
               <p>
-                Keep <strong>Developer</strong> selected for this walkthrough. You can review the available
-                plans before creating the cluster.
+                Your cluster uses your current account plan. Creating a cluster leaves your subscription unchanged.
               </p>
               <p>
                 Leave <strong>Region</strong> set to <strong>Auto</strong> to use the default location. If
@@ -59,7 +58,11 @@ export default function Page() {
           body: (
             <>
               <p>
-                Enter a unique password between 12 and 128 characters. Save it in your password manager.
+                Choose a unique password rated <strong>High</strong> or <strong>Very high</strong>.
+                Use at least 12 characters with uppercase and lowercase letters, a number and a symbol.
+                You can also use a passphrase of at least 20 characters with spaces or punctuation.
+                Avoid common passwords and repeated patterns. The limit is 128 bytes.
+                Save it in your password manager.
                 Pollybase uses this password for control-plane connections and VPC agents.
               </p>
               <p>
@@ -75,7 +78,7 @@ export default function Page() {
           body: (
             <>
               <ol>
-                <li>Review the name, plan, and region. You can skip the optional project questions.</li>
+                <li>Review the name and region. You can skip the optional project questions.</li>
                 <li>
                   Select <strong>Create cluster</strong>. Once you return to the cluster list, open{" "}
                   <strong>notes-demo</strong>.

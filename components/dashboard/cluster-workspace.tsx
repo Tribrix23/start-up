@@ -1,5 +1,7 @@
 "use client";
+import { dashboardFetch, reconnected } from "@/lib/dashboard/dashboard-fetch";
 
+import WorkspaceTour from "./workspace-tour";
 import { useCallback,useEffect,useState } from "react";
 import Link from "./workspace-link";
 import { useSearchParams } from "next/navigation";
@@ -52,15 +54,15 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
     const controller=new AbortController();
     async function load(){
       try{
-        const response=await fetch(`/api/clusters/${persistentId}/databases`,{cache:'no-store',signal:controller.signal});
+        const response=await dashboardFetch(`/api/clusters/${persistentId}/databases`,{cache:'no-store',signal:controller.signal});
         if(!response.ok)throw Error('Could not load saved database connections.');
         const data=await response.json();
         if(!controller.signal.aborted){setSnapshot({clusterId:persistentId,databases:data.databases});setLoadError(null);}
       }catch(error){if(!controller.signal.aborted)setLoadError({clusterId:persistentId,message:(error as Error).message});}
     }
     void load();
-    const onFocus=()=>void load();window.addEventListener('focus',onFocus);
-    return()=>{controller.abort();window.removeEventListener('focus',onFocus);};
+    const onFocus=()=>void load();window.addEventListener('focus',onFocus);window.addEventListener(reconnected,onFocus);
+    return()=>{controller.abort();window.removeEventListener('focus',onFocus);window.removeEventListener(reconnected,onFocus);};
   },[persistentId,overviewVisible,refresh]);
   const databases=snapshot?.clusterId===persistentId?snapshot.databases:null;
   const registeredCount=databases?.length??null;
@@ -108,6 +110,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
         </> : current.id === "databases" ? <WorkspaceDatabases clusterId={persistentId} connected={connected} connectHref={href("connect")} /> : current.id === "topology" ? <WorkspaceTopology key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} policiesHref={href("policies")} /> : current.id === "policies" ? <WorkspacePolicies key={persistentId} clusterId={persistentId} databases={databases} topologyHref={href("topology")} databasesHref={href("connect")} /> : current.id === "cron" ? <WorkspaceCron clusterId={persistentId} databases={databases} /> : current.id === "automation" ? <WorkspaceAutomation clusterId={persistentId} databases={databases} databasesHref={href("connect")} topologyHref={href("topology")} /> : current.id === "data" ? <WorkspaceData key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} /> : current.id === "operations" ? <WorkspaceOperations key={persistentId} clusterId={persistentId} databases={databases} databasesHref={href("connect")} policiesHref={href("policies")} /> : current.id === "monitoring" ? <WorkspaceMonitoring clusterId={persistentId} databasesHref={href("connect")} /> : current.id === "events" ? <WorkspaceLogs key={persistentId} clusterId={persistentId} /> : <WorkspaceSettings key={clusterUUID??cluster?.id??clusterId} name={name} clusterId={clusterUUID??cluster?.id??clusterId} />}
       </div>
     </main>
+    <WorkspaceTour autoOffer={current.id === "home" && !connected && databases !== null} />
   </div>;
 }
 

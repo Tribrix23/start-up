@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import Link from 'next/link';
@@ -17,7 +18,7 @@ type BackupJob={manifest?:{sourceKind?:string};storageKind:'legacy'|'managed'|'e
 type Snapshot={sharedStorageLimitBytes?:number;managedDatabaseAllocatedBytes?:number;managedStorageLimitBytes:number;managedStorageUsedBytes:number;jobs:BackupJob[];plan:string;limit:number;used:number;storageReady:boolean;storageMessage:string;maxCompressedBytes:number;maxSnapshotBytes:number};
 const storageAmount=(bytes:number)=>bytes>=1_000_000_000?`${+(bytes/1_000_000_000).toFixed(2)} GB`:`${+(bytes/1_000_000).toFixed(2)} MB`;
 const running=(state:string)=>['queued','running','deleting'].includes(state);
-async function api<T>(url:string,body?:unknown,signal?:AbortSignal):Promise<T>{const response=await fetch(url,{method:body===undefined?'GET':'POST',headers:body===undefined?undefined:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error||'Backup service unavailable.');return result}
+async function api<T>(url:string,body?:unknown,signal?:AbortSignal):Promise<T>{const response=await dashboardFetch(url,{method:body===undefined?'GET':'POST',headers:body===undefined?undefined:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error||'Backup service unavailable.');return result}
 
 export default function WorkspaceBackups({clusterId,databases,databasesHref}:{clusterId:string;databases:RegisteredDatabase[]|null;databasesHref:string}){
  const sources=(databases??[]).filter(d=>d.adapter!=='mongo'),pg=sources.filter(d=>d.adapter!=='pollybase'),url=`/api/clusters/${clusterId}/backups`;

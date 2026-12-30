@@ -1,16 +1,18 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useCallback,useEffect,useId,useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {ArrowsClockwise} from '@phosphor-icons/react';
+import {ArrowsClockwise,CircleNotch} from '@phosphor-icons/react';
 import styles from './connect-database-page.module.css';
+import {partitionState,type RegionalDatabase} from '@/lib/clusters/partition-state';
 import {rememberDatabaseNotice} from '@/lib/clusters/database-notice';
 
-type Storage={region?:string;regionLabel?:string;configured:boolean;limitBytes:number;backupUsedBytes:number;databaseAllocatedBytes:number;availableBytes:number;minimumBytes:number;};
+type Storage={databases?:{id:string;name:string}[];region?:string;regionLabel?:string;configured:boolean;limitBytes:number;backupUsedBytes:number;databaseAllocatedBytes:number;availableBytes:number;minimumBytes:number;};
 const megabyte=1_000_000;
 async function readStorage(endpoint:string,signal?:AbortSignal):Promise<Storage>{
- const response=await fetch(endpoint,{cache:'no-store',signal});const result=await response.json();
+ const response=await dashboardFetch(endpoint,{cache:'no-store',signal});const result=await response.json();
  if(!response.ok)throw Error(result.error??'Could not load your shared storage allowance.');return result;
 }
 export function storageLabel(bytes:number){return bytes>=1_000_000_000?`${Number((bytes/1_000_000_000).toFixed(2))} GB`:`${Number((bytes/megabyte).toFixed(2))} MB`;}
@@ -20,6 +22,7 @@ export default function ManagedDatabaseForm({clusterId,databasesHref}:{clusterId
  const router=useRouter();
  const [storage,setStorage]=useState<Storage|null>(null),[selectedMB,setSelectedMB]=useState<number|null>(null);
  const [partitionName,setPartitionName]=useState('');
+ const [checking,setChecking]=useState(false);
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const endpoint=`/api/clusters/${clusterId}/managed-databases`;
  const load=useCallback(async(signal?:AbortSignal)=>{
@@ -30,15 +33,41 @@ export default function ManagedDatabaseForm({clusterId,databasesHref}:{clusterId
  const maximumMB=Math.max(0,Math.floor((storage?.availableBytes??0)/megabyte));
  const minimumMB=Math.ceil((storage?.minimumBytes??megabyte)/megabyte);
  const allocationMB=maximumMB>=minimumMB?Math.min(maximumMB,Math.max(minimumMB,selectedMB??maximumMB)):0;
+ async function inventory():Promise<{databases:RegionalDatabase[];regional:boolean}>{
+  const response=await dashboardFetch(`/api/clusters/${clusterId}/databases`,{cache:'no-store',signal:AbortSignal.timeout(6000)});
+  if(!response.ok)throw Error('Could not verify the regional database list.');
+  const data=await response.json();
+  if(!Array.isArray(data.databases))throw Error('Invalid regional database list.');
+  return {databases:data.databases,regional:response.headers.has('x-pollybase-api-region')};
+ }
  async function create(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();if(busy||!storage?.configured||!allocationMB)return;
   const form=event.currentTarget;const name=String(new FormData(form).get('name')??'');setBusy(true);setError('');
   try{
-   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,capacityBytes:allocationMB*megabyte})});
+   const region=storage?.region;
+   const {databases:current,regional}=await inventory();
+   const normalized=name.trim().toLowerCase();
+   const existing=current.find(db=>db.name.toLowerCase()===normalized);
+   if(existing)throw Error(`This cluster already has a database named “${existing.name}”. Open Databases to view it.`);
+   const reserved=storage?.databases?.find(db=>db.name.toLowerCase()===normalized);
+   if(reserved)throw Error('This name is reserved, but the database is missing from the regional list. Check provisioning before trying again.');
+   const response=await dashboardFetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,capacityBytes:allocationMB*megabyte})});
    const result=await response.json();if(!response.ok)throw Error(result.error??'Could not request your database.');
-   rememberDatabaseNotice(clusterId,result.state==='provisioning'?'provisioning':'created',name);
+   if(region && result.id && regional){
+    setChecking(true);
+    const deadline=Date.now()+45000;
+    for(;;){
+     const databases=await inventory().then(data=>data.databases).catch(()=>[]);
+     const state=partitionState(databases,result.id,region,regional);
+     if(state==='ready')break;
+     if(state==='failed')throw Error('Storage was reserved, but regional provisioning failed. Check Databases before retrying.');
+     if(Date.now()>=deadline)throw Error(`Storage is reserved. Readiness in ${region} is still unconfirmed. Check Databases before retrying.`);
+     await new Promise(resolve=>setTimeout(resolve,2500));
+    }
+   }
+   rememberDatabaseNotice(clusterId,!regional&&result.state==='provisioning'?'provisioning':'created',name);
    router.push(databasesHref);router.refresh();
-  }catch(e){setError((e as Error).message);try{await load()}catch{/* Preserve the action error. */}}finally{setBusy(false)}
+  }catch(e){setError((e as Error).message);try{await load()}catch{/* Preserve the action error. */}}finally{setBusy(false);setChecking(false)}
  }
 
  return <div className={styles.managed}>
@@ -57,7 +86,16 @@ export default function ManagedDatabaseForm({clusterId,databasesHref}:{clusterId
      {!allocationMB&&<p role="status">At least {storageLabel(minimumMB*megabyte)} is needed. Remove a backup, release a database allocation, or upgrade your plan.</p>}
     </>:<p role="status">Loading shared storage allowance…</p>}
    </div>
-   <footer><button type="button" onClick={()=>void refresh()} disabled={loading||busy}><ArrowsClockwise size={16} className={loading?styles.refreshing:undefined}/>Refresh allowance</button><div><Link href={databasesHref}>Cancel</Link><button className={styles.primary} type="submit" disabled={busy||!storage?.configured||!allocationMB}>{busy?'Working…':'Create partition'}</button></div></footer>
+   <footer>
+    <button type="button" onClick={()=>void refresh()} disabled={loading||busy}><ArrowsClockwise size={16} className={loading?styles.refreshing:undefined}/>Refresh allowance</button>
+    <div>
+     <Link href={databasesHref}>Cancel</Link>
+     <button className={styles.primary} type="submit" disabled={busy||!storage?.configured||!allocationMB} aria-busy={busy}>
+      {busy&&<CircleNotch size={16} weight="bold" className={styles.refreshing} aria-hidden="true"/>}
+      {checking?'Checking regional storage…':busy?'Working…':'Create partition'}
+     </button>
+    </div>
+   </footer>
   </form>
   {error&&<p role="alert" className={styles.managedError}>{error}</p>}
  </div>;

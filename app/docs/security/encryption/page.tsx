@@ -43,14 +43,14 @@ export default function Page() {
         },
         {
           id: "test",
-          title: "Test a connection",
+          title: "Automatic connection checks",
           body: (
             <>
               <p>
                 Use the hostname from the provider’s connection settings. In{" "}
-                <strong>Connect database</strong>, enter the connection details and run the test. Pollybase
-                checks the secure connection, authenticates and sends a small probe. Testing alone leaves
-                the connection unsaved.
+                <strong>Connect database</strong>, enter the details and select <strong>Save database</strong>.
+                Pollybase verifies TLS, authenticates and sends a small probe. If any check fails,
+                Pollybase stops before saving the credentials.
               </p>
               <p>
                 If certificate verification fails, compare the host with the provider’s current endpoint. A
@@ -74,7 +74,7 @@ export default function Page() {
           body: (
             <>
               <p>
-                Saving repeats the connection checks. When they succeed, Pollybase protects the connection
+                Once the checks pass, Pollybase protects the connection
                 URI with AES-256-GCM before storing it. The URI contains the credentials and approved
                 connection options. Connection listings show information such as name, hostname and
                 verification status while keeping the saved secret private.

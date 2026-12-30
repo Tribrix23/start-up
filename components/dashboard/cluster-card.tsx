@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { DotsThree, TreeStructure } from '@phosphor-icons/react';
@@ -55,14 +56,14 @@ export default function ClusterCard({cluster,userId,onDelete,databaseCount}:{clu
     if(!cluster.id||busy||confirmation!==cluster.name)return;
     setBusy(true);setError('');
     try{
-      const response=await fetch(`/api/clusters/${cluster.id}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});
+      const response=await dashboardFetch(`/api/clusters/${cluster.id}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmation})});
       const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not delete cluster.');
       await closePopup();onDelete(cluster.id);
     }catch(e){setError(e instanceof Error?e.message:'Could not delete cluster.');}
     finally{setBusy(false);}
   }
   return <article className={styles.clusterCard}>
-    <Link className={styles.cardMain} href={workspacePath(userId,cluster.id??cluster.name)}><span className={styles.clusterIcon}><TreeStructure size={21}/></span><div><h2 title={cluster.name}>{cluster.name}</h2><p>{cluster.plan}{cluster.planStatus==='requested'?' requested':' Plan'} · {databaseCount===undefined?<span role="status" aria-label="Loading database count" className={`${skeleton.block} ${skeleton.count}`}/>:databaseCount===null?'Count unavailable':`${databaseCount} ${databaseCount===1?'database':'databases'}`}</p></div></Link>
+    <Link className={styles.cardMain} href={workspacePath(userId,cluster.id??cluster.name)}><span className={styles.clusterIcon}><TreeStructure size={21}/></span><div><h2 title={cluster.name}>{cluster.name}</h2><p>{cluster.plan} Plan · {databaseCount===undefined?<span role="status" aria-label="Loading database count" className={`${skeleton.block} ${skeleton.count}`}/>:databaseCount===null?'Count unavailable':`${databaseCount} ${databaseCount===1?'database':'databases'}`}</p></div></Link>
     <details className={styles.cardActions} ref={menu}>
       <summary ref={node=>{trigger.current=node;}} aria-label={`Actions for ${cluster.name}`} onClick={event=>{event.preventDefault();toggleMenu();}}><DotsThree size={22} weight="bold"/></summary>
       <div ref={dropdown} className={styles.cardDropdown}>

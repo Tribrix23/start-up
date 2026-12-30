@@ -1,4 +1,4 @@
-import { ArrowsClockwise, Code, GridFour, Warehouse } from "@phosphor-icons/react";
+import { ArrowsClockwise, ClockCounterClockwise, GridFour, Table } from "@phosphor-icons/react";
 
 export const providerMarks = [
   { slug: "postgresql", name: "PostgreSQL" },
@@ -21,32 +21,24 @@ export const features = [
     icon: GridFour,
     title: "Sharding",
     text: "Hash & range shard placement with hotspot detection and rebalance previews.",
-    detail:
-      "Preview hash or range shard placement before changing your topology. Review node capacity and identify hotspots before rebalancing.",
   },
   {
     visual: "replication",
     icon: ArrowsClockwise,
     title: "Replication",
     text: "Sync and async pipelines with lag telemetry and guarded failover review.",
-    detail:
-      "Choose synchronous or asynchronous replication for each workload. Review replication lag and recovery objectives before approving a failover.",
   },
   {
     visual: "query",
-    icon: Code,
+    icon: Table,
     title: "Table Explorer",
-    text: "Browse tables, inspect columns, and work with records in your cluster workspace.",
-    detail:
-      "Open your cluster workspace to browse available tables and inspect their columns and records. Select a database or collection to work with its data; available actions depend on the source and your permissions.",
+    text: "Browse tables, filter rows, and inspect individual records in your cluster.",
   },
   {
-    visual: "warehouse",
-    icon: Warehouse,
-    title: "Warehouses",
-    text: "Consolidate operational tables into Snowflake or BigQuery with lineage.",
-    detail:
-      "Connect operational sources to an analytical warehouse. Review source-to-destination mappings and trace the lineage of consolidated tables.",
+    visual: "backups",
+    icon: ClockCounterClockwise,
+    title: "Backups & Restore",
+    text: "Take a snapshot and restore a verified copy without overwriting live data.",
   },
 ] as const;
 

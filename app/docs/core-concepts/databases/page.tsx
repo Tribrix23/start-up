@@ -63,7 +63,7 @@ export default function Page() {
         },
         {
           id: "verify",
-          title: "Test and save",
+          title: "Save a connection",
           body: (
             <>
               <ol>
@@ -76,12 +76,8 @@ export default function Page() {
                   individually. Check the database name and port against the provider’s settings.
                 </li>
                 <li>
-                  Select <strong>Test connection</strong>. This checks whether Pollybase can connect with
-                  those settings. You can still correct them before saving.
-                </li>
-                <li>
-                  Select <strong>Save database</strong>. Pollybase verifies the connection again as it
-                  saves. Open <strong>Databases</strong> to confirm the new entry.
+                  Select <strong>Save database</strong>. Pollybase tests the connection automatically.
+                  After verification succeeds, the new entry appears in <strong>Databases</strong>.
                 </li>
               </ol>
               <p>

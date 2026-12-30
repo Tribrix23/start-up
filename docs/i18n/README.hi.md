@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>आपके डेटाबेस। एक कंट्रोल प्लेन।</strong></p>
 <p align="center">पहले से इस्तेमाल कर रहे डेटाबेस कनेक्ट करें। PollyDB के साथ बनाएँ। अपने डेटा और संचालन को एक वर्कस्पेस में लाएँ।</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>Pollybase देखें ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">दस्तावेज़</a> ·
+  <a href="https://pollybase.com"><strong>Pollybase देखें ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">दस्तावेज़</a> ·
   <a href="../../CONTRIBUTING.md">योगदान दें</a>
 </p>
 
@@ -85,6 +85,6 @@ API गतिविधि खोजें और स्रोत, समय त�
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>अपना वर्कस्पेस देखें ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>अपना वर्कस्पेस देखें ↗</strong></a></p>
 
 [योगदान दें](../../CONTRIBUTING.md) · [आचार संहिता](../../CODE_OF_CONDUCT.md) · [सुरक्षा](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

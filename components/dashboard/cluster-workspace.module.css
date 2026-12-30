@@ -112,11 +112,11 @@
   .sidebar a[aria-current="page"] { margin-left: 0; padding-left: 14px; }
   .sidebar a > span { opacity: 0; width: 0; transition: opacity 120ms; }
   .sidebar .group { height: 0; margin: 0 2px; opacity: 0; white-space: nowrap; overflow: hidden; transition: opacity 120ms; }
-  .sidebarExpanded::before { width: 218px; box-shadow: 8px 0 20px #00000008; }
-  .sidebarExpanded nav { width: 202px; }
-  .sidebarExpanded a { gap: 8px; }
-  .sidebarExpanded a > span { opacity: 1; width: auto; transition-delay: 50ms; }
-  .sidebarExpanded .group { height: 16px; margin: 12px 2px 4px; opacity: 1; transition-delay: 50ms; }
+  :is(.sidebarExpanded, .sidebar[data-tour-open])::before { width: 218px; box-shadow: 8px 0 20px #00000008; }
+  :is(.sidebarExpanded, .sidebar[data-tour-open]) nav { width: 202px; }
+  :is(.sidebarExpanded, .sidebar[data-tour-open]) a { gap: 8px; }
+  :is(.sidebarExpanded, .sidebar[data-tour-open]) a > span { opacity: 1; width: auto; transition-delay: 50ms; }
+  :is(.sidebarExpanded, .sidebar[data-tour-open]) .group { height: 16px; margin: 12px 2px 4px; opacity: 1; transition-delay: 50ms; }
 }
 @media (max-width: 760px) { .onboarding { min-height: 340px; padding: 36px 18px; } }
 @media (prefers-reduced-motion: reduce) {
@@ -130,4 +130,20 @@
 @media(min-width:761px) and (hover:hover) and (pointer:fine) {
   .sidebar[data-sidebar-behavior="Open"] {width:218px;flex-shrink:0}
   .sidebar[data-sidebar-behavior="Open"]::before {box-shadow:none}
+}
+
+.sidebar[data-tour-open] .settingsNav { position: static; }
+@media (max-width: 760px) {
+  .sidebar[data-tour-open] {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 200;
+    height: 35dvh;
+    padding: 10px 14px;
+    background: var(--dashboard-surface, white);
+  }
+  .sidebar[data-tour-open] nav { display: flex; padding: 6px; }
+  .sidebar[data-tour-open] .group { display: none; }
+  .sidebar[data-tour-open] a { margin: 0; padding: 6px 10px; }
 }

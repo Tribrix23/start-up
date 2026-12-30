@@ -8,7 +8,9 @@ export function percentile95(values:number[]):number|null {
   return sorted[Math.ceil(sorted.length*.95)-1];
 }
 
-export function databaseMetrics(databases:RegisteredDatabase[],now=Date.now()) {
+export type ProbeHistory={id:string;samples:{at:string;ok:boolean;latency:number}[]};
+
+export function databaseMetrics(databases:RegisteredDatabase[],now=Date.now(),history:ProbeHistory[] = []) {
   const sources=new Map<string,RegisteredDatabase>();
   for(const database of databases){
     const source=database.telemetry?.source||database.id;
@@ -17,8 +19,7 @@ export function databaseMetrics(databases:RegisteredDatabase[],now=Date.now()) {
   }
   const groups=[...sources.values()].map(database=>({id:database.id,name:database.name,adapter:database.adapter,queries:database.telemetry?.queryCalls}));
   const counts=groups.map(group=>group.queries).filter(numeric);
-  const lag=[...sources.values()].map(database=>database.telemetry?.replicationLagMs).filter(numeric);
-  const totals=new Map<string,number>(),lags=new Map<string,number>(),latencies:number[]=[];
+  const totals=new Map<string,number>(),latencies:number[]=[];
   const events=databases.flatMap(database=>{
     const source=database.telemetry?.source||database.id;
     if(database.adapter==='pollybase'){
@@ -44,7 +45,35 @@ export function databaseMetrics(databases:RegisteredDatabase[],now=Date.now()) {
     }
     if(event.managed)continue;
     latencies.push(event.latencyMs);series[1].push({at:event.time,value:percentile95(latencies)!});
-    if(numeric(event.replicationLagMs)){lags.set(event.source,event.replicationLagMs);series[2].push({at:event.time,value:Math.max(...lags.values())});}
   }
-  return {now,queries:counts.length?counts.reduce((a,b)=>a+b,0):null,p95:percentile95(latencies),lag:lag.length?Math.max(...lag):null,samples:latencies.length,groups,series,partialQueries:counts.length<sources.size};
+  // Count outcomes independently of latency. A failed probe has no usable timing.
+  const ids=new Set(databases.filter(db=>db.adapter!=='mongo').map(db=>db.id));
+  const probes=history.filter(db=>ids.has(db.id)).flatMap(db=>db.samples)
+    .filter(sample=>typeof sample?.ok==='boolean')
+    .map(sample=>({at:Date.parse(sample.at),ok:sample.ok,value:sample.latency}))
+    .filter(point=>point.at>=now-86400000&&point.at<=now)
+    .sort((a,b)=>a.at-b.at);
+  const hourly=new Map<number,{at:number;passed:number;total:number}>();
+  let passed=0;
+  for(const {at,ok} of probes){
+    const hour=Math.min(23,Math.floor((now-at)/3600000));
+    const bucket=hourly.get(hour)??{at,passed:0,total:0};
+    bucket.at=at;
+    bucket.total++;
+    if(ok){bucket.passed++;passed++;}
+    hourly.set(hour,bucket);
+  }
+  series[2]=Array.from(hourly.values(),({at,passed,total})=>({at,value:100*passed/total}));
+  const successRate=probes.length?100*passed/probes.length:null;
+  // Preserve connection latency for provider-only clusters.
+  const timed=probes.filter(probe=>probe.ok&&numeric(probe.value));
+  const usingProbes=databases.some(db=>db.adapter==='pollybase')&&timed.length>0;
+  if(usingProbes){
+    latencies.length=0;
+    series[1]=timed.map(({at,value})=>{
+      latencies.push(value);
+      return {at,value:percentile95(latencies)!};
+    });
+  }
+  return {now,usingProbes,queries:counts.length?counts.reduce((a,b)=>a+b,0):null,p95:percentile95(latencies),successRate,passed,checks:probes.length,samples:latencies.length,groups,series,partialQueries:counts.length<sources.size};
 }

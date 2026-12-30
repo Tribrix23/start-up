@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://pollybase.vercel.app"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
+  <a href="https://pollybase.com"><img src="../assets/pollybase-banner.png" alt="Pollybase — your databases, one control plane" width="100%" /></a>
 </p>
 <p align="center"><strong>قواعد بياناتك. مستوى تحكم واحد.</strong></p>
 <p align="center" dir="rtl">اربط قواعد البيانات التي تستخدمها بالفعل، وطوّر باستخدام PollyDB، واجمع بياناتك وعملياتك في مساحة عمل واحدة.</p>
 
 <p align="center">
-  <a href="https://pollybase.vercel.app"><strong>استكشف Pollybase ↗</strong></a> ·
-  <a href="https://pollybase.vercel.app/docs">التوثيق</a> ·
+  <a href="https://pollybase.com"><strong>استكشف Pollybase ↗</strong></a> ·
+  <a href="https://pollybase.com/docs">التوثيق</a> ·
   <a href="../../CONTRIBUTING.md">المساهمة</a>
 </p>
 
@@ -85,6 +85,6 @@
 
 ---
 
-<p align="center"><a href="https://pollybase.vercel.app"><strong>استكشف مساحة عملك ↗</strong></a></p>
+<p align="center"><a href="https://pollybase.com"><strong>استكشف مساحة عملك ↗</strong></a></p>
 
 [المساهمة](../../CONTRIBUTING.md) · [قواعد السلوك](../../CODE_OF_CONDUCT.md) · [الأمان](../../SECURITY.md) · [Apache 2.0](../../LICENSE)

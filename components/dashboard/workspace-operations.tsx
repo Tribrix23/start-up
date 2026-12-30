@@ -1,4 +1,5 @@
 "use client";
+import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import Link from 'next/link';
@@ -22,7 +23,7 @@ type Job={id:string;state:string;plan:{policy?:string;toPolicy?:boolean;routes:R
 const pendingReferences=(job:Job)=>job.plan.routes.some(route=>route.schemaOnly);
 const active=(state:string)=>['queued','running','cancelling'].includes(state);
 async function request<T>(url:string,body?:unknown,signal?:AbortSignal):Promise<T>{
- const response=await fetch(url,{method:body===undefined?'GET':'POST',cache:'no-store',headers:body===undefined?undefined:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(20000)});
+ const response=await dashboardFetch(url,{method:body===undefined?'GET':'POST',cache:'no-store',headers:body===undefined?undefined:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(20000)});
  const result=await response.json();if(!response.ok)throw Error(result.error||'The operation could not be completed.');return result;
 }
 
