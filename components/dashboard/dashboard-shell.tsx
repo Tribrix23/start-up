@@ -2,8 +2,9 @@
 
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "./workspace-link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { CaretDown, X } from "@phosphor-icons/react";
+import { SignOutScreen } from "@/components/auth/workspace-launch";
 import AccountAvatar from "./account-avatar";
 import PlanBadge from "./plan-badge";
 import { getServerThemeSnapshot, readThemeSnapshot, setThemePreference, subscribeTheme, type ThemePreference } from "@/lib/dashboard/theme";
@@ -62,12 +63,12 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
     return () => { current = false; window.clearTimeout(timer); };
   }, [preferences]);
   const { open } = useSiteActions();
-  const router = useRouter();
   const params = useParams();
   const search = useSearchParams();
   const clusterId = typeof params.clusterId === "string" ? params.clusterId : null;
   const [accountOpen, setAccountOpen] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
+  const [logout, setLogout] = useState<"idle" | "pending" | "complete">("idle");
+  const signingOut = logout !== "idle";
   const [signOutError, setSignOutError] = useState("");
   const [drafts, setDrafts] = useState<ClusterDraft[]>(initialClusters);
   const [deletionNotice,setDeletionNotice]=useState({message:'',sequence:0});
@@ -125,14 +126,20 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
 
   async function signOut() {
     if (signingOut) return;
-    setSigningOut(true); setSignOutError("");
+    setLogout("pending"); setSignOutError("");
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-      if (!response.ok) throw new Error("Could not sign out. Please try again.");
-      signOutDialog.current?.close(); setDrafts([]);
-      router.replace("/authenticate/login"); router.refresh();
-    } catch (error) { setSignOutError(error instanceof Error ? error.message : "Could not sign out. Please try again."); }
-    finally { setSigningOut(false); }
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error("Logout failed");
+      setLogout("complete");
+    } catch {
+      setSignOutError("Could not sign out. Please try again.");
+      setLogout("idle");
+    }
   }
 
   return <DashboardContext.Provider value={{ preferences, updatePreferences, preferencesStatus, userId, profile, drafts, addDraft,updateCluster:(id,changes)=>setDrafts(previous=>previous.map(cluster=>cluster.id===id?{...cluster,...changes}:cluster)), removeCluster }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme} style={appearanceColors(preferences, resolvedTheme === "dark")}>
@@ -161,15 +168,16 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
               <span>Appearance</span>
               {([{ value: "light", label: "Light mode", icon: "light" }, { value: "dark", label: "Dark mode", icon: "dark" }, { value: "system", label: "System", icon: "system" }] as const).map(({ value, label, icon }) => <button key={value} type="button" className={motion.trigger} aria-pressed={preference === value} onClick={() => updatePreferences({theme:value as ThemePreference})}><NavigationIcon name={icon} size={16} /><span>{label}</span><i aria-hidden="true">{preference === value ? "✓" : ""}</i></button>)}
             </div>
-            <button type="button" className={`${styles.signOut} ${motion.trigger}`} onClick={() => { setAccountOpen(false); signOutDialog.current?.showModal(); }}><NavigationIcon name="signout" size={16} />Sign out</button>
+            <button type="button" className={`${styles.signOut} ${motion.trigger}`} onClick={() => { setAccountOpen(false); setSignOutError(""); signOutDialog.current?.showModal(); }}><NavigationIcon name="signout" size={16} />Sign out</button>
           </div>}
         </div>
       </div>
     </header>{clusterError && <p role="alert">{clusterError}</p>}{children}
-    <dialog ref={signOutDialog} className={styles.signOutDialog} aria-labelledby="sign-out-title" onClick={event => { if (event.target === event.currentTarget) signOutDialog.current?.close(); }}>
+    {signingOut && <SignOutScreen ready={logout === "complete"} />}
+    <dialog ref={signOutDialog} className={styles.signOutDialog} aria-labelledby="sign-out-title" onCancel={event => { if (signingOut) event.preventDefault(); }} onClick={event => { if (!signingOut && event.target === event.currentTarget) signOutDialog.current?.close(); }}>
       <header className={styles.signOutHeader}>
         <h2 id="sign-out-title">Sign out</h2>
-        <button type="button" aria-label="Close confirmation" onClick={() => signOutDialog.current?.close()}><X size={16} /></button>
+        <button type="button" aria-label="Close confirmation" disabled={signingOut} onClick={() => signOutDialog.current?.close()}><X size={16} /></button>
       </header>
       <p className={styles.signOutBody}>Are you sure you want to sign out of <strong>{profile.email}</strong>? Any unsaved UI session drafts will be cleared.</p>
       {signOutError && <p className={styles.signOutBody} role="alert">{signOutError}</p>}

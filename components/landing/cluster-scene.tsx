@@ -1,11 +1,19 @@
-import { type PointerEvent } from "react";
+import { memo, useEffect, useRef, type PointerEvent } from "react";
+import { getImageProps } from "next/image";
+import symbol from "@/public/pollybase-symbol-transparent.png";
+import postgres from "@/public/providers/postgresql.svg";
+import mongo from "@/public/providers/mongodb.svg";
+import supabase from "@/public/providers/supabase.svg";
+import neon from "@/public/providers/neon.svg";
 import s from "./cluster-hero.module.css";
 
+// Versioned URLs let the browser reuse the same assets across visits and layouts.
+const { props: logo } = getImageProps({ src: symbol, width: 144, height: 144, alt: "" });
 const providers = [
-  ["postgresql", "PostgreSQL"],
-  ["mongodb", "MongoDB"],
-  ["supabase", "Supabase"],
-  ["neon", "Neon"],
+  [postgres.src, "PostgreSQL"],
+  [mongo.src, "MongoDB"],
+  [supabase.src, "Supabase"],
+  [neon.src, "Neon"],
 ];
 
 // Every tile uses the same 2:1 projection, including its bevel and lower lip.
@@ -85,7 +93,7 @@ function Surfaces() {
   );
 }
 
-function Engine() {
+function EngineBase() {
   return (
     <g>
       <ellipse cy="112" rx="204" ry="90" fill="url(#pb-shadow)" />
@@ -104,6 +112,13 @@ function Engine() {
         fillOpacity=".65"
       />
       <use href="#pb-white" y="82" />
+    </g>
+  );
+}
+
+function Stack() {
+  return (
+    <g>
       <g className={s.bottom}>
         <use href="#pb-chip" y="58" />
       </g>
@@ -112,14 +127,14 @@ function Engine() {
       </g>
       <g className={s.lid}>
         <use href="#pb-white" />
-        <image href="/pollybase-symbol-transparent.png" width="144" height="144" x="-70" y="-72" />
+        <image href={logo.src} width="144" height="144" x="-70" y="-72" />
       </g>
     </g>
   );
 }
 
 function Socket({ index, x, y, compact }: { index: number; x: number; y: number; compact: boolean }) {
-  const [slug, name] = providers[index];
+  const [src, name] = providers[index];
   return (
     <g transform={`translate(${x} ${y})`} className={s.socket}>
       <ellipse rx="97" ry="46" cy="26" fill="url(#pb-shadow)" opacity=".55" />
@@ -133,7 +148,7 @@ function Socket({ index, x, y, compact }: { index: number; x: number; y: number;
       <g className={s.cap}>
         <use href="#pb-white" transform="translate(0 7) scale(.53)" />
         <use href="#pb-white" transform="translate(0 -3) scale(.53)" />
-        <image href={`/providers/${slug}.svg`} width="40" height="40" x="-20" y="-25" />
+        <image href={src} width="40" height="40" x="-20" y="-25" />
       </g>
       <text
         textAnchor="middle"
@@ -149,7 +164,7 @@ function Socket({ index, x, y, compact }: { index: number; x: number; y: number;
   );
 }
 
-function Wires({ path, index }: { path: string; index: number }) {
+function Wires({ path, index }: { path: string; index?: number }) {
   return (
     <g fill="none" strokeLinejoin="round" strokeLinecap="round">
       {[-8, 8].map((offset) => (
@@ -157,7 +172,7 @@ function Wires({ path, index }: { path: string; index: number }) {
       ))}
       <path d={path} stroke="white" strokeWidth="5" />
       <path d={path} stroke="#9f96fa" strokeWidth="2" />
-      <path
+      {index !== undefined && <path
         d={path}
         className={s.pulse}
         pathLength="100"
@@ -165,7 +180,7 @@ function Wires({ path, index }: { path: string; index: number }) {
         strokeDasharray="9 91"
         strokeWidth="3.6"
         style={{ animationDelay: -index * 0.79 + "s" }}
-      />
+      />}
     </g>
   );
 }
@@ -179,7 +194,7 @@ function Circuit({ compact = false }: { compact?: boolean }) {
   const lower = compact ? "M94 300L300 197" : "M146 232H243Q258 232 270 238L318 262Q338 272 358 262L560 161";
   return (
     <svg
-      className={compact ? s.phone : s.desktop}
+      className={compact ? s.phoneBoard : s.desktop}
       viewBox={compact ? "0 0 600 404" : "0 0 1120 360"}
       aria-hidden="true"
     >
@@ -214,12 +229,13 @@ function Circuit({ compact = false }: { compact?: boolean }) {
       </g>
       {[0, 1].map((side) => (
         <g key={side} transform={side ? `translate(${2 * center} 0) scale(-1 1)` : undefined}>
-          <Wires path={upper} index={side * 2} />
-          <Wires path={lower} index={side * 2 + 1} />
+          <Wires path={upper} index={compact ? undefined : side * 2} />
+          <Wires path={lower} index={compact ? undefined : side * 2 + 1} />
         </g>
       ))}
       <g transform={compact ? "translate(300 142) scale(.88)" : "translate(560 116)"}>
-        <Engine />
+        <EngineBase />
+        {!compact && <Stack />}
       </g>
       {[0, 1].map((side) => (
         <g key={side}>
@@ -238,7 +254,49 @@ function Circuit({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export default function ClusterScene() {
+// Mobile wires are straight. Slide short light streaks over the static board
+// rather than repainting four filtered SVG strokes on every frame.
+function PhoneCircuit() {
+  return (
+    <div className={s.phone} aria-hidden="true">
+      <Circuit compact />
+      {[0, 1].map(side => (
+        <div className={s.signals} key={side}>
+          {[0, 1].map(row => (
+            <div className={s.track} key={row}>
+              <span style={{ animationDelay: -(side * 2 + row) * 0.79 + "s" }} />
+            </div>
+          ))}
+        </div>
+      ))}
+      <svg className={s.phoneStack} viewBox="-126 -72 252 216">
+        <Stack />
+      </svg>
+    </div>
+  );
+}
+
+function ClusterScene() {
+  const scene = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = scene.current;
+    if (!node) return;
+    let visible = true;
+    const sync = () => node.toggleAttribute("data-paused", !visible || document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(node);
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+
+
   function move(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType !== "mouse") return;
     const el = event.currentTarget,
@@ -251,12 +309,14 @@ export default function ClusterScene() {
     event.currentTarget.style.removeProperty("--dy");
   }
   return (
-    <div className={s.scene} onPointerMove={move} onPointerLeave={reset}>
+    <div ref={scene} className={s.scene} onPointerMove={move} onPointerLeave={reset}>
       <svg width="0" height="0" className={s.defs} aria-hidden="true">
         <Surfaces />
       </svg>
       <Circuit />
-      <Circuit compact />
+      <PhoneCircuit />
     </div>
   );
 }
+
+export default memo(ClusterScene);

@@ -7,13 +7,12 @@ import { ArrowRight, Database, GridFour, List, LockKey, TerminalWindow, X } from
 import NotificationSounds from "./notification-sounds";
 import Brand from "@/components/brand/polybase-brand";
 import NavigationMenu, { type NavigationMenuName } from "./navigation-menu";
-import { features } from "@/lib/landing/content";
 import { legalDocuments } from "@/lib/legal/documents";
 
 type Panel = "start" | "signin" | "docs" | "sales" | "faq" | "terms" | "privacy";
 type PlanSelection = { plan: string; billing?: "monthly" | "annual" };
 type SiteUser = { fullName: string; destination: string };
-type SiteActions = { open: (panel: Panel, selection?: PlanSelection) => void; showFeature: (index: number) => void; user: SiteUser | null };
+type SiteActions = { open: (panel: Panel, selection?: PlanSelection) => void; user: SiteUser | null };
 const Actions = createContext<SiteActions | null>(null);
 
 export function useSiteActions() {
@@ -32,7 +31,6 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
   const [panel, setPanel] = useState<Panel>("start");
   const [menu, setMenu] = useState<NavigationMenuName | null>(null);
   const [mobile, setMobile] = useState(false);
-  const [feature, setFeature] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [selection, setSelection] = useState<PlanSelection>();
@@ -63,19 +61,12 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
     }
     setSelection(plan);
     setPanel(next);
-    setFeature(null);
     setMenu(null);
     setMobile(false);
     setSaved(false);
     setSaveError("");
     dialog.current?.showModal();
   }
-  function showFeature(index: number) {
-    setFeature(index);
-    setMenu(null);
-    dialog.current?.showModal();
-  }
-
   useEffect(() => {
     if (!menu) return;
     function handlePointerDown(event: PointerEvent) {
@@ -98,7 +89,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
 
 
   return (
-    <Actions.Provider value={{ open, showFeature, user }}>
+    <Actions.Provider value={{ open, user }}>
       <NotificationSounds/>
       {!authPage && <header className="site-header">
         <div className="nav-container">
@@ -179,9 +170,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
       <dialog
         ref={dialog}
         className="dialog"
-        aria-label={
-          feature !== null ? features[feature].title : `${panel} information`
-        }
+        aria-label={`${panel} information`}
         onClick={(event) => {
           if (event.target === event.currentTarget) dialog.current?.close();
         }}
@@ -194,21 +183,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
           >
             <X size={20} />
           </button>
-          {feature !== null ? (
-            <>
-              <div className="dialog-icon">
-                <Database size={24} />
-              </div>
-              <h2>{features[feature].title}</h2>
-              <p>{features[feature].detail}</p>
-              <button
-                className="button button-primary"
-                onClick={() => open("start")}
-              >
-                Configure a cluster <ArrowRight size={15} />
-              </button>
-            </>
-          ) : panel === "start" ? (
+          {panel === "start" ? (
             <>
               <div className="dialog-icon">
                 <Database size={24} />

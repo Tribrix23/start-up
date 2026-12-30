@@ -96,19 +96,27 @@ export default function FeatureMotion({ kind }: { kind: Visual }) {
           />
         </g>
       )}
-      {kind === "warehouse" && (
+      {kind === "backups" && (
         <>
-          {[22, 57, 92].map((y) => (
-            <g key={y}>
-              <rect x="16" y={y - 9} rx="4" width="33" height="18" fill="white" />
-              <path d={`M23 ${y}h6m4 0h9`} strokeWidth="3" />
-              <path d={`M49 ${y} C93 ${y} 80 57 119 57H154`} strokeDasharray="3 3" />
-            </g>
-          ))}
-          <Layer x={161} y={79} />
-          <Layer x={161} y={56} />
+          <defs>
+            <linearGradient id="backup-face">
+              <stop stopColor="#c6c5ff" />
+              <stop offset=".35" stopColor="white" />
+              <stop offset="1" stopColor="#aba8ff" />
+            </linearGradient>
+          </defs>
+          <g transform="translate(85 34) scale(1.37)">
+            {[24, 12, 0].map((y) => (
+              <g key={y} transform={`translate(0 ${y})`}>
+                <path d="M-24 0V12a24 9 0 0 0 48 0V0" fill="url(#backup-face)" />
+                <ellipse rx="24" ry="9" fill="#f6f5ff" />
+              </g>
+            ))}
+          </g>
           <g className={s.lift}>
-            <Layer x={161} y={33} active />
+            <circle cx="135" cy="65" r="29" fill="white" stroke="#c4c1ff" />
+            <circle cx="135" cy="65" r="24" fill="#7667f3" stroke="#594bec" />
+            <path d="M125 57a13 13 0 1 1-2 13m-1-18v8h8m5-3v9l6 3" stroke="white" strokeWidth="2.6" strokeLinecap="round" />
           </g>
         </>
       )}

@@ -10,7 +10,7 @@ import PlatformFeatures from "../platform-features";
 import ClusterButton from "../cluster-button";
 
 export default function LandingPage() {
-  const { open, showFeature, user } = useSiteActions();
+  const { open, user } = useSiteActions();
   return (
       <main className="main-container">
         <section className="hero">
@@ -44,7 +44,7 @@ export default function LandingPage() {
 
         <ViewTransition name="auth-illustration" default="none" share={{ "auth-entry": "auth-entry-morph", default: "none" }}><TopologyTransform /></ViewTransition>
 
-        <PlatformFeatures showFeature={showFeature} onOpenDocs={() => open("docs")} />
+        <PlatformFeatures onOpenDocs={() => open("docs")} />
 
         <LandingFinale />
       </main>

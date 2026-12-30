@@ -6,11 +6,11 @@ import PlatformFeatures from "./platform-features";
 import LandingFinale from "./landing-finale";
 
 export default function LandingPage() {
-  const { open, showFeature } = useSiteActions();
+  const { open } = useSiteActions();
   return (
     <main className="main-container">
       <ClusterHero />
-      <PlatformFeatures showFeature={showFeature} onOpenDocs={() => open("docs")} />
+      <PlatformFeatures onOpenDocs={() => open("docs")} />
       <LandingFinale />
     </main>
   );

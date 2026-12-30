@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUpRight, ArrowsLeftRight, Check, Copy, Graph, LockKey, Terminal } from "@phosphor-icons/react";
+import { useRef, useState } from "react";
+import FeatureFilm from "./feature-film";
+import film from "./feature-film.module.css";
+import { ArrowsLeftRight, Check, Copy, Graph, LockKey, PlayCircle, Terminal } from "@phosphor-icons/react";
 import { features, migrationRows } from "@/lib/landing/content";
 import Topology from "./topology-diagram";
 import FeatureMotion, { GlobeGrid } from "./feature-motion";
@@ -18,12 +20,31 @@ const light = {
 } as const;
 
 type PlatformFeaturesProps = {
-  showFeature: (index: number) => void;
   onOpenDocs: () => void;
 };
 
-export default function PlatformFeatures({ showFeature, onOpenDocs }: PlatformFeaturesProps) {
+export default function PlatformFeatures({ onOpenDocs }: PlatformFeaturesProps) {
   const [copied, setCopied] = useState(false);
+
+  const activeFilm = useRef<AbortController | null>(null);
+  const cards = features.map(({ icon: Icon, title, text, visual }) => (
+    <FeatureFilm key={visual} kind={visual} activeRef={activeFilm}>
+      <SpotlightCard {...light} className={s.card + " " + s.small}>
+        <>
+          <h3>
+            <Icon />
+            <button type="button" aria-label={title + " — play 8-second demo"}>
+              {title}
+              <PlayCircle size={18} />
+            </button>
+          </h3>
+          <p>{text}</p>
+          <FeatureMotion kind={visual} />
+        </>
+      </SpotlightCard>
+    </FeatureFilm>
+  ));
+
   async function copyCommand() {
     try {
       await navigator.clipboard.writeText("pollybase agent up");
@@ -106,21 +127,10 @@ export default function PlatformFeatures({ showFeature, onOpenDocs }: PlatformFe
             </div>
           </>
         </SpotlightCard>
-        {features.map(({ icon: Icon, title, text, visual }, index) => (
-          <SpotlightCard {...light} key={title} className={s.card + " " + s.small}>
-            <>
-              <h3>
-                <Icon />
-                <button onClick={() => showFeature(index)}>
-                  {title}
-                  <ArrowUpRight size={15} />
-                </button>
-              </h3>
-              <p>{text}</p>
-              <FeatureMotion kind={visual} />
-            </>
-          </SpotlightCard>
-        ))}
+        <div className={film.deck}>
+          <div className={film.pair}>{cards.slice(0, 2)}</div>
+          <div className={film.pair}>{cards.slice(2)}</div>
+        </div>
       </div>
     </section>
   );

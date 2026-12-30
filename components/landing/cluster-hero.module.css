@@ -102,7 +102,54 @@
   width: 100%;
 }
 .phone {
+  position: relative;
   display: none;
+}
+.phoneBoard {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+/* Match the 600 x 404 viewBox and the engine at (300,142), scale .88. */
+.phoneStack {
+  position: absolute;
+  width: 36.96%;
+  left: 31.52%;
+  top: 19.465%;
+  overflow: visible;
+}
+.signals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.signals + .signals {
+  transform: scaleX(-1);
+}
+/* Wire vectors (206, +/-103), starting at (94,98) and (94,300). */
+.track {
+  position: absolute;
+  left: 15.6667%;
+  width: 38.386%;
+  top: 24.2574%;
+  transform-origin: left center;
+  transform: translateY(-50%) rotate(26.565deg);
+}
+.track + .track {
+  top: 74.2574%;
+  transform: translateY(-50%) rotate(-26.565deg);
+}
+.track span {
+  display: block;
+  width: 9%;
+  aspect-ratio: 5;
+  border-radius: 10px;
+  background: #5747fa;
+  box-shadow: 0 0 4px #7057ff;
+  transform: translateX(440%);
+}
+.scene[data-paused] :is(.lid, .middle, .bottom, .pulse, .phoneStack, .track span) {
+  animation-play-state: paused;
 }
 .defs {
   position: absolute;
@@ -131,13 +178,17 @@
   .start:hover svg {
     transform: translateX(3px);
   }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 700.01px) and (hover: hover) and (pointer: fine) {
   .board {
     transform: translate(var(--dx, 0), var(--dy, 0));
     transition: transform 0.8s ease-out;
   }
-  .lid,
-  .middle,
-  .bottom {
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desktop .lid,
+  .desktop .middle,
+  .desktop .bottom {
     animation: lift 4s ease-in-out infinite alternate;
   }
   .middle {
@@ -151,10 +202,12 @@
   .pulse {
     animation: transmit 3.35s linear infinite;
   }
-  .cap {
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .desktop .cap {
     transition: transform 0.45s cubic-bezier(0.18, 0.9, 0.35, 1.4);
   }
-  .socket:hover .cap {
+  .desktop .socket:hover .cap {
     transform: translateY(-10px);
   }
   @supports (animation-timeline: view()) {
@@ -164,6 +217,27 @@
       animation-range: exit 0% exit 100%;
     }
   }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 700px),
+       (prefers-reduced-motion: no-preference) and (pointer: coarse) and (max-width: 1000px) {
+  .phoneBoard {
+    /* Keep the static mask, grid, logos and labels in one rasterized layer. */
+    transform: translateZ(0);
+  }
+  .phoneStack {
+    animation: phoneLift 4s ease-in-out infinite alternate;
+  }
+  .track span {
+    animation: phoneSignal 3.35s linear infinite;
+  }
+}
+@keyframes phoneLift {
+  to { transform: translateY(-3%); }
+}
+@keyframes phoneSignal {
+  0%, 22% { transform: translateX(245%); opacity: 0; }
+  27%, 52% { opacity: 1; }
+  58%, 100% { transform: translateX(645%); opacity: 0; }
 }
 @keyframes recede {
   to {
@@ -227,6 +301,8 @@
   .scene::before {
     inset-inline: -18px;
   }
+}
+@media (max-width: 700px), (pointer: coarse) and (max-width: 1000px) {
   .desktop {
     display: none;
   }
@@ -236,7 +312,10 @@
   .scene {
     margin: 22px auto 28px;
     max-width: 510px;
+    animation: none;
   }
+}
+@media (max-width: 700px) {
   .copy h1 {
     font-size: clamp(28px, 9vw, 52px);
     line-height: 1.1;
