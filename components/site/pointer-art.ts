@@ -24,10 +24,12 @@ export const shapes: Record<string, Shape> = {
   reverse: { x: 16, y: 16, path: resize, fallback: "nesw-resize" },
 };
 
-export function pointerFrame(name: string, size: number, degrees = 0, scale = 1) {
-  const { x, y, path, fallback } = shapes[name];
-  const rotation = ({ vertical: 90, diagonal: 45, reverse: -45 } as Record<string, number>)[name] ?? degrees;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" id="pb-pointer" width="${size}" height="${size}" viewBox="0 0 32 32">
+export function pointerFrame(name: string | Shape, size: number, degrees = 0, scale = 1) {
+  // Explicit tool cursors keep their own identity so SitePointer leaves them in place.
+  const custom = typeof name !== "string";
+  const { x, y, path, fallback } = custom ? name : shapes[name];
+  const rotation = custom ? degrees : ({ vertical: 90, diagonal: 45, reverse: -45 } as Record<string, number>)[name] ?? degrees;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" id="${custom ? "pb-tool" : "pb-pointer"}" width="${size}" height="${size}" viewBox="0 0 32 32">
     <defs><filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
       <feDropShadow dx="0" dy="1" stdDeviation=".8" flood-opacity=".32"/>
     </filter></defs>

@@ -8,11 +8,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {Toaster} from "sonner";
 import {toast} from "@/lib/notifications/toast";
-import { ArrowsOut, Cursor, Hand, Scissors, Trash, MagicWand, Plus, TreeStructure, X } from '@phosphor-icons/react';
+import { ArrowsOut, MagicWand, Plus, TreeStructure, X } from '@phosphor-icons/react';
 import { databaseProviderLabels, type RegisteredDatabase } from '@/lib/clusters/database-overview';
 import { compatibleAdapters, policyConnectionIssue, defaultPolicySettings, policyConfigurationSignature, policyConfigurationStatus, layoutTopology, resolveTopologyPositions, policyTypes, topologyLinkGeometry, policyDatabaseIDs, withShardingMembers, type TopologyGraph, type TopologyEdge, type PortSide } from '@/lib/clusters/topology';
 import DatabaseProviderIcon from './database-provider-icon';
 import TopologyIcon from './topology-icon';
+import { TopologyToolIcon, useTopologyCursors } from './topology-tool-icon';
 import TopologyMinimap from './topology-minimap';
 import { MigrationSpinner } from './migration-progress';
 import { shardPolicyWorking } from '@/lib/clusters/topology';
@@ -69,8 +70,13 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   const zoomScale=useRef(scale);
   useEffect(()=>{zoomScale.current=scale},[scale]);
   const moveCamera=useCallback((next:{x:number;y:number})=>{cameraRef.current=next;setCamera(next);},[]);
-  const scissorsCursor=useRef<HTMLDivElement>(null);
+  const cursorStyles = useTopologyCursors();
   const [snip,setSnip]=useState(0);
+  useEffect(() => {
+    if (!snip) return;
+    const timer = window.setTimeout(() => setSnip(0), 180);
+    return () => window.clearTimeout(timer);
+  }, [snip]);
 
   const saved=useRef<TopologyGraph|null>(null);
   const [saving, setSaving] = useState(false);
@@ -331,7 +337,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   },[ready,draftsLoaded,clusterId,nodeMembership]);
   function selectTool(next:typeof tool){
     linkCleanup.current?.();setKeyboardSource('');pan.current=null;setPanning(false);
-    if(scissorsCursor.current){scissorsCursor.current.dataset.visible='false';scissorsCursor.current.dataset.overLine='false';}
+    setSnip(0);
     setTool(next);
   }
   const savedPolicy=graph?.edges.find(edge=>edge.id===editing?.id);
@@ -360,7 +366,17 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     <div className={styles.split}>
       <Toaster id={notificationId} className={styles.saveToaster} position="top-right" duration={3600} visibleToasts={1} closeButton swipeDirections={[]} toastOptions={{unstyled:true,classNames:{toast:styles.saveToast,title:styles.saveToastTitle,description:styles.saveToastDescription,closeButton:styles.saveToastClose}}}/>
       <div className={styles.toolDock} role="toolbar" aria-label="Topology tools" aria-orientation="vertical">
-        {([{id:'cursor',label:'Select and edit',Icon:Cursor},{id:'hand',label:'Pan canvas',Icon:Hand},{id:'scissors',label:'Cut connection',Icon:Scissors},{id:'trash',label:'Delete policy',Icon:Trash}] as const).map(({id,label,Icon})=><button key={id} type="button" title={label} aria-label={label} aria-pressed={tool===id} onClick={()=>selectTool(id)}><Icon size={21} weight={tool===id?'fill':'regular'}/></button>)}
+        {([
+          {id:'cursor',label:'Select and edit'},
+          {id:'hand',label:'Pan canvas'},
+          {id:'scissors',label:'Cut connection'},
+          {id:'trash',label:'Delete policy'},
+        ] as const).map(item => (
+          <button key={item.id} type="button" title={item.label} aria-label={item.label}
+            aria-pressed={tool===item.id} onClick={()=>selectTool(item.id)}>
+            <TopologyToolIcon tool={item.id}/>
+          </button>
+        ))}
       </div>
       {ready&&nodes.length>0&&<TopologyMinimap viewport={viewport} camera={camera} scale={scale} onNavigate={moveCamera} nodes={[...nodes.map(node=>({id:node.id,name:node.name,...positions[node.id],policy:false})),...visibleEdges.map((edge,index)=>({id:edge.id,name:edge.name||'Policy',...(anchors[edge.id]??{x:80+(index%3)*340,y:120+Math.floor(index/3)*160}),policy:true}))]} paths={routedEdges.flatMap(item=>item.segments)}/>}
       <aside className={styles.palette} aria-label="Topology node palette">
@@ -369,13 +385,13 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
         <p className={styles.linkHelp}>Connect a database and a policy using their circles. Sharding links have no direction. Click a policy card to configure it. For keyboard linking, select a right circle, then a left circle.</p>
         {keyboardSource && <p role="status">Select the input dot on another database. Press Escape to cancel.</p>}
       </aside>
-      {!ready ? <section className={styles.canvas} aria-busy="true" aria-label="Loading topology"><div className={styles.loading}>Loading connected databases and saved topology…</div></section> : !nodes.length ? <section className={styles.canvas}><div className={styles.empty}><span className={styles.icon}><TopologyIcon /></span><h2>Empty topology canvas</h2><p>Connect a database to place it on the canvas.</p><Link className={styles.primary} href={databasesHref}>Connect database</Link></div></section> : <div ref={viewport} className={`${styles.canvas} ${styles.viewport} ${tool==='hand'?styles.panCanvas:tool==='scissors'?styles.cutCanvas:tool==='trash'?styles.trashCanvas:''}`} data-panning={panning} tabIndex={0} onDoubleClick={event=>event.preventDefault()} onContextMenu={event=>{if(tool==='scissors')event.preventDefault();}}
+      {!ready ? <section className={styles.canvas} aria-busy="true" aria-label="Loading topology"><div className={styles.loading}>Loading connected databases and saved topology…</div></section> : !nodes.length ? <section className={styles.canvas}><div className={styles.empty}><span className={styles.icon}><TopologyIcon /></span><h2>Empty topology canvas</h2><p>Connect a database to place it on the canvas.</p><Link className={styles.primary} href={databasesHref}>Connect database</Link></div></section> : <div ref={viewport} className={`${styles.canvas} ${styles.viewport} ${tool==='hand'?styles.panCanvas:tool==='scissors'?styles.cutCanvas:tool==='trash'?styles.trashCanvas:''}`} data-snipping={snip>0} data-panning={panning} tabIndex={0} onDoubleClick={event=>event.preventDefault()} onContextMenu={event=>{if(tool==='scissors')event.preventDefault();}}
         onPointerDownCapture={event=>{if(tool!=='hand'||event.button!==0)return;event.preventDefault();event.stopPropagation();pan.current={pointer:event.pointerId,x:event.clientX,y:event.clientY,left:cameraRef.current.x,top:cameraRef.current.y};event.currentTarget.setPointerCapture(event.pointerId);setPanning(true);}}
-        onPointerMove={event=>{if(tool==='scissors'&&scissorsCursor.current){const bounds=event.currentTarget.getBoundingClientRect();scissorsCursor.current.style.transform=`translate(${event.clientX-bounds.left}px,${event.clientY-bounds.top}px)`;scissorsCursor.current.dataset.visible='true';scissorsCursor.current.dataset.overLine=String(!!(event.target as Element).closest('[data-policy-link]'));}const point=pan.current;if(!point||point.pointer!==event.pointerId)return;moveCamera({x:point.left+event.clientX-point.x,y:point.top+event.clientY-point.y});}}
+        onPointerMove={event=>{const point=pan.current;if(!point||point.pointer!==event.pointerId)return;moveCamera({x:point.left+event.clientX-point.x,y:point.top+event.clientY-point.y});}}
         onPointerUp={event=>{if(pan.current?.pointer!==event.pointerId)return;pan.current=null;setPanning(false);event.currentTarget.releasePointerCapture(event.pointerId);}}
         onPointerCancel={()=>{pan.current=null;setPanning(false);}}
-        onLostPointerCapture={()=>{pan.current=null;setPanning(false);}} onPointerLeave={()=>{if(scissorsCursor.current)scissorsCursor.current.dataset.visible='false';}}
-        style={{backgroundPosition:`${camera.x}px ${camera.y}px`}} aria-label="Topology canvas. Pan to explore; use arrow keys on a database to move it.">
+        onLostPointerCapture={()=>{pan.current=null;setPanning(false);}}
+        style={{...cursorStyles,backgroundPosition:`${camera.x}px ${camera.y}px`}} aria-label="Topology canvas. Pan to explore; use arrow keys on a database to move it.">
         <div className={styles.world}><div className={styles.stage} style={{ width, height, transform:`translate(${camera.x}px,${camera.y}px) scale(${scale})`,transformOrigin:"top left" }}>
           <svg className={styles.edges} width={width} height={height} aria-hidden="true"><defs><marker id={markerId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7367ed" /></marker></defs>{routedEdges.filter(({edge})=>!editBlock(edge)).flatMap(({edge,segments}) => segments.map((path,index)=><path key={`${edge.id}-${index}`} d={path} fill="none" stroke="#7367ed" strokeWidth="2" markerEnd={edge.type==='sharding'?undefined:`url(#${markerId})`} />))}{connection && anchors[connection.source] && <path markerEnd={visibleEdges.find(edge=>edge.id===connection.source||edge.id===connection.target)?.type==='sharding'?undefined:`url(#${markerId})`} className={styles.drawingLine} d={`M${anchors[connection.source].x + (connection.sourceSide==='right'?280:0)},${anchors[connection.source].y + 55} C${anchors[connection.source].x + (connection.sourceSide==='right'?360:-80)},${anchors[connection.source].y + 55} ${connection.x+(connection.x<anchors[connection.source].x+(connection.sourceSide==='right'?280:0)?80:-80)},${connection.y} ${connection.x},${connection.y}`} />}{tool==='scissors'&&routedEdges.flatMap(({edge,segments,segmentNodes})=>segments.map((path,index)=><path key={`cut-${edge.id}-${index}`} d={path} data-policy-link="true" className={styles.cutHit} onPointerDown={event=>event.preventDefault()} fill="none" stroke="transparent" strokeWidth="18" onClick={event=>{event.preventDefault();event.stopPropagation();void cutConnection(edge,segmentNodes[index]);}}/>))}</svg>
           {visibleEdges.map((edge,index)=>{
@@ -407,7 +423,6 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
             <div className={styles.nodeHead}><DatabaseProviderIcon adapter={node.adapter} size={26} /><div><h2>{node.name}</h2><p>{node.region || 'Region unspecified'} · {databaseProviderLabels[node.adapter]}</p></div></div><div className={styles.nodeFoot}><span>{node.status === 'connected' ? 'Verified' : 'Not verified'}</span></div>
           </article>)}
         </div></div>
-        {tool==='scissors'&&<div ref={scissorsCursor} className={styles.scissorCursor} aria-hidden="true"><svg key={snip} className={snip?styles.snipping:undefined} width="32" height="32" viewBox="0 0 32 32"><g className={styles.bladeA}><circle cx="8" cy="9" r="4"/><path d="M11 11L27 26"/></g><g className={styles.bladeB}><circle cx="8" cy="23" r="4"/><path d="M11 21L27 6"/></g><circle cx="17" cy="16" r="1"/></svg></div>}
       </div>}
     </div>
     <dialog ref={removalDialog} className={`${styles.dialog} ${styles.removeDialog}`} role="alertdialog" aria-labelledby={`${markerId}-remove-title`} aria-describedby={`${markerId}-remove-description`} onCancel={event=>{if(saving)event.preventDefault();else setRemovingEdge(null);}}>
