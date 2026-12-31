@@ -1,3 +1,4 @@
+import { idleSeconds } from "./idle-policy.ts";
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { frontend, readApi } from "../server-bridge.ts";
@@ -17,9 +18,21 @@ export function userDestination(user: AuthenticatedUser) {
   return user.planSelected ? `/dashboard/${user.id}/cluster` : "/onboarding/pricing";
 }
 
+// All services already enforce expires_at. Only deliberate user activity renews it.
+export async function recordActivity(token: string | undefined) {
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return false;
+  await ensureAuthSchema();
+  const result = await database().query(`UPDATE pollybase_sessions SET
+    last_seen_at=now(), expires_at=least(now()+$2*interval '1 second',created_at+$3*interval '1 second')
+    WHERE token_hash=$1 AND expires_at>now() AND last_seen_at>now()-$2*interval '1 second'
+    AND created_at>now()-$3*interval '1 second' RETURNING user_id`,
+    [tokenHash(token),idleSeconds,sessionLifetimeSeconds]);
+  return result.rowCount === 1;
+}
+
 export async function createSession(client: Pick<PoolClient, "query">, userId: string) {
   const token = randomBytes(32).toString("hex");
-  const result = await client.query("INSERT INTO pollybase_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + $3 * interval '1 second') RETURNING expires_at", [tokenHash(token), userId, sessionLifetimeSeconds]);
+  const result = await client.query("INSERT INTO pollybase_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + $3 * interval '1 second') RETURNING created_at + $4 * interval '1 second' AS expires_at", [tokenHash(token), userId, idleSeconds, sessionLifetimeSeconds]);
   await client.query("DELETE FROM pollybase_sessions WHERE expires_at < now()");
   return { token, expiresAt: result.rows[0].expires_at as Date };
 }
@@ -31,9 +44,7 @@ export async function findSession(token: string | undefined): Promise<Authentica
   const result = await database().query(`WITH valid_session AS (
       SELECT user_id FROM pollybase_sessions WHERE token_hash=$1 AND expires_at>now()
       AND created_at>now()-$2 * interval '1 second'
-    ), touch AS (
-      UPDATE pollybase_sessions SET last_seen_at=now() WHERE token_hash=$1
-      AND last_seen_at<now()-interval '5 minutes' AND EXISTS(SELECT FROM valid_session) RETURNING user_id
+      AND last_seen_at>now()-$3 * interval '1 second'
     ) SELECT u.id, u.email, p.first_name AS "firstName", p.last_name AS "lastName",
     (g.user_id IS NOT NULL) AS "goalAnswered", (r.user_id IS NOT NULL) AS "sourceAnswered", (pl.user_id IS NOT NULL) AS "planSelected"
     FROM valid_session s JOIN pollybase_users u ON u.id = s.user_id
@@ -41,7 +52,7 @@ export async function findSession(token: string | undefined): Promise<Authentica
     LEFT JOIN pollybase_onboarding_goals g ON g.user_id = u.id
     LEFT JOIN pollybase_onboarding_sources r ON r.user_id = u.id
     LEFT JOIN pollybase_user_plans pl ON pl.user_id = u.id
-    `, [tokenHash(token),sessionLifetimeSeconds]);
+    `, [tokenHash(token),sessionLifetimeSeconds,idleSeconds]);
   return result.rows[0] ?? null;
 }
 

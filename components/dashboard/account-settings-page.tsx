@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { minimumPasswordLength, passwordHint, passwordPlaceholder } from "@/lib/auth/password-policy";
 import AccessTokens from "./access-tokens";
 import AccountMfa from "./account-mfa";
 import RoundedSelect from "./rounded-select";
@@ -625,7 +626,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
               <section className={styles.section}>
                 <div className={styles.pageHeader}>
                   <h2 className={styles.sectionTitle}>Password</h2>
-                  <p className={styles.pageSubtitle}>Update your account password. Use at least 8 characters and Good password strength. Other sessions are revoked after a password change.</p>
+                  <p className={styles.pageSubtitle}>Update your account password. {passwordHint} Other sessions are revoked after a password change.</p>
                 </div>
                 <div className={styles.card}>
                   <div className={styles.cardRow}>
@@ -634,11 +635,11 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
                   </div>
                   <div className={styles.cardRow}>
                     <label htmlFor="new-password" className={styles.fieldLabel}>New password</label>
-                    <input id="new-password" type="password" value={newPassword} onChange={(e) => { setNewPassword(e.target.value); setPasswordSaved(false); }} placeholder="Minimum 8 characters" className={styles.input} />
+                    <input id="new-password" type="password" minLength={minimumPasswordLength} maxLength={256} value={newPassword} onChange={(e) => { setNewPassword(e.target.value); setPasswordSaved(false); }} placeholder={passwordPlaceholder} className={styles.input} />
                   </div>
                   <div className={styles.cardRow}>
                     <label htmlFor="confirm-password" className={styles.fieldLabel}>Confirm new password</label>
-                    <input id="confirm-password" type="password" value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); setPasswordSaved(false); }} placeholder="Re-enter new password" className={styles.input} />
+                    <input id="confirm-password" type="password" minLength={minimumPasswordLength} maxLength={256} value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); setPasswordSaved(false); }} placeholder="Re-enter new password" className={styles.input} />
                   </div>
                   <div className={styles.cardFooter}>
                     {passwordSaved && <span className={styles.saveStatus} role="status">Password updated</span>}

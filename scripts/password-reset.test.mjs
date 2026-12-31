@@ -23,13 +23,13 @@ test("reset codes expire, cap attempts, cannot be reused, replace the password, 
   process.env.BREVO_API_KEY = "mock-key";
   process.env.BREVO_SENDER_EMAIL = "verified@example.com";
   const messages = [];
-  t.mock.method(globalThis, "fetch", async (_url, options) => { messages.push(JSON.parse(options.body)); return Response.json({ messageId: "mock" }); });
+  t.mock.method(globalThis, "fetch", async (_url, options) => { if (String(_url).startsWith("https://api.pwnedpasswords.com/range/")) return new Response("A".repeat(35)+":3"); messages.push(JSON.parse(options.body)); return Response.json({ messageId: "mock" }); });
   const { database } = await import("../lib/db.ts");
   const { ensureAuthSchema } = await import("../lib/auth/schema.ts");
   const { hashPassword, verifyPassword } = await import("../lib/auth/passwords.ts");
   const { createSession, findSession } = await import("../lib/auth/sessions.ts");
   const { issuePasswordReset, completePasswordReset } = await import("../lib/auth/password-reset.ts");
-  const newPassword = "New-test-password-2026!";
+  const newPassword = "Z4f!pT8vrain";
   const codeFromLastEmail = () => messages.at(-1).textContent.split("\n\n").find(line => /^\d{6}$/.test(line));
   async function seed(email) {
     const id = randomUUID();

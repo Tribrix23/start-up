@@ -1,10 +1,11 @@
+import { checkCompromisedPassword } from "./compromised.ts";
 import "server-only";
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { database } from "../db.ts";
 import { EmailDeliveryError, sendVerificationEmail } from "../email/brevo.ts";
 import { ensureAuthSchema } from "./schema.ts";
 import { hashPassword } from "./passwords.ts";
-import { meetsPasswordPolicy } from "./password-policy.ts";
+import { meetsPasswordPolicy, passwordHint } from "./password-policy.ts";
 import { createSession } from "./sessions.ts";
 import { VerificationError } from "./errors.ts";
 import { reserveEmailSend, refundEmailSend, type EmailReservation } from "./email-rate-limit.ts";
@@ -19,7 +20,7 @@ export async function issueVerification(firstName: string, email: string, regist
   let passwordHash: string | undefined;
   if (registration) {
     lastName = registration.lastName.trim();
-    if (!lastName || lastName.length > 100 || /[\r\n\0]/.test(lastName) || !meetsPasswordPolicy(registration.password)) throw new VerificationError("Use a last name and a password of at least 8 characters with Good strength or higher.");
+    if (!lastName || lastName.length > 100 || /[\r\n\0]/.test(lastName) || !meetsPasswordPolicy(registration.password)) throw new VerificationError("Enter your last name. " + passwordHint);
   } else {
     if (!previousToken || !/^[a-f0-9]{64}$/.test(previousToken)) throw new VerificationError("Return to signup and enter your account details.");
     const previous = await database().query("SELECT last_name, password_hash FROM pollybase_email_challenges WHERE id = $1 AND email = $2 AND verified_at IS NULL", [hash(previousToken), email]);
@@ -39,6 +40,7 @@ export async function issueVerification(firstName: string, email: string, regist
     reservations = await reserveEmailSend(client, email);
     await client.query("DELETE FROM pollybase_email_challenges WHERE expires_at < now() - interval '1 day'");
     await client.query("DELETE FROM pollybase_email_send_limits WHERE last_sent < now() - interval '1 day'");
+    if (registration) await checkCompromisedPassword(registration.password);
     passwordHash ??= await hashPassword(registration!.password);
     await client.query("INSERT INTO pollybase_email_challenges (id, email, first_name, last_name, password_hash, code_hash, expires_at) VALUES ($1, $2, $3, $4, $5, $6, now() + interval '10 minutes')", [id, email, firstName, lastName, passwordHash, hash(`${token}:${code}`)]);
     await client.query("COMMIT");

@@ -1,5 +1,6 @@
 "use client";
 
+import SessionActivity from "./session-activity";
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -91,6 +92,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
 
   return (
     <Actions.Provider value={{ open, user }}>
+      {user && <SessionActivity />}
       <NotificationSounds/>
       <SitePointer />
       {!authPage && <header className="site-header">

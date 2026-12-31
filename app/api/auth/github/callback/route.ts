@@ -6,7 +6,7 @@ import {createSession,findSession} from '@/lib/auth/sessions';
 import {database} from '@/lib/db';
 import {revokeSession,sessionCookie,sessionCookieOptions,tokenHash,userDestination} from '@/lib/auth/sessions';
 import {sessionTokenFromHeader} from '@/lib/auth/session-policy';
-import {recordLogin} from '@/lib/auth/login-activity';
+import {recordBrowserLogin} from '@/lib/auth/browser-login';
 import {challenge,factorRequired,securityCookie,securityCookieOptions,requireRecentFactor} from '@/lib/auth/mfa';
 import {VerificationError} from '@/lib/auth/errors';
 import {emailFactorEnabled,issueEmailFactor,emailFactorCookie,emailFactorOptions} from '@/lib/auth/email-factor';
@@ -38,7 +38,7 @@ export async function GET(request:Request){
    return redirect('/authenticate/github'+(transaction.return_to?'?next='+encodeURIComponent(transaction.return_to):''));
   }
   const session=await createSession(database(),userId);
-  await recordLogin(request,session.token);await revokeSession(oldToken);
+  await recordBrowserLogin(request,session.token);await revokeSession(oldToken);
   const signedIn=await findSession(session.token);if(!signedIn)throw Error('Session unavailable');
   store.set(sessionCookie,session.token,{...sessionCookieOptions,expires:session.expiresAt});
   return redirect(transaction.return_to??userDestination(signedIn));

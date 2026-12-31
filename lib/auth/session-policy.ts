@@ -1,4 +1,4 @@
-// Persistent sign-in has a fixed 30-day lifetime; inactivity does not end it.
+// Browser cookie and absolute server cap. The server expires inactive sessions sooner.
 export const sessionLifetimeSeconds=30*24*60*60;
 export const sessionCookie=process.env.NODE_ENV==='production'?'__Host-pollybase_session':'pollybase_session';
 export const sessionCookieOptions={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax' as const,path:'/',maxAge:sessionLifetimeSeconds,priority:'high' as const};

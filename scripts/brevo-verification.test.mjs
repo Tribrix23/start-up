@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
-import { sendVerificationEmail, EmailDeliveryError } from "../lib/email/brevo.ts";
+import { sendDeviceAlert, sendVerificationEmail, EmailDeliveryError } from "../lib/email/brevo.ts";
 
 process.env.BREVO_API_KEY = "test-key-never-sent";
 
@@ -24,6 +24,23 @@ test("Brevo uses the selected verified sender, branded HTML, and plain text", as
   assert.match(body.htmlContent, /012 345/);
   assert.doesNotMatch(body.htmlContent, /authenticate\/copy-code/);
   assert.match(body.textContent, /012345/);
+});
+
+test("device alerts give the owner a UTC sign-in time and recovery instructions", async t => {
+  process.env.BREVO_SENDER_EMAIL = "verified@example.com";
+  let body;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://api.brevo.com/v3/smtp/email");
+    body = JSON.parse(options.body);
+    return Response.json({messageId: "mock"});
+  });
+  const time = new Date("2026-10-01T08:00:00Z");
+  await sendDeviceAlert("owner@example.com", "Chrome", "Windows", time);
+  assert.deepEqual(body.to, [{email: "owner@example.com"}]);
+  assert.ok(body.textContent.includes(time.toUTCString()));
+  assert.match(body.textContent, /Chrome on Windows/);
+  assert.match(body.textContent, /sign out all devices/);
+  assert.doesNotMatch(body.textContent, /https?:|[a-f0-9]{64}/i);
 });
 
 test("ambiguous sender selection and provider failures do not report success or leak responses", async t => {
@@ -55,7 +72,14 @@ test("persistent verification expires codes, caps attempts, limits resends, and 
   process.env.DATABASE_URL = connection.href;
   process.env.BREVO_SENDER_EMAIL = "verified@example.com";
   const messages = [];
-  t.mock.method(globalThis, "fetch", async (_url, options) => { messages.push(JSON.parse(options.body)); return Response.json({ messageId: "mock" }); });
+  let deliver = async options => {
+    messages.push(JSON.parse(options.body));
+    return Response.json({ messageId: "mock" });
+  };
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url.startsWith("https://api.pwnedpasswords.com/range/")) return new Response("A".repeat(35) + ":1");
+    return deliver(options);
+  });
   const { issueVerification: issueRegistration, confirmVerification } = await import("../lib/auth/email-verification.ts");
   const issueVerification = (firstName, email) => issueRegistration(firstName, email, { lastName: "Morgan", password: "Test-only-password-2026!" });
   const { database } = await import("../lib/db.ts");
@@ -83,7 +107,7 @@ test("persistent verification expires codes, caps attempts, limits resends, and 
     const results = await Promise.allSettled([confirmVerification(concurrent, concurrentCode), confirmVerification(concurrent, concurrentCode)]);
     assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
 
-    globalThis.fetch = async () => new Response("mock rejection", { status: 400 });
+    deliver = async () => new Response("mock rejection", { status: 400 });
     await assert.rejects(issueVerification("Alex", "failed@example.com"));
     const failed = await database().query("SELECT id FROM pollybase_email_challenges WHERE email = $1", ["failed@example.com"]);
     assert.equal(failed.rowCount, 0);
@@ -95,7 +119,7 @@ test("persistent verification expires codes, caps attempts, limits resends, and 
     await database().query("UPDATE pollybase_email_send_limits SET last_sent = now() - interval '61 seconds', sends = 5 WHERE id = $1", [rateKey]);
     await assert.rejects(issueVerification("Alex", "failed@example.com"), error => error.status === 429 && error.retryAfter > 60 && error.retryAfter <= 3600);
     await database().query("UPDATE pollybase_email_send_limits SET sends = 0 WHERE id = $1", [rateKey]);
-    globalThis.fetch = async () => { throw new Error("mock ambiguous network failure"); };
+    deliver = async () => { throw new Error("mock ambiguous network failure"); };
     await assert.rejects(issueVerification("Alex", "failed@example.com"));
     const ambiguousLimit = await database().query("SELECT sends FROM pollybase_email_send_limits WHERE id = $1", [rateKey]);
     assert.equal(ambiguousLimit.rows[0].sends, 1);
