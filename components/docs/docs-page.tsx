@@ -15,7 +15,7 @@ export default function DocsPage({ initialTab }: { initialTab: "agent" | "sdk" }
   return <div className={styles.page} data-docs-page>
     <main>
       <section id="hero-docs" className={styles.hero}><div className={styles.heroInner}>
-        <ViewTransition name="auth-form" default="none" share={{ "site-navigation": "site-heading-morph", default: "none" }} enter={{ "site-navigation": "site-heading-morph", default: "none" }} exit={{ "site-navigation": "site-heading-morph", default: "none" }}><div className={styles.intro}><h1>Pollybase Docs</h1><p>Learn how to get up and running with Pollybase through tutorials, APIs and platform resources.</p><div className={styles.ctas}><Link className={styles.primary} href="/docs/getting-started" transitionTypes={["site-navigation"]}>Getting started</Link><a href="#frameworks">Frameworks</a><a href="#guides">Core guides</a></div></div></ViewTransition>
+        <ViewTransition name="auth-form" default="none" share={{ "site-navigation": "site-heading-morph", default: "none" }} enter={{ "site-navigation": "site-heading-morph", default: "none" }} exit={{ "site-navigation": "site-heading-morph", default: "none" }}><div className={styles.intro}><h1>Pollybase Docs</h1><p>Connect a database, query your first table and integrate the Pollybase gateway with your application.</p><div className={styles.ctas}><Link className={styles.primary} href="/docs/getting-started" transitionTypes={["site-navigation"]}>Getting started</Link><a href="#frameworks">Frameworks</a><Link href="/docs/resources/postgres-pagination">PostgreSQL example</Link></div></div></ViewTransition>
         <Quickstart key={initialTab} initialTab={initialTab} />
       </div></section>
       <div className={styles.container}>

@@ -47,7 +47,9 @@ LIMIT 5;`}</CodeSample>
               <p>
                 Use an explicit <code>ORDER BY</code> when comparing samples. A row missing from the first
                 five may simply have a different position. To check one note, use its full ID in a
-                condition.
+                condition. For a changing result set, try the{" "}
+                <Link href="/docs/resources/postgres-pagination">five-order pagination lab</Link> to
+                see why an offset can skip a row.
               </p>
               <p>
                 Use <code>COUNT(*)</code> to count all matching rows. Combine compatible results with{" "}

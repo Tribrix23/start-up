@@ -16,7 +16,7 @@ const downloads = [
 ] as const;
 
 export default function CLIPage() {
-  return <PublicOverview category="Build" name="Command-line tools" title="Connect from your terminal." emphasis="Approve access in your browser."
+  return <PublicOverview path="/developers/cli" category="Build" name="Command-line tools" title="Connect from your terminal." emphasis="Approve access in your browser."
     description="The standalone Pollybase CLI connects your terminal session to a workspace. Download a binary for your operating system without installing the Pollybase source or a language runtime."
     points={["Windows, Linux, and macOS binaries", "Browser approval for account sign-in", "A separate password for cluster access"]}
     sectionTitle="Your account, your approval."

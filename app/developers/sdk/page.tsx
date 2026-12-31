@@ -19,7 +19,7 @@ const databases = await db.databases();
 const tables = await db.tables();`;
 
 export default function SDKPage() {
-  return <PublicOverview category="Build" name="SDKs & integrations" title="Build with Pollybase." emphasis="Keep cluster keys on your server."
+  return <PublicOverview path="/developers/sdk" category="Build" name="SDKs & integrations" title="Build with Pollybase." emphasis="Keep cluster keys on your server."
     description="Use the JavaScript and TypeScript client for your cluster gateway, with integration packages and examples for web applications, mobile clients, and backend services."
     points={["JavaScript and TypeScript server client", "Web and mobile integration examples", "Scoped keys for gateway reads and writes"]}
     sectionTitle="A boundary between your users and your cluster."

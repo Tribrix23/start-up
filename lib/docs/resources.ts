@@ -17,6 +17,12 @@ export const resources = {
       "Build a read-only notes viewer with the JavaScript SDK. Find a table, read a small page and follow its cursor without changing any records.",
     href: "/docs/resources/examples",
   },
+  pagination: {
+    title: "PostgreSQL keyset pagination",
+    description:
+      "Reproduce a skipped order with OFFSET, then use an indexed ID to fetch the next page after a deletion. Includes a runnable PostgreSQL script.",
+    href: "/docs/resources/postgres-pagination",
+  },
   faq: {
     title: "FAQ",
     description:

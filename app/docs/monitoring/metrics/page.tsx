@@ -86,6 +86,26 @@ export default function Page() {
           ),
         },
         {
+          id: "compare",
+          title: "Separate a slow query from a slow connection",
+          body: (
+            <>
+              <p>
+                Suppose the database probe stays near 20 ms but a catalog page takes 1.8 seconds.
+                Open <Link href="/docs/data-management/sql-editor">the SQL editor</Link> on the same
+                connection. Compare a lookup by primary key with the catalog query using the same
+                filters and page size as the application.
+              </p>
+              <p>
+                If only the catalog query is slow, check the filter and sort columns against available
+                indexes. If both reads are quick, follow a single request through the application logs.
+                A page that issues 40 sequential reads at 35 ms each spends about 1.4 seconds waiting
+                on reads alone. Check for a query inside a loop before increasing database capacity.
+              </p>
+            </>
+          ),
+        },
+        {
           id: "investigate",
           title: "Choose the next check",
           body: (

@@ -16,6 +16,15 @@ test("public pages identify Pollybase and canonicalize to their sitemap URLs", {
 
   const sitemap = await get("/sitemap.xml");
   const urls = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), match => match[1]);
+  const all = new Set(urls);
+  assert.equal(all.size, urls.length);
+  const dates = [...sitemap.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map(match => match[1]);
+  assert.equal(dates.length, urls.length);
+  for (const value of dates) {
+    assert.match(value, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(new Date(value).toISOString().slice(0, 10), value);
+  }
+  assert.ok(urls.includes(home + "docs/resources/postgres-pagination"));
   assert.ok(urls.includes(home));
   assert.ok(urls.includes(home + "docs/getting-started"));
 
@@ -27,6 +36,29 @@ test("public pages identify Pollybase and canonicalize to their sitemap URLs", {
     assert.deepEqual(canonicals, [url], url);
 
     const scripts = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)];
+    const guide = url.startsWith(home + "docs/");
+    if (guide || url.startsWith(home + "product/") || url.startsWith(home + "developers/")) {
+      assert.equal(scripts.length, 1, url);
+      assert.match(scripts[0][0], /nonce="[^"]+"/, url);
+      assert.match(html, /<nav [^>]*aria-label="Breadcrumb"/, url);
+      const data = JSON.parse(scripts[0][1]);
+      assert.equal(data["@context"], "https://schema.org");
+      const trail = data["@graph"].find(item => item["@type"] === "BreadcrumbList").itemListElement;
+      assert.deepEqual(trail.map(item => item.item), guide ? [home, home + "docs", url] : [home, url], url);
+      trail.forEach((item, index) => assert.equal(item.position, index + 1));
+      if (guide) {
+        const article = data["@graph"].find(item => item["@type"] === "TechArticle");
+        assert.equal(article.mainEntityOfPage, url);
+        assert.equal(article.headline, trail.at(-1).name);
+        assert.ok(article.description && article.articleSection);
+        const related = html.match(/<nav [^>]*aria-label="Related guides"[^>]*>(.*?)<\/nav>/s);
+        assert.ok(related, url);
+        const targets = [...related[1].matchAll(/href="([^"]+)"/g)].map(m => new URL(m[1], home).href);
+        assert.equal(new Set(targets).size, 2, url);
+        for (const target of targets) assert.ok(target !== url && all.has(target), url + " -> " + target);
+      }
+      continue;
+    }
     if (url !== home) {
       assert.equal(scripts.length, 0, url);
       continue;
@@ -45,6 +77,9 @@ test("public pages identify Pollybase and canonicalize to their sitemap URLs", {
     assert.equal(org.logo, home + "pollybase-symbol-transparent.png");
   }
 
+  const example = await get("/examples/postgres-pagination.sql");
+  assert.match(example, /CREATE TEMP TABLE packing_queue/);
+  assert.match(example, /ROLLBACK;\s*$/);
   const login = await get("/authenticate/login");
   assert.doesNotMatch(login, /rel="canonical"|type="application\/ld\+json"/);
 });

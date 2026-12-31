@@ -133,6 +133,8 @@ for (let page = 1; page <= 5; page++) {
                 Clear saved cursors when the user changes a filter, switches tables or chooses a different
                 order. If a token is rejected with <code>INVALID_CURSOR</code>, restart on page one. For
                 Previous, keep the starting cursor of each visited page in a small history for this query.
+                For a SQL comparison, <Link href="/docs/resources/postgres-pagination">reproduce a skipped
+                row after a deletion</Link> in PostgreSQL.
               </p>
               <Tip>
                 <code>snapshot: false</code> means pages can see different database states. A new row or a

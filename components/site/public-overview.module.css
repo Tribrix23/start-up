@@ -1,7 +1,4 @@
 .page { max-width: 1168px; width: 100%; margin-inline: auto; padding: 32px 24px 88px; color: var(--foreground, #17182c); }
-.breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted, #727b91); }
-.breadcrumb a:hover { color: var(--primary, #5944ed); }
-.breadcrumb [aria-current] { color: var(--foreground, #17182c); }
 .hero { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr); gap: 64px; align-items: center; padding: 64px 0 72px; }
 .heroCopy { min-width: 0; }
 .eyebrow { color: var(--primary, #5944ed); font-size: 12px; font-weight: 600; margin-bottom: 16px; }
