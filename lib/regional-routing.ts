@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 const regionPattern = /^[a-z]{2}(?:-[a-z]+)+-\d+$/;
 const uuid = '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
 const gateway = /^\/api\/gateway\/(pb-[a-f0-9]{32})(?:\/[a-zA-Z0-9_-]{1,100}){0,5}\/?$/;
-const cluster = new RegExp('^/api/clusters/('+uuid+')/(?:gateway(?:/[a-zA-Z0-9_-]{1,200}){0,5}|databases/'+uuid+'/explore|managed-databases/'+uuid+'/records(?:/[a-zA-Z0-9_-]{1,200})?|sharding/'+uuid+'/(?:query|records(?:/[a-zA-Z0-9_-]{1,200})?))/?$');
+const cluster = new RegExp('^/api/clusters/('+uuid+')/(?:gateway(?:/[a-zA-Z0-9_-]{1,200}){0,5}|databases/'+uuid+'/(?:explore|changes)|managed-databases/'+uuid+'/records(?:/[a-zA-Z0-9_-]{1,200})?|sharding/'+uuid+'/(?:query|records(?:/[a-zA-Z0-9_-]{1,200})?))/?$');
 
 // Preserve offline routing for endpoints issued before region-aware IDs.
 // Unknown legacy IDs use the authenticated directory. New clusters need no entry.

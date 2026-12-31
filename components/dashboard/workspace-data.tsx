@@ -2,7 +2,7 @@
 import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import Link from "./workspace-link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowsClockwise, CaretDown, Database, MagnifyingGlass, Trash, Plus } from "@phosphor-icons/react";
 import PollybaseRecords from "./pollybase-records";
 import DatabaseProviderIcon from "./database-provider-icon";
@@ -224,7 +224,7 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
   const native=group.schema==="public"&&group.name==="records"&&group.sources.every(s=>s.adapter==="pollybase");
   const keyColumn=group.columns.findIndex(c=>c.name==="key");
   const [copyError,setCopyError]=useState(false);
-  const [poll,setPoll]=useState({busy:false,error:""});
+  const [live,setLive]=useState({busy:false,error:""});
   const [query,updateQuery]=useState<{page:number;filters:RowFilter[];sort:RowSort|null}>({page:0,filters:[],sort:native&&group.columns.some(c=>c.name==="updated_at")?{column:"updated_at",desc:true}:null});
   const {page,filters,sort}=query;
   const [frozen,freeze]=useState<string|null>(null);
@@ -241,60 +241,123 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
   const result=!catalogRefreshing&&loaded?.query===query&&loaded.group===group&&loaded.revision===revision?loaded.data:null;
   const order=group.columns.map((c,i)=>({c,i})).sort((a,b)=>Number(b.c.name===frozen)-Number(a.c.name===frozen));
   const scroller=useRef<HTMLDivElement>(null);
+  // A modal must keep the exact row and edit token that the user opened.
+  const editing=!!cell||!!popup||!!edit;
+  const paused=useRef(false);
+  const resume=useRef<(()=>void)|null>(null);
+  useLayoutEffect(()=>{
+    paused.current=editing;
+    if(!editing)resume.current?.();
+  },[editing]);
   useEffect(()=>{
     if(catalogRefreshing)return;
     const controller=new AbortController();
-    const sources=group.sources.filter(db=>filters.filter(f=>f.column==="@database").every(f=>matchesDatabase(db.name,f)));
     const signal=controller.signal;
-    const fetchPage=(progress?:Parameters<typeof collect<Page>>[3])=>collect(sources,async db=>{
-      const data=await read<Page>(cluster,db.id,{schema:group.schema,table:group.name,page,filters:filters.filter(f=>f.column!=="@database"),sort,offset:positions[db.id]??0},signal);
-      return {...data,rows:alignRows(group,data)};
-    },signal,progress);
-    let timer:ReturnType<typeof setTimeout>;
-    let running=false;
-    let failures=0;
+    const sources=group.sources.filter(db=>filters.filter(f=>f.column==="@database").every(f=>matchesDatabase(db.name,f)));
     const panel=scroller.current?.closest<HTMLElement>('[role="tabpanel"]');
     const visible=()=>!document.hidden&&!panel?.hidden;
-    const observer=new MutationObserver(wake);
-    function schedule(){
-      if(native&&sources.length&&!signal.aborted&&visible())
-        timer=setTimeout(check,Math.min(30000,5000*2**failures));
+    const dirty=new Set<string>();
+    let stream:EventSource|undefined;
+    let retry:ReturnType<typeof setTimeout>|undefined;
+    let scheduled:ReturnType<typeof setTimeout>|undefined;
+    let fallback:ReturnType<typeof setTimeout>|undefined;
+    let versions:string[]=[];
+    let running=false,started=false,failures=0,lastRead=0;
+    let data:Awaited<ReturnType<typeof collect<Page>>>|undefined;
+    async function readSource(db:Source){
+      const pageData=await read<Page>(cluster,db.id,{schema:group.schema,table:group.name,page,filters:filters.filter(f=>f.column!=="@database"),sort,offset:positions[db.id]??0},signal);
+      return {...pageData,rows:alignRows(group,pageData)};
     }
-    async function check(){
-      clearTimeout(timer);
-      if(signal.aborted||running||!visible())return;
+    function schedule(){
+      if(!dirty.size||scheduled||running||paused.current||!visible()||signal.aborted)return;
+      scheduled=setTimeout(()=>{scheduled=undefined;void update()},Math.max(180,1000-(Date.now()-lastRead)));
+    }
+    async function update(){
+      if(!data||running||paused.current||!visible()||signal.aborted)return;
+      const changed=sources.filter(source=>dirty.has(source.id));
+      dirty.clear();
       running=true;
-      setPoll({busy:true,error:""});
-      const data=await fetchPage();
+      lastRead=Date.now();
+      setLive({busy:true,error:""});
+      const delta=await collect(data.errors.length?sources:changed,readSource,signal);
       if(signal.aborted)return;
-      failures=data.errors.length?failures+1:0;
-      if(!failures){
-        const keys=new Set(mergePage(data.items,group,sort,positions).rows.map(({source,row})=>JSON.stringify([source.id,row[keyColumn]])));
+      running=false;
+      if(paused.current||!visible()){
+        changed.forEach(source=>dirty.add(source.id));
+      }else if(!delta.errors.length){
+        const items=new Map([...data.items,...delta.items].map(item=>[item.source.id,item]));
+        data={...delta,items:sources.flatMap(source=>items.get(source.id)??[])};
+        const keys=new Set(mergePage(data.items,group,sort,positions).rows.map(({source,row,token})=>JSON.stringify([source.id,native?row[keyColumn]:token])));
         select(old=>old.filter(key=>keys.has(key)));
         setLoaded({query,group,revision,data});
       }
-      setPoll({busy:false,error:data.errors.join(" · ")});
+      setLive({busy:false,error:delta.errors.join(" · ")});
+      schedule();
+    }
+    async function initial(){
+      if(started||signal.aborted||!visible())return;
+      started=true;
+      running=true;
+      setLive({busy:false,error:""});
+      function publish(snapshot:Awaited<ReturnType<typeof collect<Page>>>){
+        if(signal.aborted)return;
+        select([]);
+        setLoaded({query,group,revision,data:snapshot});
+      }
+      data=await collect(sources,readSource,signal,publish);
+      if(!sources.length)publish(data);
       running=false;
       schedule();
     }
-    function wake(){clearTimeout(timer);if(visible())void check()}
-    function publish(data:Awaited<ReturnType<typeof fetchPage>>){
-      if(signal.aborted)return;
-      select([]);
-      setPoll({busy:false,error:""});
-      setLoaded({query,group,revision,data});
+    function disconnect(){
+      stream?.close();
+      stream=undefined;
+      clearTimeout(retry);
+      clearTimeout(fallback);
     }
-    void fetchPage(publish).then(data=>{
-      if(signal.aborted)return;
-      if(!sources.length)publish(data);
-      if(native&&sources.length){
-        if(panel)observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
-        document.addEventListener("visibilitychange",wake);
-        window.addEventListener("online",wake);
+    function watch(){
+      if(!visible()||signal.aborted){disconnect();return}
+      schedule();
+      if(stream)return;
+      if(!sources.length||typeof EventSource==="undefined"){void initial();return}
+      const params=new URLSearchParams({schema:group.schema,table:group.name});
+      sources.slice(1).forEach(source=>params.append("source",source.id));
+      const events=new EventSource("/api/clusters/"+cluster+"/databases/"+sources[0].id+"/changes?"+params);
+      stream=events;
+      // Subscribe before reading to close the snapshot race. Never block initial
+      // browsing on a slow or unavailable stream.
+      fallback=setTimeout(()=>void initial(),1500);
+      events.onmessage=event=>{
+        if(stream!==events)return;
+        clearTimeout(fallback);
+        if(failures>=2)setLive({busy:false,error:""});
+        failures=0;
+        const next=event.data.split(",");
+        if(started)sources.forEach((source,i)=>{if(versions[i]!==next[i])dirty.add(source.id)});
+        versions=next;
+        void initial();
         schedule();
-      }
-    });
-    return ()=>{controller.abort();observer.disconnect();clearTimeout(timer);document.removeEventListener("visibilitychange",wake);window.removeEventListener("online",wake)};
+      };
+      events.onerror=()=>{
+        if(stream!==events)return;
+        disconnect();
+        void initial();
+        if(++failures>=2)setLive({busy:false,error:"Live connection unavailable. Reconnecting."});
+        retry=setTimeout(watch,Math.min(30000,1000*2**(failures-1)));
+      };
+    }
+    resume.current=schedule;
+    const observer=new MutationObserver(watch);
+    if(panel)observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
+    document.addEventListener("visibilitychange",watch);
+    window.addEventListener("online",watch);
+    watch();
+    return ()=>{
+      controller.abort();disconnect();observer.disconnect();clearTimeout(scheduled);
+      resume.current=null;
+      document.removeEventListener("visibilitychange",watch);
+      window.removeEventListener("online",watch);
+    };
   },[cluster,group,page,filters,sort,query,positions,revision,catalogRefreshing,native,keyColumn]);
   useEffect(()=>{scroller.current?.scrollTo(0,0)},[query]);
   const {rows,next,more}=mergePage((result??loaded?.data)?.items??[],group,sort,positions);
@@ -306,7 +369,7 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
   const selectable=!!result&&!result.pending&&group.schema==="public"&&(native?keyColumn>=0:rows.every(r=>r.token));
   const ids=rows.map(({source,row,token})=>JSON.stringify([source.id,native?row[keyColumn]:token]));
   const chosen=rows.filter((_,i)=>selected.includes(ids[i]));
-  const refreshing=!result||result.pending||(native&&poll.busy);
+  const refreshing=!result||result.pending||live.busy;
   async function copyRecords(){
     setCopyError(false);
     const records=chosen.map(({source,row})=>({
@@ -337,7 +400,7 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
       close={()=>setCell(null)} done={message=>{setCell(null);notify(message);select([]);updateQuery({...query})}}/>}
     {edit?.action==="rename"?<EditColumn column={edit.column} databases={databases} selection={selection} managed={!!managed} catalog={catalog} group={group} cluster={cluster} close={()=>setEdit(null)} done={message=>{setEdit(null);notify(message);refresh()}}/>:edit&&<ColumnDialog databases={databases} selection={selection} edit={edit} group={group} cluster={cluster} close={()=>setEdit(null)} refresh={()=>{notify("Column updated.");refresh()}}/>}
     {copyError&&chosen.length>0&&<div role="alert" className={styles.warning}>Clipboard unavailable. Check clipboard permissions.</div>}
-    {native&&result&&poll.error&&<div role="alert" className={styles.warning}>Refresh failed. Retrying automatically. {poll.error}</div>}
+    {result&&live.error&&<div role="alert" className={styles.warning}>{live.error} <button type="button" onClick={()=>updateQuery({...query})}>Refresh</button></div>}
     {!!result?.errors.length&&<div role="alert" className={styles.warning}>{result.errors.join(" · ")}</div>}
     <div ref={scroller} className={styles.scroll}>
       <table aria-busy={refreshing} aria-label={group.schema+"."+group.name}><thead><tr>
@@ -472,6 +535,14 @@ function Runner({refresh,notify,cluster,databases,databasesHref,initial,table}:O
     if(!sql.trim()||!included.length||busy)return;
     try{
       const parts=sqlStatements(sql);
+      const atomic=parts.some(part=>/^(?:BEGIN|START\s+TRANSACTION|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|END)\b/i.test(part));
+      const admin=parts.length===1&&/^(?:GRANT|REVOKE|CREATE\s+(?:UNIQUE\s+)?INDEX)\b/i.test(parts[0]);
+      if(atomic||admin){
+        if(included.length!==1)throw Error("Choose one database for this transaction.");
+        setResult(null);
+        setScript({parts:admin?["BEGIN",parts[0],"COMMIT"]:parts,source:included[0]});
+        return;
+      }
       if(parts.length>1){
         setResult(null);
         if(single||included.length!==1)chooseStatement(parts);
@@ -543,7 +614,7 @@ function Runner({refresh,notify,cluster,databases,databasesHref,initial,table}:O
         <SQLEditor className={styles.editor} aria-label="SQL query" spellCheck={false} maxLength={16384} value={sql}
           onChange={e=>{reset();setDraft(e.target.value)}} placeholder="SELECT * FROM public.users LIMIT 25;"
           onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();void saveQuery();return}if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void run()}}}/>
-        <header><strong>Results</strong><span>SELECT runs directly · Changes require confirmation · 100 SELECT rows by default, 500 maximum per database</span></header>
+        <header><strong>Results</strong><span>SELECT returns 100 rows by default, up to 500 · Use BEGIN and COMMIT for atomic changes on one database</span></header>
         <div className={styles.scroll}>
           {busy?<Skeleton rowsOnly/>:!result?<div className={styles.message}>{included.length?"Run a query to see results here.":"Choose databases in the SQL editor to run a query."}</div>:<>
             {result.summary&&<div className={styles.message} role="status">{result.summary}</div>}

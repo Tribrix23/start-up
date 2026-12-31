@@ -5,7 +5,7 @@ type Route =
   | {
       method: "POST";
       path:
-        "/v1/query" | "/v1/insert" | `/v1/table/${"select" | "describe" | "explain" | "update" | "delete"}`;
+        "/" | "/v1/query" | "/v1/insert" | `/v1/table/${"select" | "describe" | "explain" | "update" | "delete"}`;
     };
 
 export function Endpoint({ method, path }: Route) {
@@ -13,7 +13,7 @@ export function Endpoint({ method, path }: Route) {
   return (
     <p className={s.route}>
       <span className={method === "GET" ? s.get : s.post}>{method}</span> <span>{path}</span>{" "}
-      <span className={s.scope}>gateway:{write ? "write" : "read"}</span>
+      <span className={s.scope}>{method === "POST" && path === "/" ? "Scope depends on operation" : write ? "gateway:write" : "gateway:read"}</span>
     </p>
   );
 }

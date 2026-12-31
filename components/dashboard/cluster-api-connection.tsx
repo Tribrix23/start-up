@@ -54,7 +54,7 @@ export default function ClusterApiConnection({ clusterId, keysHref, policiesHref
   const request = `curl "${endpoint}" -H "Authorization: Bearer YOUR_CLUSTER_KEY"`;
   const options = [
     { label: "API URL", detail: endpoint, value: endpoint, Icon: LinkSimple },
-    { label: "Query endpoint", detail: endpoint+"/v1/query", value: endpoint+"/v1/query", Icon: TerminalWindow },
+    { label: "SQL request", detail: "POST to the cluster URL with your API key", value: `curl "${endpoint}" -H "Authorization: Bearer YOUR_CLUSTER_KEY" -H "Content-Type: application/json" --data '{"databaseId":"DATABASE_UUID","sql":"SELECT * FROM public.orders LIMIT 25"}'`, Icon: TerminalWindow },
     { label: "Cluster ID", detail: clusterId, value: clusterId, Icon: Copy },
     { label: "cURL request", detail: "Discover the authenticated cluster API", value: request, Icon: TerminalWindow },
   ];
@@ -77,7 +77,7 @@ export default function ClusterApiConnection({ clusterId, keysHref, policiesHref
         </button>)}
         <Link href={keysHref} className={styles.option} onClick={() => setOpen(false)}><Key size={16} aria-hidden="true" /><span><strong>API keys</strong><small>Create or manage a cluster key</small></span><ArrowRight size={14} aria-hidden="true" /></Link>
       </div>
-      <div className={styles.footer}><p>Use a cluster API key. POST /v1/query with databaseId and sql for read-only SELECT queries.</p><Link href={policiesHref} onClick={() => setOpen(false)}>Manage routing policies <ArrowRight size={13} aria-hidden="true" /></Link></div>
+      <div className={styles.footer}><p>Send POST requests directly to this URL with databaseId and sql. Your cluster key controls access.</p><Link href={policiesHref} onClick={() => setOpen(false)}>Manage routing policies <ArrowRight size={13} aria-hidden="true" /></Link></div>
     </div>
       </div>
     </div>
