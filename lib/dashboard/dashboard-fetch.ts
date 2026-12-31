@@ -1,3 +1,5 @@
+import { sessionCheckRequested } from "../auth/session-activity.ts";
+
 // Only workspace reads with known side-effect-free endpoints can be repeated.
 // Session checks, SQL, downloads, provider probes and mutations stay single-shot.
 const readPath = /^\/api\/clusters(?:\/[a-zA-Z0-9_-]+\/(?:settings|endpoint|databases|topology|monitoring|logs|events|alerts|operations|replication|sharding|backups|cron|automations|queries|cascades|managed-databases|sql-sharding))?\/?$/;
@@ -30,8 +32,17 @@ function pause(ms: number, signal?: AbortSignal | null) {
 export const connectionCheck = "pollybase:check-connection";
 export const reconnected = "pollybase:reconnected";
 
+async function request(path: string, init: RequestInit) {
+  const response = await fetch(path, init);
+  // A provider may reject credentials too. Confirm with the account service before redirecting.
+  if (response.status === 401 && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(sessionCheckRequested));
+  }
+  return response;
+}
+
 export async function dashboardFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  if (!path.startsWith("/api/clusters")) return fetch(path, init);
+  if (!path.startsWith("/api/clusters")) return request(path, init);
   const pathname = path.split("?")[0];
   const read = /^(GET|HEAD)$/i.test(init.method ?? "GET") && init.body == null && readPath.test(pathname)
     && (path === pathname || path === pathname + "?includeLocks=1");
@@ -49,7 +60,7 @@ export async function dashboardFetch(path: string, init: RequestInit = {}): Prom
     let response: Response | undefined;
     let failure: unknown;
     try {
-      response = await fetch(path, options);
+      response = await request(path, options);
       if (!transient.has(response.status)) return response;
     } catch (error) {
       if (signal?.aborted && signal.reason?.name !== "TimeoutError") throw error;
