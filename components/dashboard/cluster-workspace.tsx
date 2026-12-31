@@ -2,7 +2,7 @@
 import { dashboardFetch, reconnected } from "@/lib/dashboard/dashboard-fetch";
 
 import WorkspaceTour from "./workspace-tour";
-import { useCallback,useEffect,useState } from "react";
+import { useCallback,useEffect,useMemo,useState } from "react";
 import Link from "./workspace-link";
 import { useSearchParams } from "next/navigation";
 import { ChartBar, CheckCircle, Circle, Database, List, X } from "@phosphor-icons/react";
@@ -45,28 +45,36 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
   const cluster = resolveCluster(drafts,clusterUUID??clusterId);
   const name = cluster?.name ?? clusterId;
   const persistentId=clusterUUID??cluster?.id??clusterId;
-  const [snapshot,setSnapshot]=useState<{clusterId:string;databases:RegisteredDatabase[]}|null>(null);
-  const [loadError,setLoadError]=useState<{clusterId:string;message:string}|null>(null);
+  // Connect and Databases own their inventory. A return to Overview must
+  // discard the pre-edit snapshot even when Next preserves this component.
+  const section=current.id==="databases"?"manager":current.id==="home"?"overview":"workspace";
+  const inventory=useMemo(()=>({clusterId:persistentId,section}),[persistentId,section]);
+  const [snapshot,setSnapshot]=useState<{inventory:typeof inventory;databases:RegisteredDatabase[]}|null>(null);
+  const [loadError,setLoadError]=useState<{inventory:typeof inventory;message:string}|null>(null);
   const [refresh,setRefresh]=useState(0);
   const refreshOverview=useCallback(()=>setRefresh(value=>value+1),[]);
-  const overviewVisible=current.id==="home"||current.id==="databases";
   useEffect(()=>{
-    const controller=new AbortController();
+    if(inventory.section==="manager")return;
+    let active:AbortController|undefined;
     async function load(){
+      active?.abort();
+      const controller=new AbortController();
+      active=controller;
       try{
-        const response=await dashboardFetch(`/api/clusters/${persistentId}/databases`,{cache:'no-store',signal:controller.signal});
+        const response=await dashboardFetch(`/api/clusters/${inventory.clusterId}/databases`,{cache:'no-store',signal:controller.signal});
         if(!response.ok)throw Error('Could not load saved database connections.');
         const data=await response.json();
-        if(!controller.signal.aborted){setSnapshot({clusterId:persistentId,databases:data.databases});setLoadError(null);}
-      }catch(error){if(!controller.signal.aborted)setLoadError({clusterId:persistentId,message:(error as Error).message});}
+        if(!Array.isArray(data.databases))throw Error('Could not load saved database connections.');
+        if(!controller.signal.aborted){setSnapshot({inventory,databases:data.databases});setLoadError(null);}
+      }catch(error){if(!controller.signal.aborted)setLoadError({inventory,message:(error as Error).message});}
     }
     void load();
     const onFocus=()=>void load();window.addEventListener('focus',onFocus);window.addEventListener(reconnected,onFocus);
-    return()=>{controller.abort();window.removeEventListener('focus',onFocus);window.removeEventListener(reconnected,onFocus);};
-  },[persistentId,overviewVisible,refresh]);
-  const databases=snapshot?.clusterId===persistentId?snapshot.databases:null;
+    return()=>{active?.abort();window.removeEventListener('focus',onFocus);window.removeEventListener(reconnected,onFocus);};
+  },[inventory,refresh]);
+  const databases=snapshot?.inventory===inventory?snapshot.databases:null;
   const registeredCount=databases?.length??null;
-  const error=loadError?.clusterId===persistentId?loadError.message:'';
+  const error=loadError?.inventory===inventory?loadError.message:'';
   const progress=databaseSetupProgress(databases??[]);
   // Sample metrics are available only through the explicit design-preview query.
   const connected = query.get("preview") === "connected";
@@ -92,7 +100,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
     </aside>
     <main className={`${styles.main} ${(current.id === "topology" || current.id === "settings") ? styles.topologyMain : ""}`}>
       <div className={styles.content}>
-        {requested === "connect" ? <ConnectDatabasePage key={clusterId} clusterId={persistentId} name={name} databasesHref={href("databases")} /> : current.id === "home" ? connected ? <ConnectedOverview name={name} topologyHref={href("topology")} databasesHref={href("databases")} /> : databases===null ? error?<section className={styles.panel} role="alert">{error}</section>:<ClusterOverviewSkeleton/> : databases.length ? <DatabaseConnectedOverview topologyHref={href("topology")} name={name} databases={databases} clusterId={persistentId} onRefresh={refreshOverview} databasesHref={href('databases')} keysHref={`${href("settings")}&option=keys`} policiesHref={href("policies", "routing")} /> : <>
+        {requested === "connect" ? <ConnectDatabasePage key={clusterId} clusterId={persistentId} name={name} databasesHref={href("databases")} /> : current.id === "home" ? connected ? <ConnectedOverview name={name} topologyHref={href("topology")} databasesHref={href("databases")} /> : databases===null ? error?<section className={styles.panel} role="alert">{error} <button type="button" onClick={refreshOverview}>Retry</button></section>:<ClusterOverviewSkeleton/> : databases.length ? <DatabaseConnectedOverview topologyHref={href("topology")} name={name} databases={databases} clusterId={persistentId} onRefresh={refreshOverview} databasesHref={href('databases')} keysHref={`${href("settings")}&option=keys`} policiesHref={href("policies", "routing")} /> : <>
           <section className={styles.overviewHeader}>
             <div><div className={styles.headingRow}><h1>{name}</h1><span className={styles.status}><i />{registeredCount===null?(error?"Connections unavailable":"Loading connections…"):registeredCount?`${registeredCount} ${registeredCount===1?'database':'databases'} registered`:"No databases connected"}</span></div><p>Cluster orchestration boundary{registeredCount!==null?` · ${registeredCount} registered ${registeredCount===1?'database':'databases'}`:''}</p></div>
             <div className={styles.actions}><Link href={href("topology")}><TopologyIcon />Open topology</Link><Link className={styles.primary} href={href("connect")}><ConnectionIcon />Connect database</Link></div>
