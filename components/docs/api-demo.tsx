@@ -390,8 +390,8 @@ function queue(busy: boolean) {
   return frame(
     busy ? "At capacity" : "Brief burst",
     busy
-      ? "Both slots remain occupied through the queue deadline. C receives a 429 response."
-      : "C waits while A and B run together. Once A finishes, C takes the free slot.",
+      ? "The last two slots stay busy through the queue deadline. C receives a 429 response."
+      : "C waits while A and B occupy the last two slots. Once A finishes, C takes the free slot.",
     <>
       <rect x="13" y="10" width="422" height="164" rx="13" className={s.sheet} />
       {["A", "B", "C"].map((n, i) => (

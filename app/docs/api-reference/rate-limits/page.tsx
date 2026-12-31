@@ -23,7 +23,7 @@ export default function Page() {
                 number of requests per minute stays the same.
               </p>
               <p>
-                On <strong>Starter Edge</strong>, a cluster allows two simultaneous data requests across
+                On <strong>Starter Edge</strong>, each cluster allows five simultaneous data requests on Developer, seven on Pro and nine on Business or Enterprise across
                 gateways. A new request can wait briefly for capacity, with a queue budget of 1.5 seconds.
                 The configured request timeout is 15 seconds. These are separate limits. The number of
                 pooled database connections measures something different.

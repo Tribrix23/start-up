@@ -18,8 +18,9 @@
 .panel .tiers button.tierOption { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:12px; min-height:215px; padding:20px; text-align:left; border:1px solid var(--dashboard-border,#e2e8f0); border-radius:10px; background:var(--dashboard-surface,#fff); white-space:normal; font-weight:400; min-width:0; }
 .panel .tiers button.tierOption[aria-pressed=true] { border-color:var(--dashboard-accent,#4f46e5); box-shadow:0 0 0 1px var(--dashboard-accent,#4f46e5); }
 .panel .tiers button.tierOption:hover { background:var(--dashboard-subtle,#f8fafc); }
-.tierTop { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px; width:100%; }
-.tierTop>div { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.rate { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; font-size:11px; font-variant-numeric:tabular-nums; color:var(--dashboard-muted,#64748b); }
+.rate strong { font-size:14px; font-weight:600; color:var(--dashboard-text,#111827); }
+.tierTop { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
 .tierTop strong { font-size:12px; line-height:18px; font-weight:550; }
 .current { color:var(--dashboard-accent,#4f46e5); background:var(--dashboard-subtle,#eef2ff); border-radius:3px; padding:2px 4px; font-size:9px; }
 .price { color:var(--dashboard-muted,#64748b); font-family:monospace; font-size:10px; line-height:16px; white-space:nowrap; text-align:right; }

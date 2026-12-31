@@ -59,13 +59,13 @@ export default function Page() {
           body: (
             <>
               <p>
-                Concurrency counts active work at a moment in time. On Starter Edge, two data requests can
-                run simultaneously across gateways for one cluster. A third can wait briefly for a slot. Try
-                the two outcomes below.
+                Concurrency counts active work at a moment in time. Starter Edge allows five simultaneous requests per Developer cluster,
+                seven on Pro and nine on Business or Enterprise. The example shows the last two slots
+                while all other slots are occupied.
               </p>
               <Demo scene="slots" />
               <p>
-                If both slots remain occupied through the roughly 1.5-second queue budget, admission can
+                If all slots remain occupied through the roughly 1.5-second queue budget, admission can
                 return <code>429</code>. For a safe read, honor <code>Retry-After</code> when present.
                 Review overlapping polling and slow operations if this happens repeatedly.
               </p>

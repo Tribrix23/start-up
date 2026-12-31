@@ -4,10 +4,12 @@ import Link from "./workspace-link";
 import {ArrowSquareOut, Cpu, Database, Globe, Info, CaretDown} from "@phosphor-icons/react";
 import styles from "./infrastructure-panel.module.css";
 import ActionNotice from "./action-notice";
+import {computeRates, estimateHours, formatComputePrice, computeQuote, dollars} from "@/lib/clusters/compute-pricing";
 import {clusterStorageView, maximumPartitionBytes, type StoragePartition} from "@/lib/clusters/infrastructure-storage";
 
 export type Infrastructure = {
  clusterId?:string;region?:string;
+ gatewaySlots?:Record<string,number>;regionalSeedRows?:number;regionalApplyRows?:number;
  shardingBase?:number;shardingMax?:number;shardingBonus?:Record<string,number>;
  eligibleComputeTiers?:string[];computePlanName?:string;computeTierRequirements?:Record<string,string>;
  computeReady?:boolean;
@@ -16,7 +18,7 @@ export type Infrastructure = {
  compute?:{name:string;maxConcurrentRequests:number;requestTimeoutSeconds:number};
  storageFrozen?:boolean;
  partitions?:StoragePartition[];
- tier:'starter_edge';endpointReference:string;databaseCount:number;allocatedBytes:string;usedBytes:string;
+ tier:string;otherActiveComputeTiers?:string[];endpointReference:string;databaseCount:number;allocatedBytes:string;usedBytes:string;
  requestedTier?:string;poolMaxConnections?:number;poolPlanLimit?:number;poolPlanName?:string;
  accountStorage?:{limitBytes:string;documentBytes:string;reservedBytes:string;backupBytes:string;availableBytes:string};
  databases?:{id:string;name:string;allocatedBytes:string;usedBytes:string}[];
@@ -25,15 +27,16 @@ export type Infrastructure = {
 };
 export type InfrastructureChange={requestedInfrastructureTier?:string;poolMaxConnections?:number;storage?:{databaseId:string;capacityBytes:number;clusterId?:string}};
 const tiers=[
- {id:"starter_edge",name:"Starter Edge",price:"$0 / hour",description:"Shared query router for development and staging clusters.",features:["Shared gateway compute","Configurable provider pools","PollyDB storage allocations"]},
- {id:"shared_micro",name:"Shared Micro",price:"$0.01 / hour",description:"A small compute allocation for lightweight applications.",features:["1 GB memory target","Shared compute request","Provisioning after confirmation"]},
- {id:"shared_small",name:"Shared Small",price:"$0.02 / hour",description:"More memory for growing development workloads.",features:["2 GB memory target","Shared compute request","Provisioning after confirmation"]},
- {id:"dedicated_standard",name:"Dedicated Standard",price:"$0.04 / hour",description:"An entry-level dedicated gateway deployment.",features:["2 vCPU · 4 GB target","Dedicated compute request","Provisioning after confirmation"]},
- {id:"dedicated_core",name:"Dedicated Core",price:"$0.08 / hour",description:"Dedicated gateway infrastructure for production workloads.",features:["4 vCPU · 8 GB target","Dedicated gateway deployment","Provisioning after confirmation"]},
- {id:"dedicated_plus",name:"Dedicated Plus",price:"$0.16 / hour",description:"Additional capacity for larger production workloads.",features:["8 vCPU · 16 GB target","Dedicated compute request","Provisioning after confirmation"]},
- {id:"enterprise_mesh",name:"Enterprise Mesh",price:"$0.32 / hour",description:"Custom infrastructure for larger workloads and deployment requirements.",features:["16 vCPU · 32 GB target","Custom gateway deployment","Provisioning after confirmation"]},
- {id:"enterprise_scale",name:"Enterprise Scale",price:"$0.64 / hour",description:"A larger dedicated deployment for demanding workloads.",features:["32 vCPU · 64 GB target","Dedicated compute request","Provisioning after confirmation"]},
- {id:"custom",name:"Custom",price:"Contact us",description:"Define compute requirements for your deployment.",features:["Custom memory target","Custom compute request","Deployment sizing review"]}
+ {...computeRates.starter_edge,description:"Shared gateway included with your plan.",features:["Shared gateway compute","Configurable provider pools","PollyDB storage allocations"]},
+ {...computeRates.shared_micro,description:"A small compute allocation for lightweight applications.",features:["Pooled capacity","Shared compute request","Provisioning after confirmation"]},
+ {...computeRates.shared_small,description:"More parallel requests for growing applications.",features:["Pooled capacity","Shared compute request","Provisioning after confirmation"]},
+ {...computeRates.shared_medium,description:"Higher shared capacity for growing production workloads.",features:["Pooled capacity","Shared compute request","Provisioning after confirmation"]},
+ {...computeRates.dedicated_standard,description:"An entry-level dedicated gateway deployment.",features:["2 vCPU · 4 GiB target","Dedicated compute request","Provisioning after confirmation"]},
+ {...computeRates.dedicated_core,description:"Dedicated gateway infrastructure for production workloads.",features:["4 vCPU · 8 GiB target","Dedicated gateway deployment","Provisioning after confirmation"]},
+ {...computeRates.dedicated_plus,description:"Additional capacity for larger production workloads.",features:["8 vCPU · 16 GiB target","Dedicated compute request","Provisioning after confirmation"]},
+ {...computeRates.enterprise_mesh,description:"Custom infrastructure for larger workloads and deployment requirements.",features:["16 vCPU · 32 GiB target","Custom gateway deployment","Provisioning after confirmation"]},
+ {...computeRates.enterprise_scale,description:"A larger dedicated deployment for demanding workloads.",features:["32 vCPU · 64 GiB target","Dedicated compute request","Provisioning after confirmation"]},
+ {...computeRates.custom,description:"Define compute requirements for your deployment.",features:["Custom memory target","Custom compute request","Deployment sizing review"]}
 ];
 export function formatStorage(raw:string|number) {
  const bytes=Number(raw);if(!Number.isFinite(bytes)||bytes<0)return "Unavailable";
@@ -52,6 +55,9 @@ function ResourceEditor({clusterId,data,loading,busy,databasesHref,onSave}:Props
  const [allocations,setAllocations]=useState<Record<string,string>>(()=>Object.fromEntries(partitions.map(d=>[d.id,String(Number(d.allocatedBytes)/1000000)])));
  const [message,setMessage]=useState("");
  const [noticeTone,setNoticeTone]=useState<"success"|"error">("success");
+ const [annual,setAnnual]=useState(false);
+ const quote=data?.computePlanName && data.otherActiveComputeTiers && data.eligibleComputeTiers?.includes(selected)
+  ? computeQuote(data.computePlanName,selected,data.otherActiveComputeTiers,annual?"annual":"monthly") : null;
  const budget=data?.accountStorage;
  const capacity=Number(budget?.limitBytes??0),documents=Number(budget?.documentBytes??0),backups=Number(budget?.backupBytes??0);
  const reserved=Math.max(0,Number(budget?.reservedBytes??0)-documents);
@@ -88,27 +94,39 @@ function ResourceEditor({clusterId,data,loading,busy,databasesHref,onSave}:Props
  return <form onSubmit={submit} className={styles.editor}>
   <fieldset disabled={busy||loading||!data}>
    <section className={styles.section}>
-    <div className={styles.sectionHeading}><div><h2>Gateway compute</h2><p>Routing, query planning and connection pooling capacity for this cluster.</p><p className={styles.pricingNote}>Proposed hourly rates · pending approval</p></div><span className={styles.badge} title={data?.computeReady?`${data.compute?.maxConcurrentRequests} concurrent data requests per cluster` : undefined}><Value loading={loading}>{data?.computeReady?`${data.compute?.name} · Active`:"Compute unavailable"}</Value></span></div>
+    <div className={styles.sectionHeading}><div><h2>Gateway compute</h2><p>Routing, query planning and connection pooling capacity for this cluster.</p><p className={styles.pricingNote}>Optional upgrades in USD per gateway for Singapore or Tokyo. Dedicated estimates use {estimateHours} hours. Shared upgrades use pooled capacity and require confirmation.</p></div><span className={styles.badge} title={data?.computeReady?`${data.compute?.maxConcurrentRequests} concurrent data requests per cluster` : undefined}><Value loading={loading}>{data?.computeReady?`${data.compute?.name} · Active`:"Compute unavailable"}</Value></span></div>
     {data?.computeReady&&data.compute&&<div className={styles.limits}>
      <strong>Active query limits</strong>
      <p>Up to <b>{data.compute.maxConcurrentRequests} simultaneous data requests</b> across this cluster. Each request has a {data.compute.requestTimeoutSeconds}-second deadline, including wait time.</p>
-     {data.shardingMax!=null&&data.shardingBase!=null&&<p>Initial sharding targets <b>{data.shardingMax.toLocaleString()} rows/sec</b> across this cluster ({data.computePlanName} base {data.shardingBase} + active compute {data.shardingMax-data.shardingBase}). Actual speed depends on the source and destination databases. Upgrades apply after activation.</p>}
+     {data.shardingMax!=null&&data.shardingBase!=null&&<p>Initial sharding ceiling <b>{data.shardingMax.toLocaleString()} rows/sec</b> across this cluster ({data.computePlanName} base {data.shardingBase} + active compute {data.shardingMax-data.shardingBase}). Actual speed depends on regional capacity, row size and database performance. Upgrades apply after activation.</p>}
+     {data.regionalSeedRows!=null && data.regionalApplyRows!=null && <p>All clusters in this region share up to {data.regionalSeedRows.toLocaleString()} rows/sec for initial copies and {data.regionalApplyRows.toLocaleString()} rows/sec for replication changes.</p>}
      {data.queueTimeoutMs!=null&&<p>When all slots are busy, requests wait up to {data.queueTimeoutMs/1000} seconds before being turned away. For repeated delays, check Logs &amp; Alerts for slow requests and reduce parallel queries.</p>}
      {data.shardScanRows!=null&&data.shardScanBytes!=null&&<p>Global sorting, range and pattern filters on sharded tables can scan up to {data.shardScanRows.toLocaleString()} rows and {data.shardScanBytes/1048576} MiB. For larger tables, use a record-key lookup.</p>}
     </div>}
     <div className={styles.tiers} role="group" aria-label="Gateway compute tier">{tiers.map(tier=>
      <button key={tier.id} type="button" className={styles.tierOption} data-locked={data ? tier.id!==data.tier&&!data.eligibleComputeTiers?.includes(tier.id) : undefined} disabled={!data||tier.id!==data.tier&&!data.eligibleComputeTiers?.includes(tier.id)} title={data&&tier.id!==data.tier?(data.eligibleComputeTiers?.includes(tier.id)?"Select to request this compute upgrade":"Requires "+(data.computeTierRequirements?.[tier.id]??"an eligible plan")):undefined} aria-pressed={selected===tier.id} onClick={()=>{setSelected(tier.id);setMessage("");}}>
-      <div className={styles.tierTop}><div><strong>{tier.name}</strong>{data?.tier===tier.id&&<span className={styles.current}>Current</span>}{data?.requestedTier===tier.id&&<span className={styles.current}>Requested</span>}</div><span className={styles.price}>{tier.price}</span></div>
+      <div className={styles.tierTop}><strong>{tier.name}</strong>{data?.tier===tier.id&&<span className={styles.current}>Current</span>}{data?.requestedTier===tier.id&&<span className={styles.current}>Requested</span>}</div>
+      <div className={styles.rate}>
+       <strong>{formatComputePrice(tier)}</strong>
+       {tier.hourlyCents != null && tier.monthlyCents != null && <span>{dollars(tier.monthlyCents)} / mo est.</span>}
+      </div>
       <p>{tier.description}</p>
       {data&&tier.id!==data.tier&&<span className={styles.price}>{data.eligibleComputeTiers?.includes(tier.id)?`Available on ${data.computePlanName}`:`Requires ${data.computeTierRequirements?.[tier.id]??'eligible plan'}`}</span>}
       <ul>
+       {data?.gatewaySlots?.[tier.id]!=null&&<li><Cpu size={14}/><span>Up to {data.gatewaySlots[tier.id]} concurrent requests</span></li>}
        {data?.shardingBonus?.[tier.id]!=null&&<li><Globe size={14}/><span>
         {tier.id==="starter_edge"?"Plan rate only":`+${data.shardingBonus[tier.id].toLocaleString()} rows/sec`} · initial sharding
-        {data.shardingBase!=null&&data.eligibleComputeTiers?.includes(tier.id)&&<strong style={{display:"block"}}>Target {(data.shardingBase+data.shardingBonus[tier.id]).toLocaleString()} rows/sec</strong>}
+        {data.shardingBase!=null&&data.eligibleComputeTiers?.includes(tier.id)&&<strong style={{display:"block"}}>Up to {Math.min(data.shardingBase+data.shardingBonus[tier.id],data.regionalSeedRows??Infinity).toLocaleString()} rows/sec in this region</strong>}
        </span></li>}
        {tier.features.map((feature,i)=><li key={feature}>{i===0?<Cpu size={14}/>:i===1?<Database size={14}/>:<Globe size={14}/>}<span>{feature}</span></li>)}</ul>
      </button>)}</div>
-    {selected!=="starter_edge"&&<p className={styles.upgradeNote}>Save to request {tiers.find(t=>t.id===selected)?.name}. Pricing and deployment require confirmation before the running tier changes.</p>}
+    {quote ? <div className={styles.limits}>
+     <strong aria-live="polite">Estimated account total {dollars(quote.total)} / month</strong>
+     <p>{data?.computePlanName} {dollars(quote.subscription)} + selected and other active gateways {dollars(quote.compute)} − monthly compute credit {dollars(quote.credit)}</p>
+     <label><input type="checkbox" checked={annual} onChange={event=>setAnnual(event.target.checked)}/> Estimate with annual subscription pricing</label>
+     <p>One credit per account. Excludes other pending requests, data transfer, database storage and taxes. This estimate does not change your billing cycle.</p>
+    </div> : data && <p>Contact us to confirm your account total before activation.</p>}
+    {selected!=="starter_edge"&&<p className={styles.upgradeNote}>Saving requests {tiers.find(t=>t.id===selected)?.name}. We confirm the price with you before activation or billing.</p>}
    </section>
    <section className={styles.section}>
     <div className={styles.sectionHeading}><div><h2>Edge routing &amp; failover</h2><p>Regional gateway deployments for this cluster.</p></div><button type="button" className={styles.secondary} disabled title="Regional provisioning is not available yet">+ Add edge region</button></div>

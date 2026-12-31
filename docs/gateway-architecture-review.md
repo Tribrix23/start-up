@@ -161,7 +161,7 @@ Stop one serving process, terminate one application host, interrupt metadata con
 
 - [Provider pooling](../backend/sharding_pool.go) reuses connections, scopes pools by tenant and credentials, bounds pool count and limits acquisition time.
 - [Provider leases](../backend/provider_leases.go) coordinate reservations across participating gateways.
-- [Compute admission](compute-admission.md) limits active work per cluster across API processes. Starter Edge permits two active requests with a brief bounded wait.
+- [Compute admission](compute-admission.md) limits active work per cluster across API processes. Starter Edge admits five to nine simultaneous requests depending on subscription with a brief bounded wait.
 - [Process admission](../backend/request_admission.go) separately caps admitted requests in one process.
 - The [HTTP capacity rehearsal](gateway-rehearsal.md) measures queue wait, read and write latency, accepted throughput, controlled rejection and recovery. It uses disposable databases on a single machine.
 - Related-table coordination includes cluster-wide serialization. The local synthetic observations in [the coordinator notes](atomic-coordinator.md) are not an HTTP or production capacity benchmark.

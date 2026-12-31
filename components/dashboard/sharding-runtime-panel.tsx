@@ -1,4 +1,5 @@
 "use client";
+import {watchPolicies} from "@/lib/clusters/policy-polling";
 import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 import { useEffect, useId, useRef, useState } from 'react';
 import {copyRateMeter} from '@/lib/clusters/copy-rate';
@@ -14,10 +15,10 @@ import styles from './workspace-policies.module.css';
 import ui from './sharding-runtime-panel.module.css';
 
 type ImportTable={schema:string;name:string;oid:number;key:string;columns:string[];blockers:string[]};
-type ImportStatus=MigrationSnapshot&{state:string;imported:number;message:string;schema:string;table:string;mode?:string;phase?:string;captureReady?:boolean;currentOwner?:string;snapshotComplete?:boolean;cutoverRequested?:boolean};
+type ImportStatus=MigrationSnapshot&{copiedBytes?:number;copyRowsPerSecond?:number|null;copyBytesPerSecond?:number|null;catchupSeconds?:number|null;replayStale?:boolean;pendingKeys?:number|null;oldestPendingAt?:string|null;netDrainPerSecond?:number|null;backlogTruncated?:boolean;replaySampleAt?:string|null;state:string;imported:number;message:string;schema:string;table:string;mode?:string;phase?:string;captureReady?:boolean;currentOwner?:string;snapshotComplete?:boolean;cutoverRequested?:boolean};
 type StoredMember={id:string;name:string;adapter:string;routedRecords:number;table:string;targetTable?:string;status:string;storage:null|{database:string;records:number;versions:number;samples:{key:string;version:string;bucket:number;document:Record<string,unknown>}[]}};
 type Placement={collectionId:string;checkedAt:string;table:string;members:StoredMember[]};
-type Runtime = {groupId?:string;groupProgress?:ImportStatus|null;table:null|{schema:string;table:string;key:string;online?:boolean;reusingPlacement?:boolean;colocation?:{group:string}};groupState?:string;groupError?:string;id:string;policyId:string;name:string;copies:number;generation:number;records:number;movingBuckets:number;repairingRecords:number;totalBuckets:number;retiredBuckets:number;failedBuckets:number;nodes:string[];rebalanceTotal?:number;rebalanceEtaSeconds?:number|null;publicCleanupBuckets?:number;cleanupEtaSeconds?:number|null;plannedNodes?:string[];importState?:string};
+type Runtime = {import?:ImportStatus|null;groupId?:string;groupProgress?:ImportStatus|null;table:null|{schema:string;table:string;key:string;online?:boolean;reusingPlacement?:boolean;colocation?:{group:string}};groupState?:string;groupError?:string;id:string;policyId:string;name:string;copies:number;generation:number;records:number;movingBuckets:number;repairingRecords:number;totalBuckets:number;retiredBuckets:number;failedBuckets:number;nodes:string[];rebalanceTotal?:number;rebalanceEtaSeconds?:number|null;publicCleanupBuckets?:number;cleanupEtaSeconds?:number|null;plannedNodes?:string[];importState?:string};
 export type ShardingRuntimeState = 'none' | 'importing' | 'needs-review' | 'rebalancing' | 'ready' | 'table-ready';
 function runtimeState(runtime: Runtime | null, imported: ImportStatus | null): ShardingRuntimeState {
  if(!runtime)return 'none';
@@ -99,24 +100,21 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
   const controller=new AbortController();
   const meter=copyRateMeter();
   let lastAutomaticId='';
-  let inFlight=false,lastLoaded=0,pollDelay=10000;
-  async function load(){
-   if(inFlight||controller.signal.aborted||mutation.current%2||Date.now()-lastLoaded<pollDelay)return;lastLoaded=Date.now();
+  let sequence=0;
+  const unsubscribe=watchPolicies<{collections:Runtime[];tableAllowance:ShardedTableAllowance}>('/api/clusters/'+clusterId+'/sharding', async data=>{
+   if(mutation.current%2)return;
    const revision=mutation.current;
-   inFlight=true;
+   const request=++sequence;
    try{
-    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
-    const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding`,{cache:'no-store',signal});
-    const data=await response.json();if(!response.ok)throw Error(data.error||'Could not load sharding runtimes.');
     const options:Runtime[]=data.collections.filter((item:Runtime)=>item.policyId===policyId);
     const pinned=options.find(item=>item.id===selectedCollection);
     const initial=pinned??options.find(item=>item.id===lastAutomaticId)??options[0]??null;
     const copying=activeCopy(options,initial);
     const found=pinned??copying??initial;
     lastAutomaticId=found?.id??'';
-    let imported:ImportStatus|null=null;
-    if(found){const state=await dashboardFetch(`/api/clusters/${clusterId}/sharding/${found.id}/import`,{cache:'no-store',signal});if(!state.ok)throw Error('Could not load collection import status.');imported=(await state.json()).import;}
-    if(!controller.signal.aborted&&revision===mutation.current){setTableAllowance(data.tableAllowance);setCollections(options);setImportStatus(imported);setRuntime(found);
+    let imported:ImportStatus|null=found?.import??null;
+    if(found&&found.import===undefined){const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]); const state=await dashboardFetch(`/api/clusters/${clusterId}/sharding/${found.id}/import`,{cache:'no-store',signal});if(!state.ok)throw Error('Could not load collection import status.');imported=(await state.json()).import;}
+    if(!controller.signal.aborted&&revision===mutation.current&&sequence===request){setTableAllowance(data.tableAllowance);setCollections(options);setImportStatus(imported);setRuntime(found);
      const snapshot=runtimeProgress(found,imported);
      const key=snapshot?.state==='running'&&snapshot.phase==='copying'?JSON.stringify([found?.id,snapshot.id,snapshot.schema,snapshot.table,snapshot.retryCount]):'';
      const reading=meter(key,snapshot?.imported??0,performance.now());
@@ -125,10 +123,10 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
       ?runtimeProgress(copying,copying.groupProgress??null)
       :snapshot&&{...snapshot,measurement:reading};
      onStatus(policyId,runtimeState(found,imported),badge);
-     pollDelay=options.some(shardPolicyWorking)||imported&&!['succeeded','failed','needs_review'].includes(imported.state)?2000:10000;setLoaded(true);setError('');}
-   }catch(reason){if(!controller.signal.aborted&&revision===mutation.current)setError((reason as Error).message);}finally{inFlight=false;}
-  }
-  void load();const interval=setInterval(()=>{if(document.visibilityState==='visible')void load();},2000);const resume=()=>{lastLoaded=0;void load()};window.addEventListener('focus',resume);return()=>{controller.abort();clearInterval(interval);window.removeEventListener('focus',resume);};
+     setLoaded(true);setError('');}
+   }catch(reason){if(!controller.signal.aborted&&revision===mutation.current&&sequence===request)setError((reason as Error).message);}
+  },reason=>{sequence++;setError(reason.message)},refresh>0);
+  return()=>{controller.abort();unsubscribe()};
  },[clusterId,policyId,onStatus,refresh,selectedCollection]);
  async function inspectSource(){setLoadingSource(true);setError('');setSourceTable('');try{const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding/sources?sourceId=${encodeURIComponent(source)}`,{cache:'no-store',signal:AbortSignal.timeout(20000)});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not inspect source tables.');setSourceTables(result.tables);}catch(reason){setError((reason as Error).message);}finally{setLoadingSource(false);}}
  const policyWorking=collections.some(shardPolicyWorking)||!!importStatus&&!['succeeded','failed','needs_review'].includes(importStatus.state);
@@ -147,7 +145,7 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
   try{const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding/${runtime.id}/import/cutover`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmTraffic:true}),signal:AbortSignal.timeout(20000)});const data=await response.json();if(!response.ok)throw Error(data.error||'Could not request cutover.');setImportStatus(current=>current&&({...current,cutoverRequested:true,message:'Cutover confirmed. The worker will drain remaining changes, fence source writes, and switch routing.'}));}catch(reason){setError((reason as Error).message);}finally{mutation.current++;setBusy(false);}
  }
  useEffect(()=>{
-  if(!runtime?.id)return;
+  if(!runtime?.id||!storageRefresh)return;
   const collectionId=runtime.id,controller=new AbortController();let running=false;
   async function update(){
    if(running||controller.signal.aborted||document.hidden||!navigator.onLine)return;
@@ -156,11 +154,10 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
     const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding/${collectionId}/placement`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
     const data=await response.json();if(!response.ok)throw Error(data.error||'Could not inspect shard storage.');
     if(!controller.signal.aborted){setPlacement({...data,collectionId});setStorageError('');setInspected(current=>current?(data as Placement).members.find(member=>member.id===current.id)??null:null);}
-   }catch(reason){if(!controller.signal.aborted)setStorageError(`${(reason as Error).message} Retrying automatically.`);}finally{running=false;if(!controller.signal.aborted)setCheckingStorage(false);}
+   }catch(reason){if(!controller.signal.aborted)setStorageError(`${(reason as Error).message} Refresh counts to retry.`);}finally{running=false;if(!controller.signal.aborted)setCheckingStorage(false);}
   }
-  void update();const timer=setInterval(()=>void update(),10000),resume=()=>void update();
-  document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);window.addEventListener('focus',resume);
-  return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);window.removeEventListener('focus',resume);};
+  void update();
+  return()=>controller.abort();
  },[clusterId,runtime?.id,runtime?.generation,importStatus?.state,storageRefresh]);
  const migrating=runtime?.groupState==='migrating'||runtime?.groupState==='queued'||!!importStatus&&importStatus.state!=='succeeded';
  const currentProgress=runtimeProgress(runtime,importStatus);
@@ -199,10 +196,24 @@ export default function ShardingRuntimePanel({clusterId,policyId,policyName,poli
   {loaded&&(!runtime||managedPolicy)&&setupIssue&&<p role="status" className={ui.hint}>{setupIssue}</p>}
   {error&&<div role="alert" className={styles.error}>{error}</div>}
   {runtime&&<div className={ui.metrics}><div><span>{migrating?(runtime.table?.reusingPlacement?'Rows processed':'Rows copied'):'Routed records'}</span><strong>{(migrating ? importStatus?.imported??progress?.imported??runtime.records : runtime.records).toLocaleString()}</strong></div><div><span>Active databases</span><strong>{runtime.nodes.length}</strong></div><div><span>Copies per record</span><strong>{runtime.copies}<small>{runtime.copies===1?'No mirror':'Mirrored'}</small></strong></div></div>}
-  {progress&&<div className={ui.migration}>{progress.state==='succeeded'&&<CheckCircle size={19}/>}<div><MigrationProgress key={runtime?.id} progress={progress}/><p>{progress.retryAt||progress.state==='failed'||progress.state==='needs_review'?progress.message:initializingOnline?'Only verified shards receive application traffic.':runtime?.groupState&&runtime.groupState!=='active'||rebalancing?progress.message:migrating?'Tables become visible while rows copy. Application access starts after verification.':progress.message}</p></div></div>}
-  {runtime&&<section className={ui.storage}><header><div><h4>Shard storage</h4><p>{runtime.table?`Row counts for ${runtime.table.schema}.${runtime.table.table} in each database.`:'Physical records in your connected databases.'}</p></div><span className={ui.hint} role="status">{checkingStorage?'Updating…':storageError?'Updates delayed':'Automatic updates'}</span><button type="button" className={styles.edit} disabled={checkingStorage} onClick={()=>setStorageRefresh(n=>n+1)}>Refresh counts</button></header>
+  {progress&&<div className={ui.migration}>{progress.state==='succeeded'&&<CheckCircle size={19}/>}<div><MigrationProgress key={runtime?.id} progress={progress}/>
+    {importStatus?.copyRowsPerSecond!=null && <p>
+      {Math.round(importStatus.copyRowsPerSecond).toLocaleString()} rows/s average
+      {importStatus.copyBytesPerSecond!=null && ' / '+(importStatus.copyBytesPerSecond/1048576).toFixed(2)+' MiB/s of source data'}
+      {importStatus.totalRows!=null && ' / '+Math.max(0,importStatus.totalRows-importStatus.imported).toLocaleString()+' source rows left'}
+    </p>}
+    {importStatus?.replaySampleAt && importStatus.state!=='succeeded' && <p>
+      {importStatus.pendingKeys?.toLocaleString()}{importStatus.backlogTruncated?'+':''} pending keys
+      {importStatus.oldestPendingAt && ' since '+new Date(importStatus.oldestPendingAt).toLocaleString()}
+      {importStatus.replayStale ? ' / Waiting for a fresh reading' : importStatus.netDrainPerSecond!=null && !!importStatus.pendingKeys && (importStatus.netDrainPerSecond<0
+        ? ' / Growing by '+Math.abs(importStatus.netDrainPerSecond).toFixed(1)+' keys/s'
+        : importStatus.netDrainPerSecond===0 ? ' / No net progress' : ' / Draining '+importStatus.netDrainPerSecond.toFixed(1)+' keys/s')}
+      {importStatus.catchupSeconds!=null && ' / About '+Math.max(1,Math.ceil(importStatus.catchupSeconds/60))+' min to catch up at this rate'}
+      {' / sampled '+new Date(importStatus.replaySampleAt).toLocaleTimeString()}
+    </p>}<p>{progress.retryAt||progress.state==='queued'||progress.state==='failed'||progress.state==='needs_review'?progress.message:initializingOnline?'Only verified shards receive application traffic.':runtime?.groupState&&runtime.groupState!=='active'||rebalancing?progress.message:migrating?'Tables become visible while rows copy. Application access starts after verification.':progress.message}</p></div></div>}
+  {runtime&&<section className={ui.storage}><header><div><h4>Shard storage</h4><p>{runtime.table?`Row counts for ${runtime.table.schema}.${runtime.table.table} in each database.`:'Physical records in your connected databases.'}</p></div><span className={ui.hint} role="status">{checkingStorage?'Updating…':storageError?'Unavailable':placement?'Last inspection':'On demand'}</span><button type="button" className={styles.edit} disabled={checkingStorage} onClick={()=>setStorageRefresh(n=>n+1)}>Refresh counts</button></header>
    {storageError&&<p className={styles.error} role="alert">{storageError}</p>}
-   {placement?<><div className={ui.tableScroll}><table><thead><tr><th>Database</th><th>Target table</th><th>Stored rows</th><th>{initializingOnline?'Assigned rows':'Routed records'}</th><th/></tr></thead><tbody>{placement.members.map(member=><tr key={member.id}><td><span className={ui.provider}><DatabaseProviderIcon adapter={member.adapter} size={19}/><strong>{member.name}</strong></span></td><td><code>{member.targetTable??member.table}</code><small>{member.status==='connected'?(migrating?'Table visible · migration in progress':'Public table ready'):member.status==='staging'?'Rows in private staging · awaiting publication':member.status==='preparing'?'Preparing destination table':member.status==='missing'?'Table missing · recovery pending':'Connection unavailable'}</small></td><td>{member.storage?.records.toLocaleString()??'—'}</td><td>{member.routedRecords.toLocaleString()}</td><td><button type="button" className={styles.edit} disabled={!member.storage} onClick={()=>{setInspected(member);inspector.current?.showModal();}}>{member.status==='staging'?'Preview copies':'View records'}</button></td></tr>)}</tbody></table></div><p className={ui.hint}>Checked {new Date(placement.checkedAt).toLocaleTimeString()}. During a move, counts can briefly include rows awaiting verified cleanup.</p></>:<div className={ui.storageEmpty}><Database size={20}/><p>Reading storage from your databases…</p></div>}
+   {placement?<><div className={ui.tableScroll}><table><thead><tr><th>Database</th><th>Target table</th><th>Stored rows</th><th>{initializingOnline?'Assigned rows':'Routed records'}</th><th/></tr></thead><tbody>{placement.members.map(member=><tr key={member.id}><td><span className={ui.provider}><DatabaseProviderIcon adapter={member.adapter} size={19}/><strong>{member.name}</strong></span></td><td><code>{member.targetTable??member.table}</code><small>{member.status==='connected'?(migrating?'Table visible · migration in progress':'Public table ready'):member.status==='staging'?'Rows in private staging · awaiting publication':member.status==='preparing'?'Preparing destination table':member.status==='missing'?'Table missing · recovery pending':'Connection unavailable'}</small></td><td>{member.storage?.records.toLocaleString()??'—'}</td><td>{member.routedRecords.toLocaleString()}</td><td><button type="button" className={styles.edit} disabled={!member.storage} onClick={()=>{setInspected(member);inspector.current?.showModal();}}>{member.status==='staging'?'Preview copies':'View records'}</button></td></tr>)}</tbody></table></div><p className={ui.hint}>Checked {new Date(placement.checkedAt).toLocaleTimeString()}. During a move, counts can briefly include rows awaiting verified cleanup.</p></>:<div className={ui.storageEmpty}><Database size={20}/><p>{checkingStorage?'Reading storage from your databases…':'Refresh counts to inspect the physical copies.'}</p></div>}
    <p className={ui.storageLocation}>Storage table: <code>{runtime.table?`${runtime.table.schema}.${runtime.table.table}`:'pollybase_shards.records'}</code>. {runtime.table?(initializingOnline?'During copying, open the source database in Explorer for the full table. Preview copies shows staged rows on each database. The destination table appears in Explorer after verification and activation.':migrating?'Partial rows are a migration preview. Application access starts after verification.':'Rows retain their PostgreSQL columns and types. Internal typed history supports verified retries and migration recovery.'):'Legacy JSON document storage. Existing data is preserved; an empty collection can explicitly enroll a real table.'}</p>
   </section>}
   {runtime?.table&&importStatus&&['failed','needs_review'].includes(importStatus.state)&&<button type="button" className={styles.edit} disabled={busy} onClick={async()=>{setBusy(true);setError('');try{const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding/${runtime.id}/table/retry`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmMaintenance:true})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not resume migration.');setRefresh(value=>value+1);}catch(reason){setError((reason as Error).message);}finally{setBusy(false)}}}>Resume table migration</button>}

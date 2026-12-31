@@ -1,19 +1,22 @@
-# Proposed Pollybase compute pricing
+# Gateway compute quotes
 
-Draft for owner review. These rates are not connected to billing and have not been validated against cloud hosting costs or a target margin.
+Singapore and Tokyo use the same USD estimates. Shared upgrades use pooled capacity with no dedicated memory reservation. Dedicated estimates assume 730 hours per month.
 
-| Tier | USD per hour | 730-hour illustration |
-| --- | ---: | ---: |
-| Starter Edge | 0 | 0 |
-| Shared Micro | 0.01 | 7.30 |
-| Shared Small | 0.02 | 14.60 |
-| Dedicated Standard | 0.04 | 29.20 |
-| Dedicated Core | 0.08 | 58.40 |
-| Dedicated Plus | 0.16 | 116.80 |
-| Enterprise Mesh | 0.32 | 233.60 |
-| Enterprise Scale | 0.64 | 467.20 |
-| Custom | Quote | Quote |
+| Gateway | Monthly USD | Basis | Minimum subscription |
+| --- | ---: | --- | --- |
+| Starter Edge | 0.00 | Included | Developer |
+| Shared Micro | 9.00 | Monthly | Pro |
+| Shared Small | 19.00 | Monthly | Pro |
+| Shared Medium | 39.00 | Monthly | Pro |
+| Dedicated Standard | 109.50 | $0.15/hour | Pro |
+| Dedicated Core | 204.40 | $0.28/hour | Business Basic |
+| Dedicated Plus | 394.20 | $0.54/hour | Business Pro |
+| Enterprise Mesh | 781.10 | $1.07/hour | Business Pro |
+| Enterprise Scale | 1554.90 | $2.13/hour | Enterprise |
+| Custom | Quote | Quote | Enterprise |
 
-The 730-hour amounts only illustrate continuous operation at the proposed hourly rate. No taxes, storage, network, support or other billing policy is included or implied.
+The monthly estimate adds the selected gateway and other active gateways to the subscription. Subtract one credit per account, capped at the total compute amount. Pro receives $5, Business Basic $12 and Business Pro $50. Enterprise uses negotiated terms. Annual estimates use the monthly equivalent of the annual subscription. Storage, transfer, taxes, other pending requests and trial discounts are excluded.
 
-Unpurchased tier cards are greyed out and disabled based on the active tier returned by the backend. Saving settings cannot activate a paid tier. Paid checkout, entitlement validation and provisioning remain unimplemented.
+For example, a monthly Pro account with one Shared Micro gateway would pay $22 + $9 - $5 = $26. Adding a second Shared Micro would bring the estimate to $35.
+
+Saving submits a request only. Confirm capacity, costs after credits, deployment and the final quote before activation. Automated checkout and invoice credits are unavailable. The [catalog](../lib/clusters/compute-pricing.ts) provides estimates only.

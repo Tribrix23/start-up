@@ -264,7 +264,7 @@ function slots(busy: boolean) {
           Starter Edge
         </Text>
         <Text x={395} y={28} align="end" fill={muted}>
-          2 slots
+          Last 2 slots
         </Text>
         {[0, 1].map((i) => (
           <g key={i}>
@@ -607,7 +607,7 @@ const scenes = {
     ],
   ),
   slots: comparison(
-    "Two simultaneous requests",
+    "Last two available slots",
     slots,
     ["Slot opens", "Request A finishes in time. C takes its place while B is still running."],
     ["Wait expires", "Both slots stay busy until C’s wait expires. C receives HTTP 429."],

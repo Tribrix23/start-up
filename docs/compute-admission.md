@@ -1,9 +1,9 @@
 # Compute request admission
 
-Starter Edge allows two active requests per cluster across API processes.
+Starter Edge allows five concurrent requests per Developer cluster, seven on Pro and nine on Business or Enterprise across API processes.
 The allowance comes from provisioned infrastructure, not a requested plan upgrade.
 
-When both slots are occupied, admission waits up to approximately 1.5 seconds for
+When all slots are occupied, admission waits up to approximately 1.5 seconds for
 a slot, checking cancellation between attempts. No database workload or write
 starts during this wait. A sustained overload still returns HTTP 429 with
 `Retry-After: 1`. Completed requests release their leases; abandoned leases expire.

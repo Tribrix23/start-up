@@ -31,7 +31,7 @@ export default function Page() {
               </p>
               <p>
                 <strong>Request concurrency.</strong> Cluster compute limits cover active work across API
-                processes. Brief bursts can wait for a slot. Starter Edge admits two active requests and can
+                processes. Brief bursts can wait for a slot. Starter Edge admits five to nine active requests per cluster depending on the plan and can
                 return HTTP 429 when the wait expires. Check the{" "}
                 <Link href="/docs/monitoring/usage-and-limits">usage guide</Link> before changing the pool
                 size.

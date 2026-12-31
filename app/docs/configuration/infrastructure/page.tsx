@@ -49,13 +49,15 @@ export default function Page() {
             <>
               <p>
                 Your account plan controls which tiers you can request. A disabled card names the required
-                plan. An eligible card describes the proposed capacity and pricing. Try saving a request in
-                the illustration to see which badge changes.
+                plan. Shared upgrades have monthly estimates in USD. Dedicated estimates use 730 hours.
+                The account estimate includes the subscription, selected gateway and other active gateways.
+                It applies one monthly compute credit of $5 on Pro, $12 on Business Basic or $50 on Business Pro,
+                up to the optional compute cost. Storage, transfer and taxes are excluded. Saving a request does not start billing.
               </p>
               <Demo scene="compute" />
               <p>
                 Starter Edge is available on Developer. A Pro account can also request Shared Micro, Shared
-                Small or Dedicated Standard. Check the card in your own cluster for eligibility before
+                Small, Shared Medium or Dedicated Standard. Check the card in your own cluster for eligibility before
                 planning a change.
               </p>
             </>

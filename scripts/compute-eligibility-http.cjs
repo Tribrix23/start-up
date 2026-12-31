@@ -10,8 +10,8 @@ require('@next/env').loadEnvConfig(process.cwd(),true);
   await db.query("INSERT INTO pollybase_users(id,email,password_hash) VALUES($1,$2,'fixture')",[user,user+'@example.invalid']);
   await db.query("INSERT INTO pollybase_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '5 minutes')",[hash,user]);
   await db.query("INSERT INTO pollybase_clusters(id,user_id,name,plan,password_hash,topology,audience,provider_pool_max_connections) VALUES($1,$2,'plan-limits-fixture','Developer','fixture','Custom','Personal',10)",[cid,user]);
-  const tiers=['starter_edge','shared_micro','shared_small','dedicated_standard','dedicated_core','dedicated_plus','enterprise_mesh','enterprise_scale','custom'];
-  for(const [plan,status,count] of [['Developer','active',1],['Pro','active',4],['Business Basic','active',5],['Business Pro','active',7],['Enterprise','active',9],['Pro','trialing',4],['Enterprise','canceled',1]]){
+  const tiers=['starter_edge','shared_micro','shared_small','shared_medium','dedicated_standard','dedicated_core','dedicated_plus','enterprise_mesh','enterprise_scale','custom'];
+  for(const [plan,status,count] of [['Developer','active',1],['Pro','active',5],['Business Basic','active',6],['Business Pro','active',8],['Enterprise','active',10],['Pro','trialing',5],['Enterprise','canceled',1]]){
    await db.query("INSERT INTO pollybase_subscriptions(user_id,plan,status) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET plan=$2,status=$3",[user,plan,status]);
    const info=(await api()).data.infrastructure;
    assert.deepEqual(info.eligibleComputeTiers,tiers.slice(0,count));

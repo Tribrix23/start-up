@@ -221,12 +221,16 @@ function Explorer({notify,refresh,revision,rowRevision,selection,setSelected,clu
 }
 
 function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision,catalogRefreshing}:{notify:(message:string)=>void;databases:RegisteredDatabase[];selection:string;catalog:Group[];group:Group;cluster:string;refresh:()=>void;revision:number;catalogRefreshing:boolean;}) {
-  const [query,updateQuery]=useState<{page:number;filters:RowFilter[];sort:RowSort|null}>({page:0,filters:[],sort:null});
+  const native=group.schema==="public"&&group.name==="records"&&group.sources.every(s=>s.adapter==="pollybase");
+  const keyColumn=group.columns.findIndex(c=>c.name==="key");
+  const [copyError,setCopyError]=useState(false);
+  const [poll,setPoll]=useState({busy:false,error:""});
+  const [query,updateQuery]=useState<{page:number;filters:RowFilter[];sort:RowSort|null}>({page:0,filters:[],sort:native&&group.columns.some(c=>c.name==="updated_at")?{column:"updated_at",desc:true}:null});
   const {page,filters,sort}=query;
   const [frozen,freeze]=useState<string|null>(null);
   const [edit,setEdit]=useState<Edit|null>(null);
   const [history,setHistory]=useState<Positions[]>([{}]);
-  const [selected,select]=useState<number[]>([]);
+  const [selected,select]=useState<string[]>([]);
   const [popup,show]=useState<"add"|"delete"|null>(null);
   const [cell,setCell]=useState<{index:number;field:number;rect:DOMRect}|null>(null);
   function setQuery(next:typeof query){
@@ -241,12 +245,57 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
     if(catalogRefreshing)return;
     const controller=new AbortController();
     const sources=group.sources.filter(db=>filters.filter(f=>f.column==="@database").every(f=>matchesDatabase(db.name,f)));
-    void collect(sources,async db=>{
-      const data=await read<Page>(cluster,db.id,{schema:group.schema,table:group.name,page,filters:filters.filter(f=>f.column!=="@database"),sort,offset:positions[db.id]??0},controller.signal);
+    const signal=controller.signal;
+    const fetchPage=(progress?:Parameters<typeof collect<Page>>[3])=>collect(sources,async db=>{
+      const data=await read<Page>(cluster,db.id,{schema:group.schema,table:group.name,page,filters:filters.filter(f=>f.column!=="@database"),sort,offset:positions[db.id]??0},signal);
       return {...data,rows:alignRows(group,data)};
-    },controller.signal,data=>{if(!controller.signal.aborted){select([]);setLoaded({query,group,revision,data})}}).then(data=>{if(!controller.signal.aborted&&!sources.length)setLoaded({query,group,revision,data})});
-    return ()=>controller.abort();
-  },[cluster,group,page,filters,sort,query,positions,revision,catalogRefreshing]);
+    },signal,progress);
+    let timer:ReturnType<typeof setTimeout>;
+    let running=false;
+    let failures=0;
+    const panel=scroller.current?.closest<HTMLElement>('[role="tabpanel"]');
+    const visible=()=>!document.hidden&&!panel?.hidden;
+    const observer=new MutationObserver(wake);
+    function schedule(){
+      if(native&&sources.length&&!signal.aborted&&visible())
+        timer=setTimeout(check,Math.min(30000,5000*2**failures));
+    }
+    async function check(){
+      clearTimeout(timer);
+      if(signal.aborted||running||!visible())return;
+      running=true;
+      setPoll({busy:true,error:""});
+      const data=await fetchPage();
+      if(signal.aborted)return;
+      failures=data.errors.length?failures+1:0;
+      if(!failures){
+        const keys=new Set(mergePage(data.items,group,sort,positions).rows.map(({source,row})=>JSON.stringify([source.id,row[keyColumn]])));
+        select(old=>old.filter(key=>keys.has(key)));
+        setLoaded({query,group,revision,data});
+      }
+      setPoll({busy:false,error:data.errors.join(" · ")});
+      running=false;
+      schedule();
+    }
+    function wake(){clearTimeout(timer);if(visible())void check()}
+    function publish(data:Awaited<ReturnType<typeof fetchPage>>){
+      if(signal.aborted)return;
+      select([]);
+      setPoll({busy:false,error:""});
+      setLoaded({query,group,revision,data});
+    }
+    void fetchPage(publish).then(data=>{
+      if(signal.aborted)return;
+      if(!sources.length)publish(data);
+      if(native&&sources.length){
+        if(panel)observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
+        document.addEventListener("visibilitychange",wake);
+        window.addEventListener("online",wake);
+        schedule();
+      }
+    });
+    return ()=>{controller.abort();observer.disconnect();clearTimeout(timer);document.removeEventListener("visibilitychange",wake);window.removeEventListener("online",wake)};
+  },[cluster,group,page,filters,sort,query,positions,revision,catalogRefreshing,native,keyColumn]);
   useEffect(()=>{scroller.current?.scrollTo(0,0)},[query]);
   const {rows,next,more}=mergePage((result??loaded?.data)?.items??[],group,sort,positions);
   const count=rows.length;
@@ -254,7 +303,20 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
   const builtIn=group.schema==="public"&&group.name==="records"&&group.sources.some(source=>source.adapter==="pollybase");
   const [recordsOpen,setRecordsOpen]=useState(false);
   const nativeSources=group.sources.filter(source=>source.adapter==="pollybase");
-  const selectable=!!result&&!result.pending&&group.schema==="public"&&rows.every(r=>r.token);
+  const selectable=!!result&&!result.pending&&group.schema==="public"&&(native?keyColumn>=0:rows.every(r=>r.token));
+  const ids=rows.map(({source,row,token})=>JSON.stringify([source.id,native?row[keyColumn]:token]));
+  const chosen=rows.filter((_,i)=>selected.includes(ids[i]));
+  const refreshing=!result||result.pending||(native&&poll.busy);
+  async function copyRecords(){
+    setCopyError(false);
+    const records=chosen.map(({source,row})=>({
+      database:source.name,...Object.fromEntries(group.columns.map((c,i)=>[c.name,row[i]]))
+    }));
+    try{
+      await navigator.clipboard.writeText(JSON.stringify(records,null,2));
+      notify("Selected records copied.");
+    }catch{setCopyError(true)}
+  }
   function change(target:number){
     select([]);
     if(target>page)setHistory([...history.slice(0,page+1),next]);
@@ -262,23 +324,26 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
   }
   return <>
     <div className={styles.rowToolbar}>
-    <FilterBar group={group} filters={filters} loading={!result||result.pending} apply={next=>setQuery({page:0,filters:next,sort})}/>
+    <FilterBar group={group} filters={filters} loading={refreshing} apply={next=>setQuery({page:0,filters:next,sort})}/>
+    {native&&chosen.length>0&&<button type="button" disabled={!selectable} className={base.edit} onClick={copyRecords}>Copy selected ({chosen.length})</button>}
     {builtIn?<button type="button" className={base.edit} aria-expanded={recordsOpen} onClick={()=>setRecordsOpen(open=>!open)}>{recordsOpen?"Close records":"Manage records"}</button>:<InsertMenu selectedCount={selected.length} onDelete={()=>show("delete")} databases={databases} selection={selection} managed={!!managed} group={group} cluster={cluster} addColumn={()=>show("add")} done={message=>{notify(message);setQuery({...query,page:0})}}/>}
     </div>
     {recordsOpen&&nativeSources.map(source=><PollybaseRecords key={source.id} clusterId={cluster} databaseId={source.id} name={source.name} onChange={async()=>{setQuery({...query,page:0})}}/>)}
-    {popup==="delete"&&<DeleteRows rows={selected.map(i=>rows[i])} group={group} cluster={cluster} close={()=>show(null)} done={message=>{
+    {popup==="delete"&&<DeleteRows rows={chosen} group={group} cluster={cluster} close={()=>show(null)} done={message=>{
       show(null);notify(message);setQuery({...query,page:0});
     }}/>}
     {popup==="add"&&<AddColumn databases={databases} selection={selection} managed={!!managed} catalog={catalog} group={group} cluster={cluster} close={()=>show(null)} done={message=>{show(null);notify(message);refresh()}}/>}
     {cell&&<CellEditor group={group} cluster={cluster} record={rows[cell.index]} field={cell.field} rect={cell.rect}
       close={()=>setCell(null)} done={message=>{setCell(null);notify(message);select([]);updateQuery({...query})}}/>}
     {edit?.action==="rename"?<EditColumn column={edit.column} databases={databases} selection={selection} managed={!!managed} catalog={catalog} group={group} cluster={cluster} close={()=>setEdit(null)} done={message=>{setEdit(null);notify(message);refresh()}}/>:edit&&<ColumnDialog databases={databases} selection={selection} edit={edit} group={group} cluster={cluster} close={()=>setEdit(null)} refresh={()=>{notify("Column updated.");refresh()}}/>}
+    {copyError&&chosen.length>0&&<div role="alert" className={styles.warning}>Clipboard unavailable. Check clipboard permissions.</div>}
+    {native&&result&&poll.error&&<div role="alert" className={styles.warning}>Refresh failed. Retrying automatically. {poll.error}</div>}
     {!!result?.errors.length&&<div role="alert" className={styles.warning}>{result.errors.join(" · ")}</div>}
     <div ref={scroller} className={styles.scroll}>
-      <table aria-busy={!result||result.pending} aria-label={group.schema+"."+group.name}><thead><tr>
+      <table aria-busy={refreshing} aria-label={group.schema+"."+group.name}><thead><tr>
         <th className={styles.selectCell}><input type="checkbox" aria-label="Select all rows on this page" disabled={!count||!selectable}
-          ref={el=>{if(el)el.indeterminate=selected.length>0&&selected.length<count}}
-          checked={count>0&&selected.length===count} onChange={e=>select(e.target.checked?rows.map((_,i)=>i):[])}/></th>
+          ref={el=>{if(el)el.indeterminate=chosen.length>0&&chosen.length<count}}
+          checked={count>0&&chosen.length===count} onChange={e=>select(e.target.checked?ids:[])}/></th>
         <th>Database</th>{order.map(({c})=><th key={c.name} className={frozen===c.name?styles.frozen:undefined}>
           <ColumnMenu column={c} frozen={frozen===c.name} onFreeze={()=>{freeze(frozen===c.name?null:c.name);scroller.current?.scrollTo({left:0})}}
             canEdit={!builtIn&&group.schema==="public"&&!c.primary} onEdit={setEdit}
@@ -289,8 +354,8 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
         {!result&&!rows.length&&Array.from({length:16},(_,i)=><tr key={"loading-"+i} aria-hidden="true">
           <td className={styles.selectCell}/><td>{'\u00a0'}</td>{order.map(({c})=><td key={c.name}>{'\u00a0'}</td>)}<td/>
         </tr>)}
-        {rows.map(({source,row},i)=><tr key={source.id+":"+i} data-selected={selected.includes(i)}>
-          <td className={styles.selectCell}><input type="checkbox" disabled={!selectable} aria-label={"Select row "+(i+1)+" from "+source.name} checked={selected.includes(i)} onChange={e=>select(e.target.checked?[...selected,i]:selected.filter(n=>n!==i))}/></td>
+        {rows.map(({source,row},i)=><tr key={native?ids[i]:source.id+":"+i} data-selected={selected.includes(ids[i])}>
+          <td className={styles.selectCell}><input type="checkbox" disabled={!selectable} aria-label={"Select row "+(i+1)+" from "+source.name} checked={selected.includes(ids[i])} onChange={e=>select(e.target.checked?[...selected,ids[i]]:selected.filter(n=>n!==ids[i]))}/></td>
           <td className={styles.source}><DatabaseProviderIcon adapter={source.adapter} size={14}/>{source.name}</td>{order.map(({c,i:j})=><td key={c.name} onDoubleClick={e=>{if(row&&rows[i].token&&!c.primary&&!c.sensitive&&group.schema==="public")setCell({index:i,field:j,rect:e.currentTarget.getBoundingClientRect()})}} className={frozen===c.name?styles.frozen:undefined} title={row[j]??undefined}>{row[j]===null?<em>NULL</em>:row[j]}</td>)}
           <td/>
         </tr>)}

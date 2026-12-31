@@ -4,6 +4,7 @@ import { ViewTransition, useState } from "react";
 import CountUp from "./count-up";
 import { Check } from "@phosphor-icons/react";
 import { useSiteActions } from "@/components/site/site-shell";
+import { computeQuote, computeRates, dollars } from "@/lib/clusters/compute-pricing";
 import { business, comparison, developer, enterprise, pro, type Billing, type BusinessTier } from "@/lib/pricing/plans";
 import styles from "./pricing-page.module.css";
 
@@ -21,6 +22,7 @@ export default function PricingPage({ onboarding = false, onStartFree, pending =
   const [billing, setBilling] = useState<Billing>("monthly");
   const [tier, setTier] = useState<BusinessTier>("basic");
   const { open } = useSiteActions();
+  const example = computeQuote(pro.name, computeRates.shared_micro.id, [], billing);
 
   return (
     <main className={`main-container ${styles.page} ${onboarding ? styles.onboarding : ""}`}>
@@ -28,7 +30,7 @@ export default function PricingPage({ onboarding = false, onStartFree, pending =
         <ViewTransition name="auth-form" default="none" share={{ "site-navigation": "site-heading-morph", default: "none" }} enter={{ "site-navigation": "site-heading-morph", default: "none" }} exit={{ "site-navigation": "site-heading-morph", default: "none" }}>
         <div>
           <h1>Predictable control plane pricing</h1>
-          <p>Connect your own AWS RDS, Neon, Supabase, or MongoDB Atlas instances. Pay Pollybase for orchestration. Your database provider bills you separately for storage.</p>
+          <p>Connect your own AWS RDS, Neon, Supabase, or MongoDB Atlas instances. Every plan includes a shared gateway. Additional compute is optional. Your database provider bills you separately for storage.</p>
         </div>
         </ViewTransition>
         <div className={styles.toggle} role="group" aria-label="Billing interval">
@@ -60,12 +62,19 @@ export default function PricingPage({ onboarding = false, onStartFree, pending =
             </div>
             <button type="button" className={`button ${index === 1 ? "button-primary" : ""}`} disabled={onboarding && pending} onClick={() => onboarding ? index === 0 ? onStartFree?.(billing) : open("sales", { plan: plan.name, billing }) : plan.price ? open("start", { plan: plan.name, billing }) : open("sales")}>{onboarding && pending && index === 0 ? "Preparing your workspace…" : plan.action}</button>
             <ul>
+              <li><Check size={15} aria-hidden="true" />{plan.computeCredit === null ? "Custom compute terms" : plan.computeCredit === 0 ? "Starter Edge included" : plan.name === "Pro" ? "Enhanced shared gateway included" : "Priority shared gateway included"}</li>
+              {!!plan.computeCredit && <li><Check size={15} aria-hidden="true" />{"$"}{plan.computeCredit} monthly credit toward optional compute quotes</li>}
               {plan.features.map((feature) => <li key={feature}><Check size={15} aria-hidden="true" />{feature}</li>)}
             </ul>
           </article>
         ))}
       </section>
 
+      {!onboarding && example && <p className={styles.onboardingNote}>
+        With optional Shared Micro, Pro is estimated at <strong>{dollars(example.total)} per month</strong>
+        {" "}({dollars(example.subscription)} subscription + {dollars(example.compute)} pooled compute − {dollars(example.credit)} account credit).
+        {billing === "annual" && " The subscription is billed annually."} Compute upgrades require a confirmed quote.
+      </p>}
       {onboarding ? <p id="onboarding-plan-note" className={styles.onboardingNote}>Start free with Developer, or contact us about a paid plan.</p> : <section id="compare-capabilities" aria-labelledby="comparison-title">
         <div className={styles.comparisonHeader}>
           <h2 id="comparison-title">Compare capabilities</h2>

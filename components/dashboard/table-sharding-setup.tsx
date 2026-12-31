@@ -1,4 +1,5 @@
 "use client";
+import { estimateTransfer, type TransferCapacity } from "@/lib/clusters/transfer-estimate";
 import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
@@ -20,7 +21,7 @@ function CompatibilityBadge({status,label}:{status:string;label:string}){
  </span>
 }
 
-type Table={schema:string;name:string;oid:number;key:string;columns:string[];generatedColumns?:string[];blockers:string[];related?:boolean;family?:number[];linkedTableCount?:number;resume?:{group:string;nodes:string[];copies:number;online?:boolean}};
+type Table={estimatedRows?:number;estimatedBytes?:number;schema:string;name:string;oid:number;key:string;columns:string[];generatedColumns?:string[];blockers:string[];related?:boolean;family?:number[];linkedTableCount?:number;resume?:{group:string;nodes:string[];copies:number;online?:boolean}};
 export type EnrolledShardTable={id:string;table:null|{schema:string;table:string;key:string;colocation?:{group:string}};copies:number;generation:number;movingBuckets:number;retiredBuckets:number;repairingRecords:number;importState?:string;groupState?:string};
 export type ShardedTableAllowance={plan:string;limit:number;used:number;remaining:number};
 
@@ -52,6 +53,7 @@ export default function TableShardingSetup({locked=false,tableAllowance,clusterI
  const copiesHelp=useId();
  const inspection=useRef<AbortController|null>(null);
  useEffect(()=>()=>{inspection.current?.abort();},[clusterId]);
+ const [capacity,setCapacity]=useState<TransferCapacity|null>(null);
  const [source,setSource]=useState(''),[tables,setTables]=useState<Table[]>([]),[selected,setSelected]=useState(''),[copies,setCopies]=useState(1),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
  const [notice,setNotice]=useState<{message:string;sequence:number;action?:NoticeAction}>({message:'',sequence:0});
  function setError(message:string,action?:NoticeAction){setNotice(previous=>({message,action,sequence:previous.sequence+1}));}
@@ -67,8 +69,10 @@ export default function TableShardingSetup({locked=false,tableAllowance,clusterI
  const familyAllowed=strategy==='hash'&&!collectionId;
  const family=tables.find(item=>item.related&&chosenTables.includes(String(item.oid)));
  const resume=family?.resume;
+ const [maintenanceMinutes,setMaintenanceMinutes]=useState('60');
  const [initialization,setInitialization]=useState<'online'|'snapshot'>('online');
  const online=resume?!!resume.online:initialization==='online';
+ const sizing=capacity?estimateTransfer(tables.filter(item=>chosenTables.includes(String(item.oid))),capacity,copies):null;
  const unsupportedOnline=!existing&&online&&tables.some(item=>chosenTables.includes(String(item.oid))&&
   (item.schema!=='public'||!/^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/.test(item.name)));
  const matchesOwners=(transfer:NonNullable<Table['resume']>)=>transfer.nodes.length===nodes.length&&nodes.every(node=>transfer.nodes.includes(node.id));
@@ -144,14 +148,14 @@ export default function TableShardingSetup({locked=false,tableAllowance,clusterI
  const waiting=!!latestEnrolled&&(!!latestEnrolled.movingBuckets||!!latestEnrolled.retiredBuckets||!!latestEnrolled.repairingRecords||!!latestEnrolled.importState&&latestEnrolled.importState!=='succeeded'||!!latestEnrolled.groupState&&latestEnrolled.groupState!=='active');
  async function inspect(database:string,restore?:Table){
   inspection.current?.abort();const controller=new AbortController();inspection.current=controller;
-  setSource(database);setTables([]);setSelected('');setChosenTables([]);setStarted(0);setRoutingColumn('');setError('');setLoading(!!database);
+  setSource(database);setTables([]);setCapacity(null);setSelected('');setChosenTables([]);setStarted(0);setRoutingColumn('');setError('');setLoading(!!database);
   if(!database)return;
   try{
    const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding/sources?sourceId=${encodeURIComponent(database)}&relational=1${nodes.map(node=>"&member="+encodeURIComponent(node.id)).join("")}`,{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
    const data=await response.json();
    if(!response.ok)throw Error(data.error||'Could not inspect tables.');
    if(controller.signal.aborted)return;
-   setTables(data.tables);
+   setTables(data.tables);setCapacity(data.capacity??null);
    if(restore){
     // PostgreSQL object IDs are local to a database. Recheck the table by name.
     const match:Table|undefined=data.tables.find((item:Table)=>item.schema===restore.schema&&item.name===restore.name&&item.key===restore.key);
@@ -172,7 +176,7 @@ export default function TableShardingSetup({locked=false,tableAllowance,clusterI
    if(family&&!existing){
     const selected=tables.filter(item=>chosenTables.includes(String(item.oid)));
     if(!familyAllowed||selected.length!==family.family?.length||selected.some(item=>!family.family!.includes(item.oid)))throw Error('Choose the complete related family by itself. Every table uses one account slot.');
-    const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding/groups`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policyId,resumeGroup:resume?.group,sourceId:source,nodes:nodes.map(node=>node.id),copies,confirmMaintenance:!online,confirmOnline:online,tables:selected.map(table=>({schema:table.schema,table:table.name}))}),signal:AbortSignal.timeout(25000)});
+    const response=await dashboardFetch(`/api/clusters/${clusterId}/sharding/groups`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policyId,resumeGroup:resume?.group,sourceId:source,nodes:nodes.map(node=>node.id),copies,maintenanceWindowMinutes:online||resume?undefined:Number(maintenanceMinutes),confirmMaintenance:!online,confirmOnline:online,tables:selected.map(table=>({schema:table.schema,table:table.name}))}),signal:AbortSignal.timeout(25000)});
     const data=await response.json();if(!response.ok)throw Error(data.error||'Could not start related-table migration.');
     setStarted(selected.length);dialog.current?.close();onConfigured();return;
    }
@@ -182,7 +186,7 @@ export default function TableShardingSetup({locked=false,tableAllowance,clusterI
    let url=`/api/clusters/${clusterId}/sharding`,method='POST',body:unknown;
    if(existing&&enrolled){url+=`/${enrolled.id}/members`;method='PUT';body={nodes:nodes.map(node=>node.id),copies,generation:enrolled.generation};}
    else if(table){
-    const input={source:{sourceId:source,schema:table.schema,table:table.name,key:table.key,...(chooseRoutingColumn?{shardKey:routingColumn}:{}),mode:initialization,relational:true,confirmOnline:online,confirmMaintenance:!online}};
+    const input={source:{sourceId:source,schema:table.schema,table:table.name,key:table.key,...(chooseRoutingColumn?{shardKey:routingColumn}:{}),mode:initialization,relational:true,confirmOnline:online,maintenanceWindowMinutes:online||resume?undefined:Number(maintenanceMinutes),confirmMaintenance:!online}};
     if(collectionId){url+=`/${collectionId}/table`;body={...input,copies};}
     else body={...input,policyId,name:(policyName.replace(/[^a-zA-Z0-9 _-]/g,'').replace(/^[^a-zA-Z0-9]+/,'').trim()+' '+table.name).slice(0,53)+' '+crypto.randomUUID().slice(0,8),nodes:nodes.map(node=>node.id),copies};
    }
@@ -236,10 +240,24 @@ export default function TableShardingSetup({locked=false,tableAllowance,clusterI
     : copies===2
     ? 'Each row is stored on two different databases: a primary and one mirror. This adds redundancy and uses approximately twice the row storage.'
     : 'Each row is stored on three different databases: a primary and two mirrors. This adds more redundancy and uses approximately three times the row storage.'}</p>
+   {!existing&&!resume&&capacity&&sizing&&<div className={ui.formNote} role="status">
+    <strong>Copy estimate · {capacity.plan} · {capacity.tier.replaceAll('_',' ')}</strong>
+    {capacity.paused ? <p>Regional transfers are paused. Wait for fresh capacity readings.</p> : <>
+     <p>Current limit of {capacity.rowsPerSecond.toLocaleString()} rows/s and {(capacity.bytesPerSecond/1048576).toLocaleString(undefined,{maximumFractionDigits:3})} MiB/s across copies.</p>
+     {sizing.seconds!=null ? <p>About {sizing.rows?.toLocaleString()} rows. Allow at least {Math.ceil(sizing.seconds/60).toLocaleString()} min for copying at these limits.</p> :
+      <p>PostgreSQL statistics are incomplete. A copy time estimate is unavailable.</p>}
+    </>}
+    {sizing.retained!=null&&<p>Rough storage estimate of {(sizing.retained/1048576).toLocaleString(undefined,{maximumFractionDigits:1})} MiB for the original, destination rows and history. Check free space on each owner, including indexes, WAL and backups.</p>}
+    <p>Based on catalog statistics. Shared load, uneven placement, changes, verification and the final switch can add time.</p>
+   </div>}
    {!existing&&!resume&&<label>Initialization<RoundedSelect value={initialization} disabled={busy||!!started} onChange={event=>setInitialization(event.target.value==='snapshot'?'snapshot':'online')}>
     <option value="online">Live · keep using the source</option>
     <option value="snapshot">Maintenance · pause writes</option>
    </RoundedSelect></label>}
+   {!existing&&!resume&&!online&&<>
+    <label>Maintenance window in minutes<input required type="number" min={1} max={10080} step={1} value={maintenanceMinutes} disabled={busy||!!started} onChange={event=>setMaintenanceMinutes(event.target.value)} /></label>
+    <p className={ui.formNote}>Each independent table gets this window. Related tables share one window. Pollybase reserves half the time for verification and recovery when checking capacity. Writes can remain paused beyond the estimate if the copy stalls. Choose online initialization to keep accepting writes.</p>
+   </>}
    {unsupportedOnline&&<p role="alert" className={styles.error}>Online initialization requires public tables with names supported by the Table API. Choose Maintenance to continue with this selection.</p>}
    {resume?<div className={ui.formNote}><strong>Resume the stopped migration</strong><p>This policy will resume the saved {online?'online':'maintenance'} migration from its last checkpoint. The original copy count stays in place. Each table uses one account slot. The deleted policy stays stopped.</p></div>:<div className={ui.formNote}><strong>{existing?'Initialize the updated connections':online?'Online initialization':'Maintenance migration'}</strong><p>{existing?enrolled?.table?.colocation?'This updates the entire related family. Gateway access pauses while parents and children are copied, verified, and switched together. Existing API endpoints are preserved.':'The selected table stays available while its rows are copied and verified on the new shard owners. Existing data and its API endpoint are preserved.':online?'Keep using the Table API. While Pollybase copies rows, the original table serves reads and writes. Open the source in Explorer for the full table or preview private copies on each shard. Pollybase applies new changes and switches automatically after verification. Requests may briefly wait or time out. After activation, use the table name without a database ID.':'Starting freezes source writes while rows are copied and verified. Original tables are kept as backups. After activation, send application reads and writes through Pollybase.'}</p>{!existing&&<p>Pollybase creates missing destination tables. For a previously sharded table, Pollybase reuses compatible placement and checks every row. Adding a database can move some rows. Existing rows must match the source by primary key and value. Conflicting or extra rows stop setup. Original tables are kept as backups.</p>}</div>}</>}
    {waiting&&<p role="status" className={ui.formNote}>This table is finishing migration, recovery, or old-copy cleanup. Wait for completion, or choose another source table.</p>}

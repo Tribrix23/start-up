@@ -34,7 +34,7 @@ require('@next/env').loadEnvConfig(process.cwd(),true);
   assert.equal((await call({poolMaxConnections:4})).status,200);
   assert.equal((await call()).data.infrastructure.poolMaxConnections,4);
   assert.equal((await call({poolMaxConnections:11})).status,400);
-  for(const tier of ['shared_micro','shared_small','dedicated_standard','dedicated_plus','enterprise_scale','custom']){
+  for(const tier of ['shared_micro','shared_small','shared_medium','dedicated_standard','dedicated_plus','enterprise_scale','custom']){
    const eligible=(await call()).data.infrastructure.eligibleComputeTiers.includes(tier);
    assert.equal((await call({requestedInfrastructureTier:tier})).status,eligible?200:403);
    if(eligible)assert.equal((await call()).data.infrastructure.requestedTier,tier);
