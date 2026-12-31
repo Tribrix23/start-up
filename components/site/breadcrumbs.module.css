@@ -1,0 +1,15 @@
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 9px;
+  color: var(--muted, #626578);
+  font-size: 13px;
+  line-height: 1.55;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trail > * + *::before { content: "/"; margin-right: 9px; color: var(--muted, #626578); }
+.trail a:hover { color: var(--accent, #5944ed); text-decoration: underline; }
+.trail span { color: var(--ink, var(--foreground, #17182c)); }
+@media (max-width: 520px) { .trail { font-size: 12px; } }

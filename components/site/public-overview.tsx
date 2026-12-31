@@ -1,9 +1,11 @@
+import Breadcrumbs from "./breadcrumbs";
 import Link from "next/link";
 import { ViewTransition, type ReactNode } from "react";
 import PageTransition from "./page-transition";
 import styles from "./public-overview.module.css";
 
 type OverviewProps = {
+  path: string;
   category: "Platform" | "Build";
   name: string;
   title: string;
@@ -20,7 +22,7 @@ type OverviewProps = {
 
 export default function PublicOverview(props: OverviewProps) {
   return <PageTransition><main className={styles.page}>
-    <div className={styles.breadcrumb}><Link href="/">Pollybase</Link><span aria-hidden="true">/</span><span>{props.category}</span><span aria-hidden="true">/</span><span aria-current="page">{props.name}</span></div>
+    <Breadcrumbs path={props.path} title={props.name} />
     <section className={styles.hero} aria-labelledby="overview-title">
       <ViewTransition name="auth-form" default="none" share={{ "site-navigation": "site-heading-morph", default: "none" }} enter={{ "site-navigation": "site-heading-morph", default: "none" }} exit={{ "site-navigation": "site-heading-morph", default: "none" }}><div className={styles.heroCopy}><p className={styles.eyebrow}>{props.category} · {props.name}</p><h1 id="overview-title">{props.title}<span>{props.emphasis}</span></h1><p className={styles.description}>{props.description}</p></div></ViewTransition>
       <aside className={styles.summary} aria-label={`${props.name} capabilities`}><span className={styles.summaryLabel}>With Pollybase</span><ul>{props.points.map(point => <li key={point}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>{point}</li>)}</ul></aside>

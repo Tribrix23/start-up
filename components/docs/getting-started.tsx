@@ -1,3 +1,5 @@
+import Breadcrumbs from "@/components/site/breadcrumbs";
+import { guideNavigation } from "@/lib/docs/related";
 import { sections as documentation } from "@/lib/docs/sidebar";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -38,10 +40,11 @@ const pages = documentation.flatMap(({ items }) => items);
 export function GuidePage({ page, illustration, sections }: Props & { page: (typeof pages)[number] }) {
   const guide = Object.entries(guides).find(([, data]) => data.href === page.href)?.[0];
   const topId = guide ? "getting-started" : "overview";
-  const showAll = !guide || guide === "overview";
+  const title = guide === "overview" ? "Getting started" : page.title;
   const position = pages.findIndex((entry) => entry.href === page.href);
   const previous = pages[position - 1] ?? { href: "/docs", title: "All docs" };
   const next = pages[position + 1] ?? { href: "/docs#guides", title: "Core guides" };
+  const navigation = guideNavigation(page.href, previous.href, next.href);
   return (
     <PageTransition>
       <ReaderLayout
@@ -54,12 +57,11 @@ export function GuidePage({ page, illustration, sections }: Props & { page: (typ
         <article className={s.article} id={topId} data-guide={guide ?? page.href.split("/").pop()}>
           <header>
             <div className={s.toolbar}>
-              <Link href={showAll ? "/docs" : guides.overview.href} transitionTypes={["site-navigation"]}>
-                <ArrowLeft size={15} /> {showAll ? "All docs" : "Getting started"}
-              </Link>
+              <Breadcrumbs path={page.href} title={title}
+                article={{ description: page.description, section: navigation.section }} />
               <CopyButton />
             </div>
-            <h1>{guide === "overview" ? "Getting started" : page.title}</h1>
+            <h1>{title}</h1>
             <p className={s.lead}>{page.description}</p>
           </header>
           {illustration}
@@ -76,6 +78,15 @@ export function GuidePage({ page, illustration, sections }: Props & { page: (typ
               {body}
             </section>
           ))}
+          <nav className={s.related} aria-label="Related guides">
+            <strong>Related guides</strong>
+            {navigation.related.map(item => (
+              <Link key={item.href} href={item.href} prefetch={false}>
+                <span>{item.title}<ArrowRight size={14} aria-hidden /></span>
+                <small>{item.description}</small>
+              </Link>
+            ))}
+          </nav>
           <footer>
             <Link href={previous.href}>
               <ArrowLeft size={16} />

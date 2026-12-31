@@ -21,19 +21,19 @@ export default function Page() {
               </p>
               <ul>
                 <li>
-                  <strong>Sharding</strong> distributes rows across databases. Use it when you want
+                  <Link href="/docs/scaling-and-reliability/sharding">Sharding</Link> distributes rows across databases. Use it when you want
                   different databases to own different parts of a table.
                 </li>
                 <li>
-                  <strong>Replication</strong> keeps a copy on a target. Use it when another workload needs
+                  <Link href="/docs/scaling-and-reliability/replication">Replication</Link> keeps a copy on a target. Use it when another workload needs
                   to read the same table.
                 </li>
                 <li>
-                  <strong>Routing</strong> controls where eligible requests go. Use it to choose among
+                  <Link href="/docs/scaling-and-reliability/routing">Routing</Link> controls where eligible requests go. Use it to choose among
                   destinations that can already serve the data.
                 </li>
                 <li>
-                  <strong>Resilience</strong> helps you review fallback and promotion options when a source
+                  <Link href="/docs/scaling-and-reliability/resilience">Resilience</Link> helps you review fallback and promotion options when a source
                   has problems.
                 </li>
               </ul>
@@ -123,6 +123,27 @@ export default function Page() {
                 available destination when eligible. Promotion changes which database serves as the source.
                 A resilience link records intent. To promote a table, review the destination in{" "}
                 <strong>Policies → Resilience</strong> and confirm the table explicitly.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: "catalog",
+          title: "Choose a policy for a store catalog",
+          body: (
+            <>
+              <p>
+                Imagine a catalog with 6,000 products. A reporting job needs every product, while
+                the checkout must see price changes immediately. Replicate the catalog for reporting
+                and keep checkout reads on the source. Sharding the catalog by product ID would split
+                the rows and leave a report that reads just one shard incomplete.
+              </p>
+              <p>
+                For an isolated <Link href="/docs/core-concepts/pollydb">PollyDB partition</Link>,
+                first check the table size. Snapshot replication has two limits per table, 10,000 rows
+                and 8 MiB of PostgreSQL COPY data. A 6,000-row catalog with 9 MiB of data exceeds the
+                second limit. A snapshot can also miss changes made since capture. Routing and
+                Resilience links require external connections.
               </p>
             </>
           ),

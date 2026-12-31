@@ -1,3 +1,4 @@
+import { idleMinutes } from "./idle-policy.ts";
 import "server-only";
 import { database } from "../db.ts";
 
@@ -112,6 +113,8 @@ ALTER TABLE pollybase_sessions ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL 
 ALTER TABLE pollybase_users ADD COLUMN IF NOT EXISTS workspace_tour_seen boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS pollybase_account_preferences(user_id uuid PRIMARY KEY REFERENCES pollybase_users(id) ON DELETE CASCADE, settings jsonb NOT NULL DEFAULT '{}',updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS pollybase_login_events(id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES pollybase_users(id) ON DELETE CASCADE,metadata jsonb NOT NULL DEFAULT '{}',created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE pollybase_login_events ADD COLUMN IF NOT EXISTS device_hash text;
+CREATE INDEX IF NOT EXISTS pollybase_known_device_idx ON pollybase_login_events(user_id,device_hash,created_at DESC);
 CREATE INDEX IF NOT EXISTS pollybase_login_events_user_date_idx ON pollybase_login_events(user_id,created_at DESC);
 
 CREATE TABLE IF NOT EXISTS pollybase_mfa(user_id uuid PRIMARY KEY REFERENCES pollybase_users(id) ON DELETE CASCADE,secret text, pending_secret text,pending_until timestamptz,enabled boolean NOT NULL DEFAULT false,last_step bigint NOT NULL DEFAULT -1,require_destructive boolean NOT NULL DEFAULT false);
@@ -172,6 +175,10 @@ END LOOP;END;$$;
 
 let schema: Promise<unknown> | undefined;
 export async function ensureAuthSchema() {
-  schema ??= database().query(authSchemaSql).catch(error => { schema = undefined; throw error; });
+  schema ??= database().query(authSchemaSql).then(async () => {
+    // Shorten legacy persistent sessions on rollout or after reducing the idle limit.
+    await database().query(`UPDATE pollybase_sessions SET expires_at=last_seen_at+$1*interval '1 minute'
+      WHERE expires_at>now() AND expires_at>last_seen_at+$1*interval '1 minute'`, [idleMinutes]);
+  }).catch(error => { schema = undefined; throw error; });
   await schema;
 }

@@ -1,10 +1,11 @@
+import { checkCompromisedPassword } from "./compromised.ts";
 import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
 import { database } from "../db.ts";
 import { ensureAuthSchema } from "./schema.ts";
 import { tokenHash } from "./sessions.ts";
 import { hashPassword } from "./passwords.ts";
-import { meetsPasswordPolicy } from "./password-policy.ts";
+import { meetsPasswordPolicy, passwordHint } from "./password-policy.ts";
 import { VerificationError } from "./errors.ts";
 import { reserveEmailSend } from "./email-rate-limit.ts";
 import { EmailDeliveryError, sendVerificationEmail } from "../email/brevo.ts";
@@ -46,7 +47,7 @@ export async function issuePasswordReset(email: string) {
 
 export async function completePasswordReset(token: string, code: string, password: string) {
   if (!/^[a-f0-9]{64}$/.test(token) || !/^\d{6}$/.test(code)) throw new VerificationError("Enter the six-digit reset code.");
-  if (!meetsPasswordPolicy(password)) throw new VerificationError("Use at least 8 characters with Good password strength or higher.");
+  if (!meetsPasswordPolicy(password)) throw new VerificationError(passwordHint);
   await ensureAuthSchema();
   const client = await database().connect();
   let inTransaction = false;
@@ -63,6 +64,7 @@ export async function completePasswordReset(token: string, code: string, passwor
       await client.query("COMMIT"); inTransaction = false;
       throw new VerificationError("That reset code is incorrect, expired, or has reached its attempt limit. Request a new code if needed.");
     }
+    await checkCompromisedPassword(password);
     await client.query("UPDATE pollybase_users SET password_hash = $2 WHERE id = $1", [userId, await hashPassword(password)]);
     await client.query("UPDATE pollybase_password_resets SET consumed_at = now() WHERE user_id = $1 AND consumed_at IS NULL", [userId]);
     await client.query("DELETE FROM pollybase_sessions WHERE user_id = $1", [userId]);

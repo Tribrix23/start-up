@@ -4,6 +4,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {TOTP,Secret} from 'otpauth';
 import {database} from '../db.ts';
 import {ensureAuthSchema} from './schema.ts';
+import {verifyEmailFactor} from './email-factor.ts';
 import {tokenHash} from './sessions.ts';
 import {VerificationError} from './errors.ts';
 let keyPromise:Promise<Buffer>|undefined;
@@ -22,9 +23,69 @@ export const securityCookie='pollybase_security';
 export const securityCookieOptions={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict' as const,path:'/api/auth/security',maxAge:300};
 export async function challenge(user:string,purpose:string,sessionHash?:string,value?:string){const token=randomBytes(32).toString('hex');await database().query("DELETE FROM pollybase_security_challenges WHERE expires_at<now()");await database().query('INSERT INTO pollybase_security_challenges(id,user_id,purpose,session_hash,challenge) VALUES($1,$2,$3,$4,$5)',[tokenHash(token),user,purpose,sessionHash??null,value??null]);return token;}
 export async function takeChallenge(token:string|undefined,purpose:string){if(!token||!/^[a-f0-9]{64}$/.test(token))throw new VerificationError('Start verification again.',401);const row=(await database().query('UPDATE pollybase_security_challenges SET attempts=attempts+1 WHERE id=$1 AND purpose=$2 AND expires_at>now() AND attempts<5 RETURNING *',[tokenHash(token),purpose])).rows[0];if(!row)throw new VerificationError('Verification expired or attempt limit reached.',401);return row;}
-export async function markVerified(token:string){await database().query('UPDATE pollybase_sessions SET mfa_verified_at=now() WHERE token_hash=$1',[tokenHash(token)]);}
+const liveSession = `expires_at>now() AND created_at>now()-interval '720 hours'`;
+const freshProof = `mfa_verified_at>now()-interval '5 minutes' AND mfa_verified_at BETWEEN created_at AND now()`;
 
-export async function requireRecentFactor(user:string,token:string){if(!await factorRequired(user))return;const r=await database().query("SELECT 1 FROM pollybase_sessions WHERE token_hash=$1 AND user_id=$2 AND mfa_verified_at>now()-interval '5 minutes'",[tokenHash(token),user]);if(!r.rowCount)throw new VerificationError('Verify MFA below, or sign in again with your passkey, before changing security settings.',403);}
+export async function markVerified(token: string) {
+  const result = await database().query(`UPDATE pollybase_sessions SET mfa_verified_at=now()
+    WHERE token_hash=$1 AND ${liveSession}`, [tokenHash(token)]);
+  if (!result.rowCount) throw new VerificationError('Sign in again.', 401);
+}
+
+export async function requireRecentFactor(user: string, token: string, enrolling = false) {
+  const enabled = await factorRequired(user);
+  if (!enabled && !enrolling) return;
+  const proof = enabled ? freshProof : "created_at>now()-interval '5 minutes'";
+  const result = await database().query(`SELECT 1 FROM pollybase_sessions
+    WHERE token_hash=$1 AND user_id=$2 AND ${liveSession} AND ${proof}`, [tokenHash(token), user]);
+  if (!result.rowCount) throw new VerificationError(enabled
+    ? 'Verify MFA in Account Security before changing security settings.'
+    : 'Sign in again and set up your first MFA method within five minutes.', 403);
+}
+
+type Removal = { method: 'email', cookie: string | undefined, code: string }
+  | { method: 'authenticator' } | { method: 'passkey', id: string };
+
+// The route verifies the current password for each of these actions.
+export async function removeFactor(user: string, token: string, removal: Removal) {
+  const hash = tokenHash(token);
+  if (removal.method === 'email' && !await verifyEmailFactor(user, hash, 'disable', removal.cookie, removal.code)) {
+    throw new VerificationError('Incorrect or expired email code. Request a new code to disable email MFA.');
+  }
+  const client = await database().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT id FROM pollybase_users WHERE id=$1 FOR UPDATE', [user]);
+    const active = await client.query(`SELECT 1 FROM pollybase_sessions
+      WHERE user_id=$1 AND token_hash=$2 AND ${liveSession}
+      AND ($3::boolean OR (${freshProof})) FOR UPDATE`, [user, hash, removal.method === 'email']);
+    if (!active.rowCount) throw new VerificationError('Verify MFA again in this session.', 403);
+    const changed = removal.method === 'email'
+      ? await client.query('UPDATE pollybase_mfa SET email_enabled=false WHERE user_id=$1 AND email_enabled', [user])
+      : removal.method === 'passkey'
+      ? await client.query('DELETE FROM pollybase_passkeys WHERE user_id=$1 AND id=$2', [user, removal.id])
+      : await client.query('UPDATE pollybase_mfa SET enabled=false,secret=NULL WHERE user_id=$1 AND enabled', [user]);
+    if (!changed.rowCount) throw new VerificationError('This MFA method is no longer registered.', 409);
+    await client.query('UPDATE pollybase_mfa SET pending_secret=NULL,pending_until=NULL WHERE user_id=$1', [user]);
+    await client.query('DELETE FROM pollybase_sessions WHERE user_id=$1 AND token_hash<>$2', [user, hash]);
+    await client.query('UPDATE pollybase_sessions SET mfa_verified_at=NULL WHERE token_hash=$1', [hash]);
+    await client.query('DELETE FROM pollybase_security_challenges WHERE user_id=$1', [user]);
+    await client.query('DELETE FROM pollybase_mfa_email_codes WHERE user_id=$1', [user]);
+    const remaining = await client.query(`SELECT FROM pollybase_mfa WHERE user_id=$1 AND (enabled OR email_enabled)
+      UNION ALL SELECT FROM pollybase_passkeys WHERE user_id=$1`, [user]);
+    if (!remaining.rowCount) {
+      await client.query('DELETE FROM pollybase_recovery_codes WHERE user_id=$1', [user]);
+      await client.query('UPDATE pollybase_mfa SET require_destructive=false WHERE user_id=$1', [user]);
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function securityLimit(user:string){const r=await database().query(`INSERT INTO pollybase_login_limits(id,window_started,attempts) VALUES($1,now(),1) ON CONFLICT(id) DO UPDATE SET attempts=CASE WHEN pollybase_login_limits.window_started<now()-interval '15 minutes' THEN 1 ELSE pollybase_login_limits.attempts+1 END,window_started=CASE WHEN pollybase_login_limits.window_started<now()-interval '15 minutes' THEN now() ELSE pollybase_login_limits.window_started END WHERE pollybase_login_limits.attempts<20 OR pollybase_login_limits.window_started<now()-interval '15 minutes' RETURNING id`,['mfa:'+user]);if(!r.rowCount)throw new VerificationError('Too many security attempts. Try again in 15 minutes.',429,900);}
 
 export async function configuredFactors(user:string){

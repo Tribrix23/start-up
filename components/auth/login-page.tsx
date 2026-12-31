@@ -12,7 +12,7 @@ import EmailVerification from "./email-verification";
 import LegalPanel, { type LegalDocument } from "./legal-panel";
 import Brand from "@/components/brand/polybase-brand";
 import { useSiteActions } from "@/components/site/site-shell";
-import { meetsPasswordPolicy, minimumPasswordLength, passwordStrength, passwordStrengthLabels } from "@/lib/auth/password-policy";
+import { meetsPasswordPolicy, minimumPasswordLength, passwordHint, passwordPlaceholder, passwordStrength, passwordStrengthLabels } from "@/lib/auth/password-policy";
 import { readAuthResponse } from "@/lib/auth/client-response";
 import styles from "./login-page.module.css";
 
@@ -77,7 +77,7 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
     setPassword(passwordValue);
     setConfirmation(confirmationValue);
     if (register && passwordInput.current) {
-      passwordInput.current.setCustomValidity(passwordValue && !meetsPasswordPolicy(passwordValue) ? "Use at least 8 characters and reach Good password strength or higher." : "");
+      passwordInput.current.setCustomValidity(passwordValue && !meetsPasswordPolicy(passwordValue) ? passwordHint : "");
     }
     if (register && confirmationInput) {
       confirmationInput.setCustomValidity(confirmationValue && confirmationValue !== passwordValue ? "Passwords do not match." : "");
@@ -175,20 +175,20 @@ export default function LoginPage({ register = false,returnTo,githubFactor,initi
             <>
               <div className={styles.passwordLabel}><label htmlFor="login-password">Password</label>{!register && <Link href="/authenticate/forgot-password">Forgot password?</Link>}</div>
               <div className={styles.password}>
-                <input ref={passwordInput} id="login-password" name="password" type={visible ? "text" : "password"} autoComplete={register ? "new-password" : "current-password"} placeholder={register ? "Minimum 8 characters" : "Enter your password"} minLength={register ? minimumPasswordLength : undefined} maxLength={128} onInput={validatePasswords} aria-invalid={register && password ? !passwordAllowed : undefined} aria-describedby={register ? "register-password-strength" : undefined} required />
+                <input ref={passwordInput} id="login-password" name="password" type={visible ? "text" : "password"} autoComplete={register ? "new-password" : "current-password"} placeholder={register ? passwordPlaceholder : "Enter your password"} minLength={register ? minimumPasswordLength : undefined} maxLength={256} onInput={validatePasswords} aria-invalid={register && password ? !passwordAllowed : undefined} aria-describedby={register ? "register-password-strength" : undefined} required />
                 <button type="button" aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeSlash size={18} /> : <Eye size={18} />}</button>
               </div>
               {register && <div className={styles.passwordFeedback}>
                 <div className={styles.strengthMeter} role="meter" aria-label="Estimated password strength" aria-valuemin={0} aria-valuemax={4} aria-valuenow={strength} aria-valuetext={passwordStrengthLabels[strength] || "No password entered"} data-strength={strength}>
                   {[1, 2, 3, 4].map(level => <span key={level} data-active={level <= strength} />)}
                 </div>
-                <p id="register-password-strength" aria-live="polite">{password ? `Estimated strength: ${passwordStrengthLabels[strength]}. ` : ""}{passwordAllowed ? "Meets the minimum password requirements." : "Use at least 8 characters and reach Good strength. Add varied characters or use a longer password."}</p>
+                <p id="register-password-strength" aria-live="polite">{password ? `Estimated strength: ${passwordStrengthLabels[strength]}. ` : ""}{passwordAllowed ? "Meets the minimum password requirements." : passwordHint}</p>
               </div>}
             </>
             {register && <>
               <div className={styles.passwordLabel}><label htmlFor="register-confirm-password">Confirm password</label></div>
               <div className={styles.password}>
-                <input ref={confirmPasswordInput} id="register-confirm-password" name="confirmPassword" type={confirmVisible ? "text" : "password"} autoComplete="new-password" placeholder="Re-enter your password" minLength={minimumPasswordLength} maxLength={128} onInput={validatePasswords} aria-invalid={confirmation ? !passwordsMatch : undefined} aria-describedby="register-password-match" required />
+                <input ref={confirmPasswordInput} id="register-confirm-password" name="confirmPassword" type={confirmVisible ? "text" : "password"} autoComplete="new-password" placeholder="Re-enter your password" minLength={minimumPasswordLength} maxLength={256} onInput={validatePasswords} aria-invalid={confirmation ? !passwordsMatch : undefined} aria-describedby="register-password-match" required />
                 <button type="button" aria-label={confirmVisible ? "Hide confirm password" : "Show confirm password"} aria-pressed={confirmVisible} onClick={() => setConfirmVisible(!confirmVisible)}>{confirmVisible ? <EyeSlash size={18} /> : <Eye size={18} />}</button>
               </div>
               <p id="register-password-match" className={`${styles.matchFeedback} ${confirmation ? passwordsMatch ? styles.matchSuccess : styles.matchError : ""}`} aria-live="polite">{confirmation ? passwordsMatch ? "Passwords match." : "Passwords do not match." : "Re-enter your password to confirm."}</p>

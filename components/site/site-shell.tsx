@@ -1,5 +1,6 @@
 "use client";
 
+import SessionActivity from "./session-activity";
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -24,6 +25,7 @@ export function useSiteActions() {
 
 export default function SiteShell({ children, user }: { children: ReactNode; user: SiteUser | null }) {
   const pathname = usePathname();
+  const protectedPage = pathname === "/dashboard" || pathname.startsWith("/dashboard/") || pathname === "/onboarding" || pathname.startsWith("/onboarding/");
   const docsPage = pathname === "/docs" || pathname.startsWith("/docs/");
   const authPage = pathname === "/access-denied" || pathname === "/login" || pathname === "/register" || pathname.startsWith("/onboarding") || pathname.startsWith("/authenticate/") || pathname.startsWith("/dashboard/");
   const router = useRouter();
@@ -91,6 +93,7 @@ export default function SiteShell({ children, user }: { children: ReactNode; use
 
   return (
     <Actions.Provider value={{ open, user }}>
+      {(user || protectedPage) && <SessionActivity protectedPage={protectedPage} />}
       <NotificationSounds/>
       <SitePointer />
       {!authPage && <header className="site-header">

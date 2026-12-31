@@ -15,7 +15,7 @@ test("password hashes use individual salts and reject incorrect passwords", asyn
   assert.equal(await verifyPassword(password, "invalid-format"), false);
 });
 
-test("registration, 30-day sessions without idle expiry, onboarding foreign keys, login, expiry, and logout", { skip: !process.env.TEST_DATABASE_URL }, async t => {
+test("registration, idle and absolute session limits, onboarding foreign keys, login, expiry, and logout", { skip: !process.env.TEST_DATABASE_URL }, async t => {
   const admin = new Pool({ connectionString: process.env.TEST_DATABASE_URL, connectionTimeoutMillis: 5000 });
   const schema = `pollybase_test_${randomBytes(8).toString("hex")}`;
   assert.match(schema, /^pollybase_test_[a-f0-9]{16}$/);
@@ -26,13 +26,13 @@ test("registration, 30-day sessions without idle expiry, onboarding foreign keys
   process.env.BREVO_API_KEY = "mock-key-never-transmitted";
   process.env.BREVO_SENDER_EMAIL = "verified@example.com";
   const messages = [];
-  t.mock.method(globalThis, "fetch", async (_url, options) => { messages.push(JSON.parse(options.body)); return Response.json({ messageId: "mock" }); });
+  t.mock.method(globalThis, "fetch", async (_url, options) => { if (String(_url).startsWith("https://api.pwnedpasswords.com/range/")) return new Response("A".repeat(35)+":3"); messages.push(JSON.parse(options.body)); return Response.json({ messageId: "mock" }); });
 
   const { database } = await import("../lib/db.ts");
   const { issueVerification, confirmVerification } = await import("../lib/auth/email-verification.ts");
-  const { findSession, loginWithPassword, revokeSession, tokenHash, sessionCookieOptions, sessionLifetimeSeconds, userDestination } = await import("../lib/auth/sessions.ts");
+  const { recordActivity, findSession, loginWithPassword, revokeSession, tokenHash, sessionCookieOptions, sessionLifetimeSeconds, userDestination } = await import("../lib/auth/sessions.ts");
   const { saveOnboardingAnswer, selectDeveloperPlan } = await import("../lib/auth/onboarding.ts");
-  const password = "Synthetic-test-password-2026!";
+  const password = "Q5n!yR9swax5";
   try {
     await assert.rejects(issueVerification("Alex", "weak@example.com", { lastName: "Morgan", password: "weak" }));
     const challenge = await issueVerification("Alex", "alex@example.com", { lastName: "Morgan", password });
@@ -59,8 +59,11 @@ test("registration, 30-day sessions without idle expiry, onboarding foreign keys
     assert.equal(sessionCookieOptions.sameSite, "lax");
     const expiry = new Date(session.expiresAt).getTime() - Date.now();
     assert.ok(Math.abs(expiry - sessionLifetimeSeconds * 1000) < 10000);
+    assert.equal(await recordActivity(session.token), true);
     await database().query("UPDATE pollybase_sessions SET last_seen_at=now()-interval '14 days',created_at=now()-interval '20 days' WHERE token_hash=$1", [tokenHash(session.token)]);
-    assert.equal((await findSession(session.token))?.id, user.id);
+    assert.equal(await findSession(session.token), null);
+    assert.equal(await recordActivity(session.token), false);
+    await database().query("UPDATE pollybase_sessions SET last_seen_at=now() WHERE token_hash=$1", [tokenHash(session.token)]);
     await database().query("UPDATE pollybase_sessions SET created_at=now()-interval '31 days' WHERE token_hash=$1", [tokenHash(session.token)]);
     assert.equal(await findSession(session.token), null);
     await database().query("UPDATE pollybase_sessions SET created_at=now() WHERE token_hash=$1", [tokenHash(session.token)]);

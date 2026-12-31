@@ -44,7 +44,7 @@ export async function checkBrevoConfiguration() {
   return { authentication: "accepted", sender: "available", emailSent: false };
 }
 
-export async function sendVerificationEmail(firstName: string, email: string, code: string, purpose: "signup" | "password-reset" | "mfa" = "signup") {
+async function verifiedSender() {
   let senderEmail = process.env.BREVO_SENDER_EMAIL;
   if (!senderEmail) {
     const data = await brevo("senders") as { senders?: { email: string; active: boolean }[] };
@@ -52,6 +52,21 @@ export async function sendVerificationEmail(firstName: string, email: string, co
     if (active.length !== 1) throw new EmailDeliveryError("Set BREVO_SENDER_EMAIL to a verified sender address in Brevo.", true);
     senderEmail = active[0].email;
   }
+  return senderEmail;
+}
+
+export async function sendDeviceAlert(email: string, browser: string, os: string, time: Date) {
+  await brevo("smtp/email", {
+    sender: { email: await verifiedSender(), name: "Pollybase" },
+    to: [{ email }],
+    subject: "New sign-in to your Pollybase account",
+    textContent: `A browser we did not recognize signed in to your Pollybase account using ${browser} on ${os} at ${time.toUTCString()}.\n\nIf this was you, no action is needed. Private browsing or clearing cookies can trigger this alert. Otherwise, open Pollybase directly, sign out all devices in Account Security, change your password and review your MFA methods.`,
+    tags: ["security-alert"],
+  });
+}
+
+export async function sendVerificationEmail(firstName: string, email: string, code: string, purpose: "signup" | "password-reset" | "mfa" = "signup") {
+  const senderEmail = await verifiedSender();
   const content = createVerificationEmail({ firstName, email, code, purpose, expiresInMinutes: purpose === "mfa" ? 5 : 10 });
   await brevo("smtp/email", {
     sender: { email: senderEmail, name: "Pollybase" },

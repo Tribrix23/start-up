@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ClipboardEvent } from
 import Link from "next/link";
 import { CheckCircle, Eye, EyeSlash } from "@phosphor-icons/react";
 import Brand from "@/components/brand/polybase-brand";
-import { meetsPasswordPolicy, passwordStrength, passwordStrengthLabels } from "@/lib/auth/password-policy";
+import { meetsPasswordPolicy, minimumPasswordLength, passwordHint, passwordPlaceholder, passwordStrength, passwordStrengthLabels } from "@/lib/auth/password-policy";
 import styles from "./forgot-password-page.module.css";
 
 export default function ForgotPasswordPage() {
@@ -84,7 +84,7 @@ export default function ForgotPasswordPage() {
       confirmInput.current?.focus();
       return;
     }
-    if (!meetsPasswordPolicy(password)) { setError("Use at least 8 characters and Good password strength or higher."); return; }
+    if (!meetsPasswordPolicy(password)) { setError(passwordHint); return; }
     setBusy(true); setError("");
     try {
       const response = await fetch("/api/auth/password-reset/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: digits.join(""), password, confirmation }) });
@@ -146,10 +146,10 @@ export default function ForgotPasswordPage() {
               {["New password", "Confirm new password"].map((label, index) => <div className={styles.field} key={label}>
                 <label htmlFor={index === 0 ? "new-password" : "confirm-password"}>{label}</label>
                 <div className={styles.password}>
-                  <input id={index === 0 ? "new-password" : "confirm-password"} name={index === 0 ? "new-password" : undefined} ref={index === 1 ? confirmInput : undefined} value={index === 0 ? password : confirmation} disabled={busy} type={visible[index] ? "text" : "password"} autoComplete="new-password" placeholder="Minimum 8 characters" minLength={8} maxLength={128} required aria-describedby={index === 0 ? "password-help" : "password-match"} aria-invalid={index === 1 && confirmation ? password !== confirmation : undefined} onChange={event => { if (index === 0) setPassword(event.target.value); else setConfirmation(event.target.value); if (error) setError(""); }} />
+                  <input id={index === 0 ? "new-password" : "confirm-password"} name={index === 0 ? "new-password" : undefined} ref={index === 1 ? confirmInput : undefined} value={index === 0 ? password : confirmation} disabled={busy} type={visible[index] ? "text" : "password"} autoComplete="new-password" placeholder={passwordPlaceholder} minLength={minimumPasswordLength} maxLength={256} required aria-describedby={index === 0 ? "password-help" : "password-match"} aria-invalid={index === 1 && confirmation ? password !== confirmation : undefined} onChange={event => { if (index === 0) setPassword(event.target.value); else setConfirmation(event.target.value); if (error) setError(""); }} />
                   <button type="button" aria-label={`${visible[index] ? "Hide" : "Show"} ${label.toLowerCase()}`} aria-pressed={visible[index]} onClick={() => setVisible(current => current.map((value, position) => position === index ? !value : value))}>{visible[index] ? <EyeSlash size={18} /> : <Eye size={18} />}</button>
                 </div>
-                {index === 0 && <span id="password-help" className={styles.help} aria-live="polite">{password ? `Estimated strength: ${passwordStrengthLabels[passwordStrength(password)]}. ` : ""}Minimum 8 characters and Good strength.</span>}
+                {index === 0 && <span id="password-help" className={styles.help} aria-live="polite">{password ? `Estimated strength: ${passwordStrengthLabels[passwordStrength(password)]}. ` : ""}{passwordHint}</span>}
                 {index === 1 && <span id="password-match" className={styles.help} aria-live="polite">{confirmation ? password === confirmation ? "Passwords match." : "Passwords do not match." : "Re-enter your new password."}</span>}
               </div>)}
               <hr />

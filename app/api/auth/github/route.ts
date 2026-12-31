@@ -30,7 +30,7 @@ export async function POST(request:Request){
    if(!user||!token)throw new VerificationError('Sign in before connecting GitHub.',401);
    await securityLimit(user.id);
    const row=(await database().query('SELECT password_hash FROM pollybase_users WHERE id=$1',[user.id])).rows[0];
-   if(typeof body.password!=='string'||body.password.length>128||!await verifyPassword(body.password,row.password_hash))throw new VerificationError('Your current password is incorrect.',401);
+   if(typeof body.password!=='string'||body.password.length>256||!await verifyPassword(body.password,row.password_hash))throw new VerificationError('Your current password is incorrect.',401);
    try{await requireRecentFactor(user.id,token)}catch(error){
     if(error instanceof VerificationError&&error.status===403)return Response.json({mfaRequired:true,factors:await configuredFactors(user.id),error:'Verify your identity to continue to GitHub.'},{status:403,headers:{'Cache-Control':'no-store'}});
     throw error;
