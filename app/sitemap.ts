@@ -5,7 +5,7 @@ import { siteOrigin } from "@/lib/site-metadata";
 // Record substantive edits here, including shared changes to links or structured data.
 // Keep these dates independent of build time, filesystem mtimes and deployment tags.
 const edits: Record<string, string> = {
-  "/": "2026-12-30", // Organization and WebSite markup
+  "/": "2027-01-02", // Homepage introduction and brand icons
   "/pricing": "2026-12-30", // Canonical URL
   "/docs": "2026-12-31",
   "/product/pollydb": "2026-12-31",

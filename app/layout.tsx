@@ -25,8 +25,13 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
   title: "Pollybase — Manage and Scale Databases Across Providers",
   icons: {
-    icon: { url: "/icon.png", type: "image/png", sizes: "32x32" },
-    apple: "/pollybase-symbol-transparent.png",
+    icon: [
+      { url: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48 96x96 256x256" },
+      { url: "/icon.png", type: "image/png", sizes: "32x32" },
+      { url: "/favicon-48.png", type: "image/png", sizes: "48x48" },
+      { url: "/favicon-96.png", type: "image/png", sizes: "96x96" },
+    ],
+    apple: { url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
   },
   description: siteDescription,
 };

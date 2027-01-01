@@ -83,3 +83,37 @@ test("public pages identify Pollybase and canonicalize to their sitemap URLs", {
   const login = await get("/authenticate/login");
   assert.doesNotMatch(login, /rel="canonical"|type="application\/ld\+json"/);
 });
+
+test("homepage and pricing advertise accessible Pollybase icons", {
+  skip: !process.env.TEST_APP_URL,
+}, async () => {
+  const base = new URL(process.env.TEST_APP_URL);
+  assert.ok(["localhost", "127.0.0.1"].includes(base.hostname));
+  const icons = new Map([
+    ["/favicon.ico", 0], ["/icon.png", 32], ["/favicon-48.png", 48],
+    ["/favicon-96.png", 96], ["/apple-touch-icon.png", 180],
+  ]);
+  for (const path of ["/", "/pricing"]) {
+    const response = await fetch(new URL(path, base), { redirect: "error" });
+    assert.equal(response.status, 200);
+    const links = (await response.text()).match(/<link [^>]*>/g) ?? [];
+    for (const [url, size] of icons) {
+      const rel = size === 180 ? "apple-touch-icon" : "icon";
+      assert.ok(links.some(tag => tag.includes(`rel="${rel}"`) && tag.includes(`href="${url}"`)), url);
+    }
+  }
+  for (const [url, size] of icons) {
+    const response = await fetch(new URL(url, base), { redirect: "error" });
+    assert.equal(response.status, 200, url);
+    assert.match(response.headers.get("content-type") ?? "", /^image\//);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (size) {
+      assert.equal(bytes.readUInt32BE(16), size, url);
+      assert.equal(bytes.readUInt32BE(20), size, url);
+    } else {
+      assert.equal(bytes.readUInt16LE(2), 1);
+      const sizes = Array.from({ length: bytes.readUInt16LE(4) }, (_, i) => bytes[6 + 16 * i] || 256);
+      assert.deepEqual(sizes, [16, 32, 48, 96, 256]);
+    }
+  }
+});

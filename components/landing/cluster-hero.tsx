@@ -29,8 +29,8 @@ export default function ClusterHero() {
             </GradientText>
           </h1>
           <p>
-            Connect PostgreSQL and MongoDB, or start with PollyDB. Browse data, route queries, and manage
-            shards from one workspace.
+            Connect PostgreSQL and MongoDB or start with PollyDB. Use Pollybase to browse data, route
+            queries, and manage shards in one workspace.
           </p>
           <div className={s.actions}>
             <ClusterButton
