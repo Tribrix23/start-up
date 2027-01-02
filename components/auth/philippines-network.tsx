@@ -40,7 +40,7 @@ export default function PhilippinesNetwork(){
       if(headline && subtitle){
         const [local,secondary]=nextGreeting(city);
         headline.textContent=local;
-        subtitle.textContent="/ "+secondary;
+        subtitle.textContent=secondary;
       }
     }
     title.dataset.city=city;

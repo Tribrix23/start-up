@@ -50,6 +50,8 @@ next-env.d.ts
 /infra/native-sql/.local/
 
 # Local tools, credentials and backups
+/.agents/skills/
+/skills-lock.json
 /.codex/
 /.aws/
 .phide/

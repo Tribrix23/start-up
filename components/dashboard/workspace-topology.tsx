@@ -352,6 +352,10 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   const managedPlan=editing?.type==='sharding'&&policyDatabaseIDs(wiredPolicy??editing).some(id=>nodes.some(node=>node.id===id&&node.adapter==='pollybase'&&node.pollydbIsolation!=='ready'));
   const editedDefinition=editing?.type==='sharding'?withShardingMembers(editing,policyDatabaseIDs(wiredPolicy??editing)):editing;
   const policyIssue=editedDefinition ? connectionIssue(editedDefinition) : '';
+  const unavailableTypes=editing ? policyTypes.flatMap(type=>{
+    const reason=connectionIssue(editing,type) || (graph?.edges.some(edge=>edge.id!==editing.id&&edge.source===editing.source&&edge.target===editing.target&&edge.type===type) ? "A policy of this type already connects these databases." : "");
+    return reason ? [{type,reason}] : [];
+  }) : [];
   const replicationIssue=editedDefinition ? connectionIssue(editedDefinition,'replication') : '';
   const snapshotReplication=editing?.type==='replication' && nodes.some(node=>node.adapter==='pollybase' && policyDatabaseIDs(editing).includes(node.id));
   const policyChanged=!!editedDefinition&&(!savedPolicy||!!savedPolicy.draft&&!managedPlan&&policyDatabaseIDs(editedDefinition).length>=2||policyConfigurationSignature(editedDefinition)!==policyConfigurationSignature(savedPolicy));
@@ -459,7 +463,8 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
         {error&&<p role="alert" className={styles.error}>{error}</p>}
         <fieldset disabled={saving||!!editorBlock}>
           <label>Name<input placeholder="Policy name" maxLength={160} value={editing?.name??''} onChange={event=>setEditing(value=>value&&({...value,name:event.target.value}))}/></label>
-          <label>Policy type<select disabled={lockedPolicy} value={editing?.type??'replication'} onChange={event=>setEditing(value=>value&&({...value,type:event.target.value,settings:defaultPolicySettings(event.target.value)}))}>{policyTypes.map(type=><option key={type} disabled={!!editing && !!connectionIssue(editing,type) || graph?.edges.some(edge=>edge.id!==editing?.id&&edge.source===editing?.source&&edge.target===editing?.target&&edge.type===type)}>{type}</option>)}</select></label>
+          <label>Policy type<select disabled={lockedPolicy} value={editing?.type??'replication'} onChange={event=>setEditing(value=>value&&({...value,type:event.target.value,settings:defaultPolicySettings(event.target.value)}))}>{policyTypes.map(type=><option key={type} disabled={!!editing && !!connectionIssue(editing,type) || graph?.edges.some(edge=>edge.id!==editing?.id&&edge.source===editing?.source&&edge.target===editing?.target&&edge.type===type)}>{type}{!!editing && (!!connectionIssue(editing,type) || graph?.edges.some(edge=>edge.id!==editing.id&&edge.source===editing.source&&edge.target===editing.target&&edge.type===type)) ? " · Unavailable" : ""}</option>)}</select></label>
+          {unavailableTypes.length>0 && <div role="note" aria-label="Unavailable policy types">{unavailableTypes.map(({type,reason})=><p key={type}><strong>{type.charAt(0).toUpperCase()+type.slice(1)}</strong> · {reason}</p>)}</div>}
           {editing && (policyIssue || replicationIssue || ['sharding','replication'].includes(editing.type)) &&
             <p role="status">{policyIssue || replicationIssue || (snapshotReplication ? 'PollyDB refreshes read-only snapshots about once a minute. Cross-provider replication requires Pro or higher. Choose a table outside your sharding policy.' : 'Sharding and replication can share databases when your plan allows both policies. Choose different tables for each. For a sharded table, use Copies per row to add a mirror.')}</p>}
           {editing?.type!=='sharding'&&<div className={styles.endpointFields}>
