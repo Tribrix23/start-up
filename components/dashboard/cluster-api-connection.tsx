@@ -10,14 +10,15 @@ import styles from "./cluster-api-connection.module.css";
 
 export default function ClusterApiConnection({ clusterId, keysHref, policiesHref }: { clusterId: string; keysHref: string; policiesHref: string }) {
 
-  const [savedEndpoint,setSavedEndpoint] = useState({clusterId:'',url:''});
+  const [savedEndpoint,setSavedEndpoint] = useState({clusterId:'',url:'',sqlURL:''});
+  const sqlURL = savedEndpoint.clusterId === clusterId ? savedEndpoint.sqlURL : '';
   const [error, setError] = useState("");
   const endpoint = savedEndpoint.clusterId === clusterId ? savedEndpoint.url : '';
   useEffect(()=>{
     const controller=new AbortController();
     dashboardFetch('/api/clusters/'+encodeURIComponent(clusterId)+'/endpoint',{cache:'no-store',signal:controller.signal}).then(async response=>{
       if(!response.ok)throw new Error('Could not load the cluster endpoint.');
-      const result=await response.json();setSavedEndpoint({clusterId,url:result.endpoint});setError('');
+      const result=await response.json();setSavedEndpoint({clusterId,url:result.endpoint,sqlURL:result.sqlURL ?? ''});setError('');
     }).catch(error=>{if(error.name!=='AbortError')setError(error.message);});
     return()=>controller.abort();
   },[clusterId]);
@@ -53,6 +54,7 @@ export default function ClusterApiConnection({ clusterId, keysHref, policiesHref
 
   const request = `curl "${endpoint}" -H "Authorization: Bearer YOUR_CLUSTER_KEY"`;
   const options = [
+    ...(sqlURL ? [{ label: "PostgreSQL URL · Preview", detail: "Simple queries · Replace YOUR_CLUSTER_KEY", value: sqlURL, Icon: TerminalWindow }] : []),
     { label: "API URL", detail: endpoint, value: endpoint, Icon: LinkSimple },
     { label: "SQL request", detail: "POST to the cluster URL with your API key", value: `curl "${endpoint}" -H "Authorization: Bearer YOUR_CLUSTER_KEY" -H "Content-Type: application/json" --data '{"databaseId":"DATABASE_UUID","sql":"SELECT * FROM public.orders LIMIT 25"}'`, Icon: TerminalWindow },
     { label: "Cluster ID", detail: clusterId, value: clusterId, Icon: Copy },

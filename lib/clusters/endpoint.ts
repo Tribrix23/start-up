@@ -1,5 +1,24 @@
 // Endpoint references are persisted on clusters, remain stable on rename, and are not credentials.
 export const endpointReferencePattern = /^pb-[a-f0-9]{32}$/;
+// Enable each region only after its TLS listener has passed a connection test.
+export function clusterSQLURL(clusterId: string, region: string, clientIP = '') {
+  const previewIPs = process.env.POLLYBASE_SQL_PREVIEW_IPS;
+  if (previewIPs !== undefined && (!clientIP || !previewIPs.split(',').some(ip => ip.trim() === clientIP))) return null;
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(clusterId) ||
+      !region || !/^[a-z]{2}(?:-[a-z]+)+-\d+$/.test(region)) return null;
+  const raw = process.env.POLLYBASE_SQL_DOMAINS;
+  if (!raw) return null;
+  try {
+    const domains = JSON.parse(raw);
+    const domain = domains?.[region];
+    if (typeof domain !== 'string' || domain.length > 216 ||
+        !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) return null;
+    return `postgresql://pollybase:YOUR_CLUSTER_KEY@${clusterId}.${domain}:5432?sslmode=verify-full`;
+  } catch {
+    // A malformed optional SQL setting must not disable the HTTP endpoint.
+    return null;
+  }
+}
 export function endpointDomain() {
   const configured = process.env.CLUSTER_ENDPOINT_DOMAIN;
   const domain = configured ?? (process.env.NODE_ENV === 'production' ? 'pollybase.com' : 'localhost');
