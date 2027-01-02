@@ -54,7 +54,7 @@ export default function ClusterApiConnection({ clusterId, keysHref, policiesHref
 
   const request = `curl "${endpoint}" -H "Authorization: Bearer YOUR_CLUSTER_KEY"`;
   const options = [
-    ...(sqlURL ? [{ label: "PostgreSQL URL", detail: "Simple queries · Replace YOUR_CLUSTER_KEY", value: sqlURL, Icon: TerminalWindow }] : []),
+    ...(sqlURL ? [{ label: "PostgreSQL URL", detail: "Use your cluster API key as the password", value: sqlURL, Icon: TerminalWindow }] : []),
     { label: "API URL", detail: endpoint, value: endpoint, Icon: LinkSimple },
     { label: "SQL request", detail: "POST to the cluster URL with your API key", value: `curl "${endpoint}" -H "Authorization: Bearer YOUR_CLUSTER_KEY" -H "Content-Type: application/json" --data '{"databaseId":"DATABASE_UUID","sql":"SELECT * FROM public.orders LIMIT 25"}'`, Icon: TerminalWindow },
     { label: "Cluster ID", detail: clusterId, value: clusterId, Icon: Copy },
