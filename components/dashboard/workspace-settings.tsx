@@ -13,13 +13,7 @@ import motion from "./navigation-motion.module.css";
 import NavigationIcon from "./navigation-icon";
 import InfrastructurePanel, {type Infrastructure, type InfrastructureChange} from "./infrastructure-panel";
 
-const sections = [
-  { id: "general", label: "General" },
-  { id: "infrastructure", label: "Infrastructure" },
-  { id: "security", label: "Security" },
-  { id: "keys", label: "API Keys" },
-  { id: "integrations", label: "Integrations" },
-] as const;
+import { settingsSections as sections, selectedSettingsIndex, selectSettingsSection as setSelected } from "./settings-navigation";
 
 const integrations = [
   { name: "Slack Alerts", description: "Deliver failover and threshold alerts to a channel." },
@@ -31,15 +25,7 @@ const integrations = [
 export default function WorkspaceSettings({ name, clusterId }: { name: string; clusterId: string }) {
   const router=useRouter();const {userId,updateCluster,removeCluster}=useDashboard();
   const query=useSearchParams();
-  const option = query.get('option') ?? query.get('section');
-  const selected = Math.max(0,sections.findIndex(section => section.id === option));
-  function setSelected(index:number) {
-    const url = new URL(window.location.href);
-    url.searchParams.set('', 'settings');
-    url.searchParams.set('option', sections[index].id);
-    url.searchParams.delete('section');
-    window.history.pushState(null, '', url.pathname + url.search + url.hash);
-  }
+  const selected = selectedSettingsIndex(query);
   const [saved, setSaved] = useState({ name, description: "" });
   const [draft, setDraft] = useState(saved);
   const [status, setStatus] = useState("");

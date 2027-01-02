@@ -18,11 +18,19 @@ function geometry(points: MetricPoint[], padding: number, percentage=false) {
   return {first,last,floor,ceiling,x,y,path};
 }
 
-export function Sparkline({points}:{points:MetricPoint[]}) {
-  if(points.length<2)return null;
-  const {path}=geometry(points,0.1);
-  return <svg className={s.spark} aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
-    <path d={path} fill="none" stroke="currentColor" strokeWidth="1.7" vectorEffect="non-scaling-stroke"/>
+export function MetricPreview({points,percentage}:{points:MetricPoint[];percentage:boolean}) {
+  const gradient=useId();
+  if (!points.length) return null;
+  const {path,first,last,y}=geometry(points,0.12,percentage);
+  return <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+      <stop stopColor="currentColor" stopOpacity=".2"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/>
+    </linearGradient></defs>
+    {first===last ? <path d={"M50 "+y(points[0].value)+"h0.01"} stroke="currentColor" strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke"/> :
+      <g className={s.reveal}>
+        <path d={path+" L100,100 L0,100 Z"} fill={"url(#"+gradient+")"}/>
+        <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+      </g>}
   </svg>;
 }
 

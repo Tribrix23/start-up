@@ -8,7 +8,7 @@
 .group { display: block; margin: 12px 2px 4px; font-size: 12px; line-height: 16px; letter-spacing: .45px; text-transform: uppercase; color: var(--dashboard-muted, #64748b); }
 .settingsNav { position: sticky; bottom: 0; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--dashboard-border, #e2e8f0); background: var(--dashboard-surface, #fff); z-index: 2; }
 .main { flex: 1; min-width: 0; padding: 32px; }
-.content { width: 100%; min-width: 0; margin: 0; display: grid; gap: 32px; }
+.content { grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; margin: 0; display: grid; gap: 32px; }
 .overviewHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--dashboard-border, #e2e8f0); }
 .headingRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .overviewHeader h1 { font-size: 24px; line-height: 32px; letter-spacing: -.4px; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
@@ -61,7 +61,6 @@
 .telemetry .emptyIcon { width: 40px; height: 40px; color: var(--dashboard-muted, #64748b); background: var(--dashboard-subtle, #f8fafc); }
 .telemetry h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .telemetry p { margin: 0; max-width: 384px; font-size: 13px; line-height: 18px; color: var(--dashboard-muted, #64748b); }
-.mobileToggle { display: none; }
 .back { color: var(--dashboard-accent, #4f46e5); font-size: 12px; }
 .configuration { margin: 0; display: grid; gap: 16px; font-size: 13px; }
 .configuration > div { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; }
@@ -83,12 +82,7 @@
 @media (max-width: 1023px) { .panels { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .shell { flex-direction: column; }
-  .mobileToggle { display: flex; align-items: center; gap: 8px; padding: 14px 20px; font-size: 13px; border-bottom: 1px solid var(--dashboard-border, #e2e8f0); text-align: left; }
   .sidebar { position: static; display: none; width: 100%; height: auto; min-height: 0; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--dashboard-border, #e2e8f0); }
-  .sidebarOpen { display: block; }
-  .sidebar nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
-  .sidebar a { min-height: 42px; }
-  .sidebar a[aria-current="page"] { margin-left: 0; padding-left: 2px; }
   .group { display: none; }
   .settingsNav { position: static; margin: 0; border: 0; padding: 0; }
   .main { padding: 24px 20px; }
@@ -100,7 +94,15 @@
   .onboarding, .panel { padding: 22px 18px; }
   .onboarding h2 { font-size: 18px; }
   .onboarding > .primary { min-height: 44px; }
-  .switcherTrigger { padding-inline: 2px; gap: 4px; }
+  .switcherMenu {
+    position: fixed;
+    inset: 62px auto auto 16px;
+    width: min(320px, calc(100vw - 32px));
+    max-height: calc(100dvh - 156px - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .switcherTrigger { max-width: 100%; padding-inline: 2px; gap: 4px; }
   .switcherTrigger > span { max-width: 112px; font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { .switcherMenu { animation: none; } }

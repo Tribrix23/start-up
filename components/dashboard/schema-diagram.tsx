@@ -53,7 +53,8 @@ function relationshipPath(p:Point,q:Point,aw:number,bw:number,y:number,ty:number
 }
 
 export default function SchemaDiagram({groups,cluster,selection,loading}:{groups:Group[];cluster:string;selection:string;loading:boolean}){
- const [schema,setSchema]=useState("public"),[notation,setNotation]=useState("crow"),[camera,setCamera]=useState({x:36,y:36,scale:1});
+ const [schema,setSchema]=useState("public"),[notation,setNotation]=useState("crow");
+ const [camera,setCamera]=useState<Camera>({x:36,y:36,scale:1});
  const [interacting,setInteracting]=useState(false);
  const motionFrame=useRef<number|null>(null),pendingMotion=useRef<(()=>void)|null>(null);
  const [showDatabases,setShowDatabases]=useState(true),[showTypes,setShowTypes]=useState(true);
@@ -87,7 +88,19 @@ export default function SchemaDiagram({groups,cluster,selection,loading}:{groups
  const point=useCallback((key:string,index:number)=>positions[layoutId(tables[index])]??positions[key]??stableLayout.points[layoutId(tables[index])]??{x:0,y:0},[positions,tables,stableLayout]);
  useEffect(()=>{
   const element=viewport.current;if(!element)return;
-  const observer=new ResizeObserver(entries=>{const {width,height}=entries[0].contentRect;if(width>0&&height>0)setViewportSize({width,height})});
+  let initial: Camera = {x:36,y:36,scale:1};
+  const observer=new ResizeObserver(entries=>{
+   const {width,height}=entries[0].contentRect;
+   if(width<=0 || height<=0)return;
+   setViewportSize({width,height});
+   // Refit an untouched view on rotation without resetting a manual pan or zoom.
+   const previous = initial;
+   const next = window.matchMedia("(max-width: 760px)").matches
+    ? {x:14,y:18,scale:Math.max(.15,Math.min(1,(width-28)/290))}
+    : {x:36,y:36,scale:1};
+   setCamera(c=>c.x===previous.x && c.y===previous.y && c.scale===previous.scale ? next : c);
+   initial=next;
+  });
   observer.observe(element);return()=>observer.disconnect();
  },[]);
  useEffect(()=>{

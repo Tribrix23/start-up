@@ -121,7 +121,7 @@ export default function WorkspaceOperations({clusterId,databases,databasesHref,p
  return <div className={`${base.policies} ${styles.workspace}`}>
   <ActionNotice {...notice}/>
   <header className={base.header}><div><h1>Data Operations</h1><p>Move your data, verify the result, and keep the original until you are ready.</p></div>{!isBackups&&<button className={base.primary} type="button" onClick={open} disabled={!databases}><Plus size={17}/>Plan migration</button>}</header>
-  <WorkspaceTabs urlKey="option" label="Data operations" items={[
+  <WorkspaceTabs dock urlKey="option" label="Data operations" items={[
    {id:'migrations',label:'Migrations',className:styles.panel,content:<>
     <div className={styles.intro}><div><span className={styles.eyebrow}>MIGRATIONS</span><h2>Choose where your data goes.</h2><p>Copy tables to a database or move logical rows between sharding policies.</p></div></div>
     {loadError&&<div className={styles.error} role="alert">{loadError} <button onClick={()=>void refresh()}>Retry</button></div>}

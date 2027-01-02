@@ -43,9 +43,6 @@ function ClusterDirectorySkeleton({count}: {count: number}) {
 
 function WorkspaceFrame({open,children}:{open:boolean;children:ReactNode}) {
   return <div className={workspace.shell}>
-    <div className={workspace.mobileToggle} aria-hidden="true">
-      <span className={styles.block+" "+styles.navIcon}/><span className={styles.block+" "+styles.navLabel}/>
-    </div>
     <aside className={workspace.sidebar+(open?" "+workspace.sidebarExpanded:"")} data-sidebar-behavior={open?"Open":undefined} data-loading="workspace-sidebar" aria-hidden="true">
       <nav>{workspaceNavigation.map((item,i)=>{
         const settings=item.id==="settings";

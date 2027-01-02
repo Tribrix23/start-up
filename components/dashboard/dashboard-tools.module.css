@@ -49,12 +49,85 @@
 .saved button { font-size: 11px; color: var(--dashboard-muted, #8c6fb8); padding-top: 12px; }
 .srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 900px) { .searchTrigger { width: 30px; justify-content: center; padding: 0; } .searchTrigger > span, .searchTrigger kbd { display: none; } .tools { gap: 10px; } }
-@media (max-width: 600px) { .feedbackTrigger { display: grid; place-items: center; width: 28px; height: 30px; } .feedbackTrigger > svg { display: block; } .feedbackTrigger > span { display: none; } .tools { gap: 6px; } }
+.mobileTools { display: none; }
 @media (max-width: 760px) {
-  .tools { display: contents; }
-  .feedbackTrigger, .searchTrigger { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; width: 76px; height: 50px; padding: 0; border: 0; border-radius: 13px; color: var(--dashboard-muted, #647084); background: transparent; }
-  .feedbackTrigger > svg { display: block; }
-  .feedbackTrigger > span, .searchTrigger > span { display: block; font-size: 10px; line-height: 12px; }
-  .searchTrigger kbd { display: none; }
-  .feedbackTrigger:hover, .searchTrigger:hover { background: var(--dashboard-surface, #f2efff); color: var(--dashboard-accent, #5c43c6); }
+  .tools { display: none; }
+  .mobileTools { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; gap: 3px; }
+  .mobileTools button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 56px;
+    border-radius: 15px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 14px;
+  }
+  .mobileTools .contextButton, .sheet .menuSearch { display: none; }
+  /* An empty view (for example, Monitoring with no databases) keeps Search. */
+  .mobileTools:is([data-context=true], :has(+ dialog .dockTarget:not(:empty))) .mobileSearch { display: none; }
+  .mobileTools:is([data-context=true], :has(+ dialog .dockTarget:not(:empty))) .contextButton,
+  .mobileTools:is([data-context=true], :has(+ dialog .dockTarget:not(:empty))) ~ .sheet .menuSearch { display: flex; }
+  .mobileTools[data-context=false]:not(:has(+ dialog .dockTarget:not(:empty))) button:first-child,
+  .mobileTools .contextButton,
+  .sheet [aria-current="page"] {
+    color: var(--dashboard-accent, #5046e5);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    font-weight: 600;
+  }
+  .mobileTools button:active, .sheet :is(a, button):active { background: var(--dashboard-border, #e2e8f0); }
 }
+.sheet {
+  position: fixed;
+  inset: auto 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  margin: 0 auto;
+  padding: 0;
+  width: min(440px, calc(100vw - 24px));
+  max-height: 84dvh;
+  overscroll-behavior: contain;
+  border-radius: 22px;
+  border: 1px solid var(--dashboard-border, #e2e8f0);
+  background: var(--dashboard-surface, white);
+  color: var(--dashboard-text, #192233);
+  box-shadow: 0 16px 56px #12193130;
+}
+.sheet::backdrop { background: #12193155; }
+.sheet > div { padding: 6px 12px 12px; }
+.sheet header { display: flex; align-items: center; justify-content: space-between; padding-left: 10px; margin-bottom: 6px; }
+.sheet h2 { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+.sheet :is(a, button) {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
+}
+.sheet header button { width: 44px; justify-content: center; }
+.sheet svg { flex-shrink: 0; }
+.currentCheck { margin-left: auto; }
+.sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  border-bottom: 1px solid var(--dashboard-border, #e2e8f0);
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+}
+.mobileTools button:focus-visible, .sheet :focus-visible { outline: 2px solid var(--dashboard-accent, #5046e5); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] { animation: revealSheet 180ms ease-out; }
+  @keyframes revealSheet { from { opacity: 0; transform: translateY(16px); } }
+}
+
+.dockTarget button:disabled { opacity: .5; cursor: not-allowed; }
+.dockTarget .count { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+.dockTarget .count + .currentCheck { margin-left: 0; }
+.dockTarget button:not([aria-current]) .currentCheck { visibility: hidden; }

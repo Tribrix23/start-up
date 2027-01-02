@@ -5,4 +5,16 @@
 .database {fill:#34d399;stroke:#059669;stroke-width:2;}
 .policy {fill:#a99bf8;stroke:#7367ed;stroke-width:2;}
 .visible {fill:#7367ed12;stroke:#7367ed;pointer-events:none;}
-@media(max-width:600px) {.minimap{width:180px;max-width:45%;right:12px;bottom:16px;}}
+@media (max-width: 760px) {
+  .minimap {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
+    width: min(160px, 40%, 48cqh);
+    border: 1px solid var(--dashboard-border, #e2e8f0);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--dashboard-surface, #fff);
+    box-shadow: 0 2px 8px #1720330a;
+  }
+}

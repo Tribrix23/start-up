@@ -19,14 +19,22 @@ import { getServerThemeSnapshot, readThemeSnapshot, subscribeTheme, type ThemePr
 import { useDashboard } from "./dashboard-shell";
 import { workspaceNavigation } from "./workspace-navigation";
 import NotificationSoundSettings from "./notification-sound-settings";
+import { DockChoices } from "./workspace-dock";
 import NavigationIcon from "./navigation-icon";
 import workspaceStyles from "./cluster-workspace.module.css";
 import motion from "./navigation-motion.module.css";
 import styles from "./account-settings.module.css";
 
-type AccountTab = "preferences" | "security" | "tokens" | "notifications" | "billing" | "activity";
+const accountSections = [
+  { id: "preferences", label: "Preferences", icon: "general" },
+  { id: "security", label: "Security & MFA", icon: "security" },
+  { id: "tokens", label: "Access Tokens", icon: "keys" },
+  { id: "notifications", label: "Notifications", icon: "notifications" },
+  { id: "billing", label: "Billing & Plan", icon: "billing" },
+  { id: "activity", label: "Sessions & Activity", icon: "activity" },
+] as const;
+type AccountTab = typeof accountSections[number]["id"];
 type PaymentMethodType = "card" | "paypal" | "gcash" | "gpay";
-const VALID_TABS: AccountTab[] = ["preferences", "security", "tokens", "notifications", "billing", "activity"];
 
 function PaymentLogo({ type }: { type: PaymentMethodType }) {
   if (type === "card") {
@@ -87,7 +95,7 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawTab = (createToken?"tokens":searchParams.get("tab")) as AccountTab | null;
-  const tab: AccountTab = rawTab && VALID_TABS.includes(rawTab) ? rawTab : "preferences";
+  const tab: AccountTab = rawTab && accountSections.some(section => section.id === rawTab) ? rawTab : "preferences";
   const addingPayment = tab === "billing" && searchParams.get("action") === "add-payment";
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
 
@@ -277,39 +285,24 @@ export default function AccountSettingsPage({ userId,createToken=false }: { user
         </nav>
       </aside>
 
+      <DockChoices
+        items={accountSections.map(({ id, label, icon }) => ({ id, label, icon: <NavigationIcon name={icon} /> }))}
+        selected={accountSections.findIndex(section => section.id === tab)}
+        onSelect={index => selectTab(accountSections[index].id)}
+      />
       <aside aria-label="Account settings navigation" className={styles.sidebar}>
         <nav className={styles.nav} role="tablist" aria-label="Account settings sections">
-          <div className={styles.navGroup}>
-            <span className={styles.navGroupLabel}>Account</span>
-            <button type="button" role="tab" aria-selected={tab === "preferences"} className={`${styles.navTab} ${motion.trigger}`} onClick={() => selectTab("preferences")}>
-              <NavigationIcon name="general" size={17} />
-              <span>Preferences</span>
-            </button>
-            <button type="button" role="tab" aria-selected={tab === "security"} className={`${styles.navTab} ${motion.trigger}`} onClick={() => selectTab("security")}>
-              <NavigationIcon name="security" size={17} />
-              <span>Security &amp; MFA</span>
-            </button>
-            <button type="button" role="tab" aria-selected={tab === "tokens"} className={`${styles.navTab} ${motion.trigger}`} onClick={() => selectTab("tokens")}>
-              <NavigationIcon name="keys" size={17} />
-              <span>Access Tokens</span>
-            </button>
-            <button type="button" role="tab" aria-selected={tab === "notifications"} className={`${styles.navTab} ${motion.trigger}`} onClick={() => selectTab("notifications")}>
-              <NavigationIcon name="notifications" size={17} />
-              <span>Notifications</span>
-            </button>
-            <button type="button" role="tab" aria-selected={tab === "billing"} className={`${styles.navTab} ${motion.trigger}`} onClick={() => selectTab("billing")}>
-              <NavigationIcon name="billing" size={17} />
-              <span>Billing &amp; Plan</span>
-            </button>
-          </div>
-
-          <div className={`${styles.navGroup} ${styles.navGroupDivider}`}>
-            <span className={styles.navGroupLabel}>Activity</span>
-            <button type="button" role="tab" aria-selected={tab === "activity"} className={`${styles.navTab} ${motion.trigger}`} onClick={() => selectTab("activity")}>
-              <NavigationIcon name="activity" size={17} />
-              <span>Sessions &amp; Activity</span>
-            </button>
-          </div>
+          {["Account", "Activity"].map(group => (
+            <div key={group} className={group === "Activity" ? styles.navGroup+" "+styles.navGroupDivider : styles.navGroup}>
+              <span className={styles.navGroupLabel}>{group}</span>
+              {accountSections.filter(section => (section.id === "activity") === (group === "Activity")).map(({ id, label, icon }) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id} className={styles.navTab+" "+motion.trigger} onClick={() => selectTab(id)}>
+                  <NavigationIcon name={icon} size={17} />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          ))}
         </nav>
       </aside>
 

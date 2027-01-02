@@ -1,9 +1,8 @@
 "use client";
-import { dashboardFetch, reconnected } from "@/lib/dashboard/dashboard-fetch";
 
 import Link from "next/link";
 import ClusterCard from "./cluster-card";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { GridFour, MagnifyingGlass, Plus, ShieldCheck, TerminalWindow, TreeStructure } from "@phosphor-icons/react";
 import { useDashboard } from "./dashboard-shell";
 import { clusterPath } from "@/lib/dashboard/cluster-config";
@@ -41,20 +40,6 @@ export function ClusterBlueprints({userId}: {userId:string}) {
 export default function ClusterDashboard({ userId }: { userId: string }) {
   const { drafts, removeCluster } = useDashboard();
   const [query, setQuery] = useState("");
-  const [counts,setCounts]=useState<Record<string,number|null>|null>(null);
-  useEffect(()=>{
-    const controller=new AbortController();
-    async function load(){
-      try{
-        const response=await dashboardFetch('/api/clusters',{cache:'no-store',signal:controller.signal});
-        if(!response.ok)throw Error('Could not load cluster counts.');
-        const data=await response.json();
-        if(!controller.signal.aborted)setCounts(Object.fromEntries(data.clusters.map((cluster:{id:string;databaseCount?:number})=>[cluster.id,typeof cluster.databaseCount==='number'&&Number.isInteger(cluster.databaseCount)&&cluster.databaseCount>=0?cluster.databaseCount:null])));
-      }catch{if(!controller.signal.aborted)setCounts(previous=>previous??{});}
-    }
-    void load();window.addEventListener('focus',load);window.addEventListener(reconnected,load);
-    return()=>{controller.abort();window.removeEventListener('focus',load);window.removeEventListener(reconnected,load);};
-  },[]);
   const newPath = `${clusterPath(userId)}/new`;
   const filtered = drafts.filter(draft => `${draft.name} ${draft.plan}`.toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -69,7 +54,7 @@ export default function ClusterDashboard({ userId }: { userId: string }) {
         </div>
       </div>
       <section className={styles.clusterGrid} aria-label="Your clusters" aria-live="polite">
-        {filtered.map(draft => <ClusterCard key={draft.id ?? draft.name} cluster={draft} userId={userId} onDelete={removeCluster} databaseCount={counts===null?undefined:counts[draft.id??'']??null} />)}
+        {filtered.map(draft => <ClusterCard key={draft.id ?? draft.name} cluster={draft} userId={userId} onDelete={removeCluster} databaseCount={Number.isInteger(draft.databaseCount) && (draft.databaseCount ?? -1) >= 0 ? draft.databaseCount : null} />)}
       </section>
       {filtered.length === 0 && <div className={styles.noClusters} role="status"><MagnifyingGlass size={24} aria-hidden="true" /><h2>No clusters found</h2><p>Try a different name or plan.</p><button type="button" onClick={() => setQuery("")}>Clear search</button></div>}
       <ClusterBlueprints userId={userId} />

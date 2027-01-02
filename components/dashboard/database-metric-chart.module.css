@@ -1,5 +1,4 @@
-.spark{position:absolute;right:6%;width:27%;height:38px;top:calc(50% - 16px);color:var(--accent);opacity:.65;pointer-events:none}
-.chart,.empty{height:235px;margin-top:22px}
+.chart,.empty{flex:1 0 auto;height:235px;margin-top:22px}
 .chart{display:flex;gap:15px;padding:8px 6px 30px 0;color:var(--secondary);font:11px var(--font-geist-mono),monospace}
 .empty{display:grid;align-content:center;justify-items:center;gap:12px;background:repeating-linear-gradient(transparent 0 47px,var(--line) 47px 48px);font-size:13px;color:var(--secondary);text-align:center}
 .empty svg{color:var(--accent)}
@@ -16,16 +15,15 @@
 .tooltip{position:absolute;top:6px;z-index:2;width:min(160px,100%);padding:11px;border:1px solid var(--line);border-radius:9px;box-shadow:0 6px 20px #17245214;background:var(--surface);color:var(--secondary);pointer-events:none;line-height:1.5;white-space:normal}
 .tooltip strong{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-top:3px}
 @media(prefers-reduced-motion:no-preference){
-  .reveal,.spark{animation:draw .56s cubic-bezier(.2,.72,.25,1)}
+  .reveal{animation:draw .56s cubic-bezier(.2,.72,.25,1)}
   .marker{transition:top .11s ease-out,left .11s ease-out;animation:appear .18s .38s both}
   .tooltip{animation:appear .13s ease-out}
 }
 @keyframes draw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(-3px)}}
 @keyframes appear{from{opacity:0}}
-@container (max-width:960px){.spark{display:none}}
 @container (max-width:600px){
-  .chart{gap:8px;font-size:10px}
   .chart,.empty{height:198px}
+  .chart{gap:8px;font-size:10px}
   .times span:nth-child(even){display:none}
 }
 @container (max-width:350px){.times span:not(:first-child,:last-child){display:none}}

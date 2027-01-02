@@ -1,3 +1,4 @@
+import layout from './database-analytics.module.css';
 import styles from './dashboard-skeleton.module.css';
 
 export function DatabaseTableSkeleton() {
@@ -5,9 +6,23 @@ export function DatabaseTableSkeleton() {
 }
 
 export default function ClusterOverviewSkeleton() {
-  return <div className={styles.overview} role="status" aria-label="Loading cluster overview" aria-busy="true" data-loading="cluster-overview">
-    <div className={styles.summary} aria-hidden="true"><div className={styles.identity}><span className={`${styles.block} ${styles.title}`}/><span className={`${styles.block} ${styles.subtitle}`}/><div className={styles.facts}>{[0,1,2,3].map(item=><div key={item} className={styles.fact}><span className={`${styles.block} ${styles.icon}`}/><div className={styles.lines}><span className={`${styles.block} ${styles.shortLine}`}/><span className={`${styles.block} ${styles.line}`}/></div></div>)}</div></div><div className={styles.canvas}>{[0,1].map(item=><span key={item} className={`${styles.block} ${styles.card}`}/>)}</div></div>
-    <div className={styles.panel} aria-hidden="true"><div className={styles.tabs}>{[0,1,2].map(item=><div key={item}><span className={`${styles.block} ${styles.line}`}/><span className={`${styles.block} ${styles.value}`}/></div>)}</div><div className={`${styles.block} ${styles.chart}`}/></div>
-    <div className={styles.columns} aria-hidden="true">{[0,1].map(item=><div key={item} className={styles.panel}><div className={`${styles.block} ${styles.chart}`}/></div>)}</div>
+  return <div className={layout.layout} role="status" aria-label="Loading cluster overview" aria-busy="true" data-loading="cluster-overview">
+    <div className={layout.identity} aria-hidden="true">
+      <span className={styles.block+" "+styles.title}/>
+      <span className={styles.block+" "+styles.action}/>
+    </div>
+    <div className={layout.overview} aria-hidden="true">
+      <div className={layout.topology}><div className={styles.canvas}/></div>
+      <div className={layout.card+" "+layout.loadingPerformance}>
+        <div className={styles.metricRows}>
+          {[0,1,2].map(item=><div key={item}>
+            <span className={styles.block+" "+styles.line}/>
+            <span className={styles.block+" "+styles.value}/>
+          </div>)}
+        </div>
+        <div className={styles.block+" "+styles.chart}/>
+      </div>
+      <div className={layout.connections}><div className={styles.block+" "+styles.chart}/></div>
+    </div>
   </div>;
 }

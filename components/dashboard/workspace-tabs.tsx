@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useId, useRef, useState, useSyncExternalStore } from "react";
+import { DockChoices } from "./workspace-dock";
 import styles from "./workspace-policies.module.css";
 
 const urlEvent = "pollybase:workspace-tab";
@@ -9,7 +10,7 @@ function subscribeURL(notify:()=>void) {
   window.addEventListener(urlEvent,notify);
   return ()=>{window.removeEventListener("popstate",notify);window.removeEventListener(urlEvent,notify)};
 }
-export default function WorkspaceTabs({ label, items, urlKey }: { label: string; urlKey?:string; items: { id: string; label: string; content: ReactNode; className?: string }[] }) {
+export default function WorkspaceTabs({ label, items, urlKey, dock = false }: { dock?: boolean; label: string; urlKey?:string; items: { id: string; label: string; content: ReactNode; className?: string }[] }) {
   const [local, setLocal] = useState(0);
   const option=useSyncExternalStore(subscribeURL,()=>urlKey?new URLSearchParams(window.location.search).get(urlKey)??"":"",()=>"");
   const selected=urlKey?Math.max(0,items.findIndex(item=>item.id===option)):local;
@@ -23,7 +24,8 @@ export default function WorkspaceTabs({ label, items, urlKey }: { label: string;
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   return <>
-    <div className={styles.tabs} role="tablist" aria-label={label}>
+    {dock && <DockChoices items={items} selected={selected} onSelect={setSelected} />}
+    <div data-docked={dock} className={styles.tabs} role="tablist" aria-label={label}>
       {items.map((item, index) => <button key={item.id} type="button" role="tab" id={`${id}-tab-${item.id}`} aria-selected={selected === index} aria-controls={`${id}-panel-${item.id}`} tabIndex={selected === index ? 0 : -1} ref={node => { tabs.current[index] = node; }} onClick={() => setSelected(index)} onKeyDown={event => {
         let next = index;
         if (event.key === "ArrowRight") next = (index + 1) % items.length;

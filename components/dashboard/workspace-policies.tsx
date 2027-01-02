@@ -19,6 +19,7 @@ import {replicationPolicyState,type ReplicationSnapshot} from "@/lib/clusters/re
 import DatabaseProviderIcon from "./database-provider-icon";
 import TopologyIcon from "./topology-icon";
 import {MigrationBadge,MigrationSpinner,type MigrationSnapshot} from "./migration-progress";
+import { DockChoices } from "./workspace-dock";
 import styles from "./workspace-policies.module.css";
 
 const categories = [
@@ -82,9 +83,12 @@ export default function WorkspacePolicies({ clusterId, databases, topologyHref, 
     <Toaster id={noticeToaster} position="top-right" className={runtimeStyles.initializationToaster} duration={4500} visibleToasts={1} closeButton swipeDirections={[]} toastOptions={{unstyled:true,classNames:{toast:runtimeStyles.initializationToast,title:runtimeStyles.initializationToastTitle,description:runtimeStyles.initializationToastDescription,closeButton:runtimeStyles.initializationToastClose}}}/>
     <header className={styles.header}>
       <div><h1>Policies</h1><p>Manage database policy connections and table deployments.</p></div>
-      <div className={styles.actions}><Link className={styles.edit} href={topologyHref}><TopologyIcon />Edit in Topology</Link></div>
+      <div className={styles.topologyAction}><Link className={styles.edit} href={topologyHref}><TopologyIcon />Edit in Topology</Link></div>
     </header>
-    <div className={styles.tabs} role="tablist" aria-label="Policy categories">
+    <DockChoices selected={selected} onSelect={setSelected} items={categories.map(({ id, label, Icon }) => ({
+      id, label, icon: <Icon size={18}/>, count: graph?.edges.filter(edge => edge.type === id).length,
+    }))}/>
+    <div data-docked="true" className={styles.tabs} role="tablist" aria-label="Policy categories">
       {categories.map((item, index) => <button key={item.id} type="button" role="tab" ref={node => { tabs.current[index] = node; }} id={`${id}-tab-${item.id}`} aria-selected={selected === index} aria-controls={`${id}-panel-${item.id}`} tabIndex={selected === index ? 0 : -1}
         onClick={() => setSelected(index)} onKeyDown={event => {
           let next = index;

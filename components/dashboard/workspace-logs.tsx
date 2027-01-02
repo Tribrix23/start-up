@@ -58,7 +58,7 @@ export default function WorkspaceLogs({clusterId}:{clusterId:string}){
  return <div className={`${base.policies} ${styles.root}`}>
   <header className={base.header}><div><h1>Logs &amp; Alerts</h1><p>Watch live API activity, cluster changes and background jobs.</p></div></header>
   {error&&<p role="alert" className={styles.error}>{error} <button type="button" onClick={()=>void refresh()} disabled={refreshing}>Retry</button></p>}
-  <WorkspaceTabs urlKey="option" label="Logs and alerts" items={[{id:'logs',label:'Logs',className:styles.panel,content:logs},{id:'alerts',label:`Alerts${data?.active.length?' · '+data.active.length:''}`,className:styles.panel,content:alerts}]}/>
+  <WorkspaceTabs dock urlKey="option" label="Logs and alerts" items={[{id:'logs',label:'Logs',className:styles.panel,content:logs},{id:'alerts',label:`Alerts${data?.active.length?' · '+data.active.length:''}`,className:styles.panel,content:alerts}]}/>
   <dialog ref={editor} className={`${popup.popup} ${styles.dialog}`} onCancel={event=>{if(busy)event.preventDefault()}}>
    <form onSubmit={save}><header><h2>{draft.id?'Edit alert rule':'Create alert rule'}</h2><button type="button" disabled={busy} onClick={()=>editor.current?.close()} aria-label="Close alert editor"><X size={18}/></button></header>
     <fieldset className={popup.fields} disabled={busy}>

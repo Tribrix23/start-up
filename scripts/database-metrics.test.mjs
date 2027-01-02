@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {databaseMetrics,percentile95} from '../lib/clusters/database-metrics.ts';
+import {databaseMetrics,percentile95,queryWindow} from '../lib/clusters/database-metrics.ts';
 
 const now=Date.parse('2026-12-21T00:00:00Z');
 test('staggered initial checks do not create a false jump in the query chart',()=>{
@@ -67,4 +67,16 @@ test('overview uses only successful current-cluster probes for the 24h P95',()=>
  assert.equal(result.series[1].at(-1).value,result.p95);
  assert.deepEqual(result.series[0],databaseMetrics([db],now).series[0]);
  assert.equal(databaseMetrics([db],now+86400001,history.slice(0,1).map(d=>({...d,samples:d.samples.slice(0,4)}))).samples,0);
+});
+
+test('idle managed counts carry forward only with a matching prior reading',()=>{
+  const db={...database('db','pollydb:db',6),adapter:'pollybase'};
+  const start=now-86400000;
+  db.telemetry.samples[0].at=new Date(start-1000).toISOString();
+  const window=()=>queryWindow([db],databaseMetrics([db],now),24);
+  assert.deepEqual(window(),[{at:start,value:6},{at:now,value:6}]);
+  db.telemetry.samples[0].queryCalls=5;
+  assert.deepEqual(window(),[{at:now,value:6}]);
+  db.telemetry.samples=[];
+  assert.deepEqual(window(),[{at:now,value:6}]);
 });

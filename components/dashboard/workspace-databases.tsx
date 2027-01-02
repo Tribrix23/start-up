@@ -5,7 +5,7 @@ import Link from "./workspace-link";
 import {useEffect,useState} from "react";
 import {Toaster} from "sonner";
 import {toast} from "@/lib/notifications/toast";
-import {CheckCircle,WarningCircle} from '@phosphor-icons/react';
+import {CaretDown,CheckCircle,WarningCircle} from '@phosphor-icons/react';
 import {takeDatabaseNotice} from '@/lib/clusters/database-notice';
 import noticeStyles from './sharding-runtime-panel.module.css';
 import ConnectionIcon from "./connection-icon";
@@ -36,6 +36,16 @@ export default function WorkspaceDatabases({ connected, connectHref,clusterId }:
   const [attempt,setAttempt]=useState(0);
   const [loadFailed,setLoadFailed]=useState(false);
   const [recoveries,setRecoveries]=useState<SQLRecovery[]>([]);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  function toggleDetails(id: string) {
+    if (confirm === id) setConfirm('');
+    setExpanded(previous => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
   const [review,setReview]=useState('');
   const pending=confirm?recoveries.find(item=>item.members?.includes(confirm)):undefined;
   const selected=rows.find(row=>row.id===confirm);
@@ -153,7 +163,47 @@ export default function WorkspaceDatabases({ connected, connectHref,clusterId }:
         <h2>Database list unavailable</h2>
         <button className={styles.primary} onClick={()=>{setError(null);setLoadFailed(false);setLoading(true);setAttempt(value=>value+1)}}>Retry</button>
       </section>
-    :rows.length?<div className={styles.table}><table><thead><tr><th>Database</th><th>Provider / region</th><th>Last verification</th><th>Actions</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td><strong className={styles.providerName}><DatabaseProviderIcon adapter={row.adapter} size={18}/>{row.name}</strong><small>{row.host} · {row.database}</small></td><td>{databaseProviderLabels[row.adapter]??row.adapter}<small>{row.region||'No region specified'}</small></td><td>{row.status==='connected'?'Verified':'Unreachable'} · {row.latencyMs} ms<small>{new Date(row.verifiedAt).toLocaleString()} · {row.adapter==='pollybase'?'PollyDB managed storage':row.status==='connected'?'TLS verified':'Last successful verification'}</small></td><td><button disabled={!!busy} onClick={()=>void act(row.id)}>{busy===row.id?'Working…':'Test connection'}</button>{confirm===row.id?<>{pending?<small>Restore direct SQL above first</small>:<button disabled={!!busy} onClick={()=>void act(row.id,true)}>Confirm disconnect</button>}<button disabled={!!busy} onClick={()=>setConfirm('')}>Cancel</button></>:<button disabled={!!busy} onClick={()=>{setReview('');setConfirm(row.id)}}>Disconnect</button>}</td></tr>)}</tbody></table></div>:<section className={styles.empty}>
+    :rows.length ? <div className={styles.table}>
+      <table aria-label="Registered databases">
+        <thead><tr><th scope="col">Database</th><th scope="col">Provider / region</th><th scope="col">Last verification</th><th scope="col">Actions</th></tr></thead>
+        <tbody>{rows.map(row => <tr key={row.id} data-expanded={expanded.has(row.id)}>
+          <td>
+            <button type="button" className={styles.summary} aria-expanded={expanded.has(row.id)}
+              onClick={() => toggleDetails(row.id)}>
+              <DatabaseProviderIcon adapter={row.adapter} size={22}/>
+              <span>
+                <strong>{row.name}</strong>
+                <span className={styles.verification} data-verified={row.status === 'connected'}>
+                  {row.status === 'connected' ? 'Verified' : 'Unreachable'} · {row.region || databaseProviderLabels[row.adapter] || row.adapter}
+                </span>
+              </span>
+              <CaretDown size={17} aria-hidden="true"/>
+            </button>
+            <strong className={styles.providerName}><DatabaseProviderIcon adapter={row.adapter} size={18}/>{row.name}</strong>
+            <div className={styles.detail}><small>{row.host} · {row.database}</small></div>
+          </td>
+          <td><div className={styles.detail}><div>
+            <span className={styles.fieldLabel}>Provider / region</span>
+            {databaseProviderLabels[row.adapter] ?? row.adapter}
+            <small>{row.region || 'No region specified'}</small>
+          </div></div></td>
+          <td><div className={styles.detail}><div>
+            <span className={styles.fieldLabel}>Last verification</span>
+            <span className={styles.verification} data-verified={row.status === 'connected'}>
+              {row.status === 'connected' ? 'Verified' : 'Unreachable'} · {row.latencyMs} ms
+            </span>
+            <small>{new Date(row.verifiedAt).toLocaleString()} · {row.adapter === 'pollybase' ? 'PollyDB managed storage' : row.status === 'connected' ? 'TLS verified' : 'Last successful verification'}</small>
+          </div></div></td>
+          <td><div className={styles.detail}><div>
+            <button disabled={!!busy} onClick={() => void act(row.id)}>{busy === row.id ? 'Working…' : 'Test connection'}</button>
+            {confirm === row.id ? <>
+              {pending ? <small>Restore direct SQL above first</small> : <button disabled={!!busy} onClick={() => void act(row.id,true)}>Confirm disconnect</button>}
+              <button disabled={!!busy} onClick={() => setConfirm('')}>Cancel</button>
+            </> : <button disabled={!!busy} onClick={() => {setReview('');setConfirm(row.id)}}>Disconnect</button>}
+          </div></div></td>
+        </tr>)}</tbody>
+      </table>
+    </div> :<section className={styles.empty}>
       <span className={styles.icon}><ConnectionIcon /></span>
       <div><h2>No databases connected yet</h2><p>Add an external PostgreSQL, Neon, Supabase, or MongoDB Atlas instance via connection string or host credentials. Database changes require explicit policy approval.</p></div>
       <Link className={styles.primary} href={connectHref}>{connect}</Link>

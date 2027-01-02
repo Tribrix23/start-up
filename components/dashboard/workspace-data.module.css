@@ -83,7 +83,7 @@
 .message { display:grid; place-items:center; flex:1; padding:32px; text-align:center; color:var(--muted); }
 .warning { color:#b45309; padding:10px 16px; font-size:12px; max-height:90px; overflow:auto; }
 @media(max-width:760px) {
-  .workspace { height:calc(100dvh - 153px); gap:14px; }
+  .workspace { height:auto; gap:14px; }
   .tools { width:100%; justify-content:space-between; }
   .menu { left:0; right:auto; }
   .layout { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
@@ -129,6 +129,9 @@
 .history button { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:left; flex:none; }
 .history button:hover { color:var(--accent); }
 .runnerBar > strong { margin-right:auto; }
+.runActions { display:contents; }
+.saveQuery > svg,.runActions button > svg { display:none; }
+.runnerBar .saveQuery span { color:inherit; font-size:inherit; }
 .content .runnerBar .menu header { padding:8px; display:flex; justify-content:space-between; }
 .runnerBar summary span { max-width:150px; }
 .editor { resize:vertical; height:30%; min-height:90px; max-height:50%; padding:18px; font:13px/1.7 ui-monospace,monospace; border:0;border-bottom:1px solid var(--line);outline:none;box-shadow:none;background:var(--paper); }
@@ -140,7 +143,7 @@
   .runnerBar summary { padding:6px; gap:4px; }
   .runnerBar summary span { max-width:95px; }
   .runnerBar .menu { width:min(265px,calc(100vw - 60px)); max-height:26dvh; }
-  .runnerBar > button { min-height:34px; padding:6px 8px; }
+
   .schema .menu { width:100%; }
   .fakeList { max-height:110px; }
 }
@@ -240,3 +243,105 @@
 @keyframes tableArrive{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:760px){.databasePending{min-width:132px;flex:none;transition:width 240ms ease,opacity 180ms ease; width:160px}.databasePending[data-loading="false"]{width:0;min-width:0}.databasePending .tablePending{min-width:132px}}
 @media(prefers-reduced-motion:reduce){.loadedEntry,.databasePending .tablePending i,.schemaPending{animation:none}.databasePending{transition:none}}
+
+@media (max-width: 760px) {
+  .workspace > header { gap: 12px; }
+  .workspace > header h1 { margin: 0; }
+  .workspace > header p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .workspace :is(button, summary, input, textarea) { scroll-margin-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+  .tools .picker { flex: 1; min-width: 0; }
+  .tools summary { min-height: 44px; }
+  .tools summary span { flex: 1; max-width: none; }
+  .tools .menu { max-width: calc(100vw - 40px); }
+  .workspace .panel { flex: none; min-height: 0; border-radius: 12px; }
+  .workspace .panel > .body { height: auto; min-width: 0; }
+  .workspace .panel > .body:has(> [data-view]) { height: clamp(344px, calc(100dvh - 372px - env(safe-area-inset-bottom, 0px)), 720px); }
+  .workspace .panel > .body > .message { min-height: 180px; }
+  .layout { grid-template-rows: auto auto; flex: none; }
+  .layout aside { gap: 10px; padding: 12px; min-width: 0; }
+  .layout aside label, .schemaTools .schema summary, .newTableButton { min-height: 44px; }
+  .newTableButton { width: 44px; }
+  .entries { gap: 6px; }
+  .entries button:only-child { width: 100%; max-width: none; }
+  .entries button > span { min-width: 0; overflow-wrap: anywhere; }
+  .content > .scroll {
+    flex: none;
+    min-height: 120px;
+    max-height: 52dvh;
+    overscroll-behavior-y: auto;
+    scrollbar-width: thin;
+  }
+  .rowToolbar { padding: 10px 12px; }
+  .rowToolbar > div { min-width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .rowToolbar > div:focus-within { border-color: var(--accent); }
+  .rowToolbar input, .browser input { border: 0; background: transparent; }
+  .rowToolbar > button { flex: 1 1 auto; }
+  .content footer { justify-content: space-between; padding: 12px; gap: 10px; }
+  .content footer button { min-height: 40px; padding-inline: 14px; }
+  .content footer span:first-child { text-align: center; }
+  .resultHint { display: none; }
+  .sqlBody .layout { grid-template-rows: auto auto; }
+  .content .runnerBar { padding: 10px; gap: 8px; }
+  .runnerBar .picker { order: -1; flex: 1; min-width: 0; }
+  .runnerBar .saveQuery { width: 44px; height: 44px; flex: none; padding: 0; }
+  .runnerBar .saveQuery span { display: none; }
+  .saveQuery > svg,.runActions button > svg { display: block; }
+  .sqlBody .content { position: relative; }
+  .sqlBody .content > .scroll { border-bottom: 1px solid var(--line); }
+  .sqlBody .editor { order: 1; resize: none; border-bottom: 0; }
+  .sqlBody .editor :is(pre,textarea) { height: calc(100% - 50px); padding: 14px; }
+  .runnerBar .runActions {
+    display: flex;
+    gap: 8px;
+    position: absolute;
+    bottom: 8px;
+    right: 10px;
+    z-index: 1;
+  }
+  .runnerBar .runActions button { padding: 6px 11px; min-height: 34px; font-size: 12px; }
+  .scroll .selectCell {
+    position: sticky;
+    left: 0;
+    box-sizing: border-box;
+    min-width: 42px;
+    max-width: 42px;
+    box-shadow: 1px 0 var(--line);
+  }
+  .scroll th.selectCell { z-index: 5; }
+  .scroll td.selectCell { background: var(--paper); z-index: 2; }
+  .scroll :is(th,td).frozen { left: 42px; }
+  .runnerBar summary { padding: 10px; gap: 8px; min-height: 44px; }
+  .runnerBar summary span { flex: 1; max-width: none; }
+  .runnerBar .menu { width: 100%; max-height: 40dvh; }
+
+  .saveStatus:empty { display: none; }
+  .runnerBar .saveStatus:not(:empty) { order: 1; flex-basis: 100%; max-width: none; }
+  .editor { height: clamp(148px, 22dvh, 280px); max-height: 56dvh; }
+  .sqlBody .content > header:not(.runnerBar) { padding: 14px; line-height: 1.5; }
+}
+
+.tableToggle { display: none; }
+@media (max-width: 760px) {
+  .tableToggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    text-align: left;
+    font-weight: 500;
+  }
+  .tableToggle span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tableToggle svg:first-child { color: var(--accent); }
+  .tableToggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+  .browser[data-compact=true] :is(.schema, .entries, label) { display: none; }
+  .browser[data-compact=false] .schemaTools { flex-wrap: wrap; }
+  .browser[data-compact=false] .tableToggle { flex-basis: 100%; }
+  .browser .entries { display: grid; grid-template-columns: minmax(0, 1fr); max-height: 200px; }
+  .browser .entries button { max-width: none; width: 100%; }
+}

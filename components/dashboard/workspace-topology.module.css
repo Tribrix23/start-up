@@ -39,7 +39,7 @@
 .nodes p { font-size: 12px; color: var(--dashboard-muted,#64748b); }
 .workspace :is(a,button):focus-visible { outline: 2px solid var(--dashboard-accent,#4f46e5); outline-offset: 2px; }
 @media (max-width: 1023px) { .palette { display: none; } }
-@media (max-width: 760px) { .workspace { min-height: calc(100dvh - 210px); } .toolbar { padding: 16px 20px; } .actions { gap: 8px; } .actions :is(a,button) { min-height: 40px; } .canvas { min-height: 500px; padding: 24px 20px; } .empty { padding: 28px 20px; } .nodes { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .canvas { min-height: 500px; padding: 24px 20px; } .empty { padding: 28px 20px; } .nodes { grid-template-columns: 1fr; } }
 .viewport { display:block; padding:0; overflow:auto; height:calc(100dvh - 108px); min-height:540px; scrollbar-width:none; }
 .viewport::-webkit-scrollbar { display:none; }
 .stage { position:relative; }
@@ -135,6 +135,21 @@
 .split { min-width:0;min-height:0;overflow:hidden; }.palette {overflow:auto;min-height:0;}.toolbar {flex-shrink:0;min-width:0;}.actions {min-width:0;}
 .viewport {position:relative;height:auto;min-height:0;overflow:hidden;contain:layout paint;overscroll-behavior:none;touch-action:none;}
 .world {position:absolute;inset:0;overflow:hidden;}.stage {position:absolute;left:0;top:0;}.toolDock {top:50%;}
+@media (max-width: 760px) {
+  .toolbar { padding: 12px 16px; gap: 12px; }
+  .title { width: 100%; }
+  .title > span { font-size: 11px; }
+  .title small { margin-left: auto; color: var(--dashboard-muted, #64748b); font-size: 11px; }
+  .actions { display: none; }
+  .split { container-type: size; }
+  /* Leave the upper right for the minimap when the toolbar wraps. */
+  @container (max-height: 440px) {
+    .toolDock { inset: 12px auto auto 12px; transform: none; }
+  }
+  @container (max-height: 320px) {
+    .toolDock { display: grid; grid-template-columns: repeat(2, 1fr); }
+  }
+}
 .viewport {user-select:none;-webkit-user-select:none;}
 .viewport.cutCanvas,.viewport.cutCanvas * {cursor:crosshair!important;}
 .viewport.trashCanvas,.viewport.trashCanvas * {cursor:pointer!important;}

@@ -10,6 +10,20 @@ export function percentile95(values:number[]):number|null {
 
 export type ProbeHistory={id:string;samples:{at:string;ok:boolean;latency:number}[]};
 
+// Managed counters are updated on every operation, with one sample per active hour.
+// Carry an unchanged value across idle time only when all sources have a baseline.
+export function queryWindow(databases:RegisteredDatabase[], readings:ReturnType<typeof databaseMetrics>, hours:number) {
+  const start=readings.now-hours*3600000;
+  const points=readings.series[0].filter(point=>point.at>=start);
+  if(points.length || readings.queries===null || readings.partialQueries)return points;
+  const snapshot={at:readings.now,value:readings.queries};
+  const idle=databases.every(db=>{
+    const last=db.telemetry?.samples?.at(-1);
+    return db.adapter==="pollybase" && last && Date.parse(last.at)<=start && last.queryCalls===db.telemetry?.queryCalls;
+  });
+  return idle ? [{at:start,value:snapshot.value},snapshot] : [snapshot];
+}
+
 export function databaseMetrics(databases:RegisteredDatabase[],now=Date.now(),history:ProbeHistory[] = []) {
   const sources=new Map<string,RegisteredDatabase>();
   for(const database of databases){
@@ -53,14 +67,19 @@ export function databaseMetrics(databases:RegisteredDatabase[],now=Date.now(),hi
     .map(sample=>({at:Date.parse(sample.at),ok:sample.ok,value:sample.latency}))
     .filter(point=>point.at>=now-86400000&&point.at<=now)
     .sort((a,b)=>a.at-b.at);
-  const hourly=new Map<number,{at:number;passed:number;total:number}>();
+  const hourly=new Map<number,{at:number;passed:number;total:number;timed:number;sum:number;peak:number}>();
   let passed=0;
-  for(const {at,ok} of probes){
+  for(const {at,ok,value} of probes){
     const hour=Math.min(23,Math.floor((now-at)/3600000));
-    const bucket=hourly.get(hour)??{at,passed:0,total:0};
+    const bucket=hourly.get(hour)??{at,passed:0,total:0,timed:0,sum:0,peak:0};
     bucket.at=at;
     bucket.total++;
     if(ok){bucket.passed++;passed++;}
+    if(ok && numeric(value)){
+      bucket.timed++;
+      bucket.sum+=value;
+      bucket.peak=Math.max(bucket.peak,value);
+    }
     hourly.set(hour,bucket);
   }
   series[2]=Array.from(hourly.values(),({at,passed,total})=>({at,value:100*passed/total}));
@@ -75,5 +94,12 @@ export function databaseMetrics(databases:RegisteredDatabase[],now=Date.now(),hi
       return {at,value:percentile95(latencies)!};
     });
   }
-  return {now,usingProbes,queries:counts.length?counts.reduce((a,b)=>a+b,0):null,p95:percentile95(latencies),successRate,passed,checks:probes.length,samples:latencies.length,groups,series,partialQueries:counts.length<sources.size};
+  const buckets=[...hourly.values()];
+  const timings=buckets.filter(bucket=>bucket.timed);
+  const trends=[
+    {label:"Probes",value:probes.length || null,unit:"",points:buckets.map(b=>b.total)},
+    {label:"Avg. latency",value:timed.length ? timings.reduce((sum,b)=>sum+b.sum,0)/timed.length : null,unit:" ms",points:timings.map(b=>b.sum/b.timed)},
+    {label:"Peak latency",value:timed.length ? Math.max(...timings.map(b=>b.peak)) : null,unit:" ms",points:timings.map(b=>b.peak)},
+  ];
+  return {now,trends,usingProbes,queries:counts.length?counts.reduce((a,b)=>a+b,0):null,p95:percentile95(latencies),successRate,passed,checks:probes.length,samples:latencies.length,groups,series,partialQueries:counts.length<sources.size};
 }

@@ -3,7 +3,7 @@ import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import Link from "./workspace-link";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowsClockwise, CaretDown, Database, MagnifyingGlass, Trash, Plus } from "@phosphor-icons/react";
+import { ArrowsClockwise, CaretDown, Database, FloppyDisk, Play, MagnifyingGlass, Trash, Plus } from "@phosphor-icons/react";
 import PollybaseRecords from "./pollybase-records";
 import DatabaseProviderIcon from "./database-provider-icon";
 import DatabaseLoadingItem from "./database-loading-item";
@@ -184,6 +184,8 @@ function Explorer({notify,refresh,revision,rowRevision,selection,setSelected,clu
   const visible=groups.filter(t=>t.schema===current && (t.schema+"."+t.name+" "+t.sources.map(s=>s.name).join(" ")).toLowerCase().includes(filter.trim().toLowerCase()));
   const entries=[...visible.map(table=>({name:table.name,table,pending:undefined as PendingTable|undefined})),...pending.filter(item=>item.schema===current&&item.name.toLowerCase().includes(filter.trim().toLowerCase())).map(item=>({name:item.name,table:undefined as Group|undefined,pending:item}))].sort((a,b)=>a.name.localeCompare(b.name));
 
+  const [browseTables, setBrowseTables] = useState(false);
+  const tableToggle = useRef<HTMLButtonElement>(null);
   const placeholder=remembered[1]&&catalog?.errors.length&&!table?"Could not verify the selected table. Retry loading tables.":selection==="[]"?empty:catalog?.errors.length&&!groups.length?"Could not load tables from the selected databases.":current&&!groups.some(group=>group.schema===current)?`No readable tables in ${current} yet. Create a table or check this connection’s permissions.`:!groups.length?"No readable tables found.":"No matching tables.";
   const panel=(view:string)=> <div className={styles.body}>
     <ExplorerMigration key={cluster} cluster={cluster} sources={catalogSources} databases={databases??[]}
@@ -195,11 +197,24 @@ function Explorer({notify,refresh,revision,rowRevision,selection,setSelected,clu
       }}/>
     {!!catalog?.errors.length&&<div role="alert" className={styles.warning}>{catalog.errors.join(" · ")}</div>}
     {schemas.length>0||groups.length>0||pending.length>0||waiting.length>0?<div className={styles.layout}>
-      <aside>
-        <div className={styles.schemaTools}>{schemas.length?<SchemaPicker schemas={schemas} current={current} groups={groups} onChange={name=>{remember([name,"",""]);setFilter("")}}/>:<div className={styles.schemaPending} aria-hidden="true"/>}<button type="button" className={styles.newTableButton+" "+motion.trigger} aria-label="New table" title="New table" onClick={()=>setCreating(true)}><span className={styles.newTableGlyph}><NavigationIcon name="data" size={18}/><Plus size={10}/></span></button></div>
+      <aside className={styles.browser} data-compact={!!table && !browseTables && !pending.length}>
+        <div className={styles.schemaTools}>
+          {table && !pending.length && <button type="button" ref={tableToggle} className={styles.tableToggle}
+            aria-expanded={browseTables} aria-label={`Browse tables, selected ${table.schema}.${table.name}`}
+            onClick={() => setBrowseTables(open => !open)}>
+            <NavigationIcon name="data" size={17}/>
+            <span>{table.schema}.{table.name}</span><CaretDown size={15}/>
+          </button>}
+          {schemas.length?<SchemaPicker schemas={schemas} current={current} groups={groups} onChange={name=>{remember([name,"",""]);setFilter("")}}/>:<div className={styles.schemaPending} aria-hidden="true"/>}<button type="button" className={styles.newTableButton+" "+motion.trigger} aria-label="New table" title="New table" onClick={()=>setCreating(true)}><span className={styles.newTableGlyph}><NavigationIcon name="data" size={18}/><Plus size={10}/></span></button></div>
         <label><MagnifyingGlass size={15}/><input type="search" aria-label="Filter tables" placeholder="Filter tables…" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
         <div className={styles.entries}>
-          {entries.map(entry=>entry.table?<button className={motion.trigger+" "+styles.loadedEntry} key={entry.table.key} aria-pressed={entry.table===table} onClick={()=>choose(entry.table!.key)}>
+          {entries.map(entry=>entry.table?<button className={motion.trigger+" "+styles.loadedEntry} key={entry.table.key} aria-pressed={entry.table===table} onClick={()=>{
+              choose(entry.table!.key);
+              if (tableToggle.current?.offsetWidth) {
+                setBrowseTables(false);
+                tableToggle.current.focus({preventScroll:true});
+              }
+            }}>
             <NavigationIcon name="data" size={16}/><span>{entry.table.name}<small>{entry.table.sources.map(s=>s.name).join(", ")}</small></span>
           </button>:entry.pending?.error?<div key={entry.pending.id} className={styles.tableLoadError} role="alert"><span>{entry.name}<small>{entry.pending.error}</small></span><button type="button" onClick={()=>void loadNewTable(entry.pending!)}>Retry</button></div>:<div key={entry.pending!.id} className={styles.tablePending} role="status" aria-label={'Loading table '+entry.name}><i/><span><i/><i/></span></div>)}
           {waiting.length>0&&<span role="status" className={styles.rowStatus}>Loading {waiting.length} databases</span>}
@@ -215,7 +230,7 @@ function Explorer({notify,refresh,revision,rowRevision,selection,setSelected,clu
       </div>:selection!=="[]"&&(!catalog||catalog.pending)?<Skeleton rowsOnly/>:<div className={styles.message}>{placeholder}</div>}
     </div>:selection!=="[]"&&!catalog?<Skeleton/>:<div className={styles.message}><span>{placeholder}</span>{selection!=="[]"&&databases?.some(db=>db.adapter!=="mongo")&&<button type="button" className={base.edit} onClick={()=>setCreating(true)}><NavigationIcon name="data" size={16}/>New table</button>}{!!catalog?.errors.length&&<button type="button" className={base.edit} onClick={refresh}>Retry loading tables</button>}</div>}
   </div>;
-  return <>{creating&&<CreateTableDialog cluster={cluster} selected={JSON.parse(selection)} databases={databases??[]} close={()=>setCreating(false)} done={createdTable}/>}<WorkspaceTabs urlKey="option" label="Data workspace tools" items={["Explorer","SQL","Schema"].map(label=>({
+  return <>{creating&&<CreateTableDialog cluster={cluster} selected={JSON.parse(selection)} databases={databases??[]} close={()=>setCreating(false)} done={createdTable}/>}<WorkspaceTabs dock urlKey="option" label="Data workspace tools" items={["Explorer","SQL","Schema"].map(label=>({
     id:label.toLowerCase(),label,className:styles.panel,content:label==="Schema"?<div className={styles.body}><SchemaDiagram groups={groups} cluster={cluster} selection={selection} loading={!catalog&&selection!=="[]"}/></div>:label==="SQL"?<Runner refresh={refresh} notify={notify} cluster={cluster} databases={databases} databasesHref={databasesHref} table={table} initial={JSON.parse(selection)}/>:panel(label.toLowerCase())
   }))}/></>;
 }
@@ -606,15 +621,20 @@ function Runner({refresh,notify,cluster,databases,databasesHref,initial,table}:O
       </aside>
       <div className={styles.content}>
         <header className={styles.runnerBar}>
-          <strong>{currentQuery.name??"Query "+(queries.indexOf(currentQuery)+1)}</strong><span role="status" className={styles.saveStatus}>{saveStatus}</span><button className={base.edit} disabled={saving||!loadedQueries||!sql.trim()} onClick={()=>void saveQuery()}>{saving?"Saving…":"Save"}</button>
+          <strong>{currentQuery.name??"Query "+(queries.indexOf(currentQuery)+1)}</strong><span role="status" className={styles.saveStatus}>{saveStatus}</span>
+          <button className={base.edit+" "+styles.saveQuery} aria-label={saving?"Saving query":"Save query"} title="Save query" disabled={saving||!loadedQueries||!sql.trim()} onClick={()=>void saveQuery()}>
+            <FloppyDisk size={19} aria-hidden="true"/><span>{saving?"Saving…":"Save"}</span>
+          </button>
           <Picker pending={!targetsReady} sql databases={databases} databasesHref={databasesHref} selected={targets} setSelected={ids=>{reset();setTargets(ids)}}/>
-          {multiple&&included.length===1&&<button className={base.edit} disabled={busy} onClick={()=>run(true)}>Run one</button>}
-          <button className={base.primary} disabled={busy||!included.length||!sql.trim()} onClick={()=>run()}>{busy?"Running…":multiple&&included.length===1?"Run all":"Run query"}</button>
+          <div className={styles.runActions}>
+            {multiple&&included.length===1&&<button className={base.edit} disabled={busy} onClick={()=>run(true)}>Run one</button>}
+            <button className={base.primary} disabled={busy||!included.length||!sql.trim()} onClick={()=>run()}><Play size={13} weight="fill" aria-hidden="true"/>{busy?"Running…":multiple&&included.length===1?"Run all":"Run query"}</button>
+          </div>
         </header>
         <SQLEditor className={styles.editor} aria-label="SQL query" spellCheck={false} maxLength={16384} value={sql}
           onChange={e=>{reset();setDraft(e.target.value)}} placeholder="SELECT * FROM public.users LIMIT 25;"
           onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();void saveQuery();return}if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void run()}}}/>
-        <header><strong>Results</strong><span>SELECT returns 100 rows by default, up to 500 · Use BEGIN and COMMIT for atomic changes on one database</span></header>
+        <header><strong>Results</strong><span className={styles.resultHint}>SELECT returns 100 rows by default, up to 500 · Use BEGIN and COMMIT for atomic changes on one database</span></header>
         <div className={styles.scroll}>
           {busy?<Skeleton rowsOnly/>:!result?<div className={styles.message}>{included.length?"Run a query to see results here.":"Choose databases in the SQL editor to run a query."}</div>:<>
             {result.summary&&<div className={styles.message} role="status">{result.summary}</div>}

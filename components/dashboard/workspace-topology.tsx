@@ -8,12 +8,15 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {Toaster} from "sonner";
 import {toast} from "@/lib/notifications/toast";
-import { ArrowsOut, MagicWand, Plus, TreeStructure, X } from '@phosphor-icons/react';
+import { ArrowsOut, MagicWand, Plus, X } from '@phosphor-icons/react';
 import { databaseProviderLabels, type RegisteredDatabase } from '@/lib/clusters/database-overview';
 import { compatibleAdapters, policyConnectionIssue, defaultPolicySettings, policyConfigurationSignature, policyConfigurationStatus, layoutTopology, resolveTopologyPositions, policyTypes, topologyLinkGeometry, policyDatabaseIDs, withShardingMembers, type TopologyGraph, type TopologyEdge, type PortSide } from '@/lib/clusters/topology';
 import DatabaseProviderIcon from './database-provider-icon';
 import TopologyIcon from './topology-icon';
 import { TopologyToolIcon, useTopologyCursors } from './topology-tool-icon';
+import NavigationIcon from './navigation-icon';
+import motion from './navigation-motion.module.css';
+import { WorkspaceDock } from './workspace-dock';
 import TopologyMinimap from './topology-minimap';
 import { MigrationSpinner } from './migration-progress';
 import { shardPolicyWorking } from '@/lib/clusters/topology';
@@ -357,11 +360,20 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   function chooseSource(source:string){setEditing(current=>{if(!current)return current;const targets=attachedIDs.filter(id=>id!==source);return {...current,source,target:targets[0]??'',targets,ports:{...current.ports,source:current.ports?.targets?.[source]??'right'}};});}
   function chooseTarget(target:string,selected:boolean){setEditing(current=>{if(!current)return current;const targets=[...new Set([current.target,...current.targets??[]].filter(Boolean))].filter(id=>id!==target);if(selected)targets.push(target);return {...current,target:targets[0]??'',targets};});}
   function patchSettings(patch:Record<string,string|number>){setEditing(value=>value&&({...value,settings:{...value.settings,...patch}}));}
+  const actions = <>
+    <button type="button" className={styles.primary} disabled={!ready||saving} onClick={()=>{const view=viewport.current;const center={x:((view?.clientWidth??800)/2-cameraRef.current.x)/scale-140,y:((view?.clientHeight??600)/2-cameraRef.current.y)/scale-55};const edge:TopologyEdge={id:crypto.randomUUID(),source:'',target:'',type:'sharding',draft:true,name:'Policy',description:'',position:center,settings:defaultPolicySettings('sharding')};setPending(current=>[...current,edge]);setTool('cursor');setError('');}}><Plus size={16}/>Add policies</button>
+    <button disabled={!ready || !nodes.length} onClick={()=>fit()}><ArrowsOut size={16} />Fit view</button>
+    <button disabled={!ready || !nodes.length || saving} onClick={async () => {if(graph){const edges=graph.edges.map(({position,...edge})=>{if(edge.draft)return {...edge,position:position??{x:80,y:80}};return edge;});if(await save({ ...graph,edges,positions: defaults }))fit(defaults,edges);}}}><MagicWand size={16} />Auto-layout</button>
+    <Link className={motion.trigger} data-icon-motion="policies" href={policiesHref}><NavigationIcon name="policies" size={16} />Policies</Link>
+  </>;
+  const nodeCount = nodes.length + visibleEdges.length;
+  const edgeCount = routedEdges.reduce((total, item) => total + (item.path.match(/M/g)?.length ?? 0), 0);
   return <div className={styles.workspace} onKeyDown={event => { if (event.key === "Escape") selectTool('cursor'); }}>
     {!launchComplete&&<WorkspaceLaunch ready={ready||!!error} onComplete={finishLaunch}/>}
     <header className={styles.toolbar}>
-      <div className={styles.title}><h1>Topology</h1><span>{ready ? `${nodes.length+visibleEdges.length} nodes · ${routedEdges.reduce((total,item)=>total+(item.path.match(/M/g)?.length??0),0)} edges` : 'Loading topology…'}</span><small aria-live="polite">{saving ? 'Saving…' : error ? 'Needs attention' : pending.length ? `${pending.length} unsaved ${pending.length === 1 ? 'link' : 'links'}` : connection ? 'Drawing link…' : ready ? graph.edges.some(edge=>edge.draft) ? 'Saved · includes inactive policies' : 'Saved' : ''}</small></div>
-      <div className={styles.actions}><button type="button" className={styles.primary} disabled={!ready||saving} onClick={()=>{const view=viewport.current;const center={x:((view?.clientWidth??800)/2-cameraRef.current.x)/scale-140,y:((view?.clientHeight??600)/2-cameraRef.current.y)/scale-55};const edge:TopologyEdge={id:crypto.randomUUID(),source:'',target:'',type:'sharding',draft:true,name:'Policy',description:'',position:center,settings:defaultPolicySettings('sharding')};setPending(current=>[...current,edge]);setTool('cursor');setError('');}}><Plus size={16}/>Add policies</button><button disabled={!ready || !nodes.length} onClick={()=>fit()}><ArrowsOut size={16} />Fit view</button><button disabled={!ready || !nodes.length || saving} onClick={async () => {if(graph){const edges=graph.edges.map(({position,...edge})=>{if(edge.draft)return {...edge,position:position??{x:80,y:80}};return edge;});if(await save({ ...graph,edges,positions: defaults }))fit(defaults,edges);}}}><MagicWand size={16} />Auto-layout</button><Link href={policiesHref}><TreeStructure size={16} />Policies</Link></div>
+      <div className={styles.title}><h1>Topology</h1><span>{ready ? `${nodeCount} ${nodeCount === 1 ? 'node' : 'nodes'} · ${edgeCount} ${edgeCount === 1 ? 'edge' : 'edges'}` : 'Loading topology…'}</span><small aria-live="polite">{saving ? 'Saving…' : error ? 'Needs attention' : pending.length ? `${pending.length} unsaved ${pending.length === 1 ? 'link' : 'links'}` : connection ? 'Drawing link…' : ready ? graph.edges.some(edge=>edge.draft) ? 'Saved · includes inactive policies' : 'Saved' : ''}</small></div>
+      <div className={styles.actions}>{actions}</div>
+      <WorkspaceDock>{actions}</WorkspaceDock>
     </header>
     <div className={styles.split}>
       <Toaster id={notificationId} className={styles.saveToaster} position="top-right" duration={3600} visibleToasts={1} closeButton swipeDirections={[]} toastOptions={{unstyled:true,classNames:{toast:styles.saveToast,title:styles.saveToastTitle,description:styles.saveToastDescription,closeButton:styles.saveToastClose}}}/>

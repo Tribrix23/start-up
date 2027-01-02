@@ -1,5 +1,5 @@
 "use client";
-import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
+import { dashboardFetch, reconnected } from "@/lib/dashboard/dashboard-fetch";
 
 import { ViewTransition, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "./workspace-link";
@@ -24,7 +24,7 @@ import { workspacePath } from "@/lib/dashboard/cluster-config";
 import type { AuthenticatedUser } from "@/lib/auth/sessions";
 import ActionNotice from './action-notice';
 
-type DashboardState = { preferences: Preferences; updatePreferences: (patch: Partial<Preferences>) => void; preferencesStatus: string; updateCluster:(id:string,changes:Partial<ClusterDraft>)=>void; removeCluster: (id:string) => void; userId: string; profile: AuthenticatedUser; drafts: ClusterDraft[]; addDraft: (draft: NewCluster, password: string, blueprint?: string) => Promise<string | null> };
+type DashboardState = { dockTarget: HTMLDivElement | null; preferences: Preferences; updatePreferences: (patch: Partial<Preferences>) => void; preferencesStatus: string; updateCluster:(id:string,changes:Partial<ClusterDraft>)=>void; removeCluster: (id:string) => void; userId: string; profile: AuthenticatedUser; drafts: ClusterDraft[]; addDraft: (draft: NewCluster, password: string, blueprint?: string) => Promise<string | null> };
 const DashboardContext = createContext<DashboardState | null>(null);
 
 export function useDashboard() {
@@ -65,16 +65,71 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
   }, [preferences]);
   const { open } = useSiteActions();
   const params = useParams();
-  const inWorkspace = usePathname().endsWith("/workspace");
+  const pathname = usePathname();
+  const inWorkspace = pathname.endsWith("/workspace");
   const search = useSearchParams();
   const clusterId = typeof params.clusterId === "string" ? params.clusterId : null;
+  const [dockTarget, setDockTarget] = useState<HTMLDivElement | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [logout, setLogout] = useState<"idle" | "pending" | "complete">("idle");
   const signingOut = logout !== "idle";
   const [signOutError, setSignOutError] = useState("");
   const [drafts, setDrafts] = useState<ClusterDraft[]>(initialClusters);
+  const directoryRevision = useRef(0);
+  useEffect(() => {
+    const base = clusterPath(userId);
+    if (signingOut || (pathname !== base && pathname !== base + "/connect-cli")) return;
+    let timer: number | undefined;
+    let active: AbortController | undefined;
+
+    async function sync() {
+      window.clearTimeout(timer);
+      if (document.hidden || !navigator.onLine) {
+        active?.abort();
+        active = undefined;
+        return;
+      }
+      if (active) return;
+      const controller = new AbortController();
+      active = controller;
+      const revision = directoryRevision.current;
+      let delay = 10000;
+      try {
+        const response = await dashboardFetch("/api/clusters", { cache: "no-store", signal: controller.signal });
+        if (!response.ok) return;
+        const { clusters } = await response.json();
+        if (!Array.isArray(clusters) || !clusters.every(item =>
+          typeof item?.id === "string" && typeof item.name === "string" && typeof item.plan === "string"
+        )) return;
+        delay = 3000;
+        // A delete completed while this snapshot was in flight.
+        if (controller.signal.aborted || revision !== directoryRevision.current) return;
+        setDrafts(previous => JSON.stringify(previous) === JSON.stringify(clusters) ? previous : clusters);
+      } catch {
+        // Keep the last successful snapshot through transient outages.
+      } finally {
+        if (!controller.signal.aborted) {
+          active = undefined;
+          timer = window.setTimeout(sync, delay);
+        }
+      }
+    }
+
+    const events = ["focus", "online", "offline", "pageshow", reconnected];
+    events.forEach(event => window.addEventListener(event, sync));
+    document.addEventListener("visibilitychange", sync);
+    void sync();
+    return () => {
+      window.clearTimeout(timer);
+      active?.abort();
+      events.forEach(event => window.removeEventListener(event, sync));
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [pathname, signingOut, userId]);
+
   const [deletionNotice,setDeletionNotice]=useState({message:'',sequence:0});
   function removeCluster(id:string){
+    directoryRevision.current++;
     const cluster=drafts.find(item=>item.id===id);
     setDrafts(previous=>previous.filter(item=>item.id!==id));
     setDeletionNotice(previous=>({message:cluster?`${cluster.name} was deleted. Connected provider databases were kept.`:'Cluster deleted. Connected provider databases were kept.',sequence:previous.sequence+1}));
@@ -144,13 +199,13 @@ export default function DashboardShell({ userId, profile, avatarUrls = [], child
     }
   }
 
-  return <DashboardContext.Provider value={{ preferences, updatePreferences, preferencesStatus, userId, profile, drafts, addDraft,updateCluster:(id,changes)=>setDrafts(previous=>previous.map(cluster=>cluster.id===id?{...cluster,...changes}:cluster)), removeCluster }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme} style={appearanceColors(preferences, resolvedTheme === "dark")}>
+  return <DashboardContext.Provider value={{ dockTarget, preferences, updatePreferences, preferencesStatus, userId, profile, drafts, addDraft,updateCluster:(id,changes)=>setDrafts(previous=>previous.map(cluster=>cluster.id===id?{...cluster,...changes}:cluster)), removeCluster }}><div className={styles.page} data-dashboard-root data-theme={resolvedTheme} style={appearanceColors(preferences, resolvedTheme === "dark")}>
     <ActionNotice title="Deleted Successfully" message={deletionNotice.message} sequence={deletionNotice.sequence} tone="success"/>
     <header className={styles.header} data-dashboard-header>
       <div className={styles.identity}><ViewTransition name="auth-brand" default="none" share={{ "cluster-entry": "cluster-brand-morph", default: "none" }}><Brand /></ViewTransition><span className={styles.separator}>/</span>{clusterId ? <><WorkspaceSwitcher clusterId={clusterId} /><Link className={workspaceStyles.headerConnect} href={workspacePath(userId, clusterId, "connect") + (search.get("preview") === "connected" ? "&preview=connected" : "")}><ConnectionIcon />Connect database</Link></> : <Link href={clusterPath(userId)} transitionTypes={["cluster-navigation"]} className={styles.pageLabel}>Dashboard</Link>}</div>
       <div className={styles.actions}>
         <nav className={styles.shortcutDock} aria-label="Dashboard shortcuts">
-          <DashboardTools />
+          <DashboardTools setDockTarget={setDockTarget} workspaceId={inWorkspace ? clusterId : null} onDocs={() => open("docs")} />
           <button className={`${styles.iconButton} ${motion.trigger}`} type="button" aria-label="Documentation" onClick={() => open("docs")}><NavigationIcon name="docs" size={17} /><span>Docs</span></button>
         </nav>
         {paid ? <PlanBadge plan={accountPlan} /> : <Link href="/pricing" scroll={false} className={styles.upgrade}>Upgrade</Link>}

@@ -56,3 +56,12 @@
 .card{left:0;top:0;contain:layout style;}
 .diagram[data-interacting=true] .card{box-shadow:none;transition:none;}
 .viewport[hidden]{display:none;}
+
+@media (max-width: 760px) {
+  .viewSwitch { position: static; align-self: flex-start; margin: 8px 12px; }
+  .viewSwitch button { width: 44px; height: 38px; }
+  .dock { top: 8px; right: 12px; transform: none; max-height: calc(100% - 16px); }
+  .viewport { min-height: 0; border-top: 1px solid var(--line); }
+  .schemaDetails { padding: 12px; }
+  .minimap { width: min(38%, 144px); height: auto; aspect-ratio: 11 / 7; }
+}

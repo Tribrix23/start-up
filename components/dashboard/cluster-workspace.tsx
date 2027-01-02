@@ -5,7 +5,7 @@ import WorkspaceTour from "./workspace-tour";
 import { useCallback,useEffect,useMemo,useState } from "react";
 import Link from "./workspace-link";
 import { useSearchParams } from "next/navigation";
-import { ChartBar, CheckCircle, Circle, Database, List, X } from "@phosphor-icons/react";
+import { ChartBar, CheckCircle, Circle, Database } from "@phosphor-icons/react";
 import { databaseSetupProgress, type RegisteredDatabase } from "@/lib/clusters/database-overview";
 import { workspacePath,resolveCluster } from "@/lib/dashboard/cluster-config";
 import { useDashboard } from "./dashboard-shell";
@@ -37,7 +37,6 @@ const checklist = [
 
 export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { userId: string; clusterId: string;clusterUUID?:string }) {
   const query = useSearchParams();
-  const [navigationOpen, setNavigationOpen] = useState(false);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const requested = query.get("") ?? query.get("view") ?? "home";
   const current = workspaceNavigation.find(item => item.id === (requested === "connect" ? "databases" : requested)) ?? workspaceNavigation[0];
@@ -83,8 +82,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
     + (connected ? "&preview=connected" : "");
 
   return <div className={styles.shell}>
-    <button className={styles.mobileToggle} type="button" aria-expanded={navigationOpen} aria-controls="cluster-navigation" onClick={() => setNavigationOpen(!navigationOpen)}>{navigationOpen ? <X size={18} /> : <List size={18} />}<span>{current.label}</span></button>
-    <aside className={`${styles.sidebar} ${navigationOpen ? styles.sidebarOpen : ""} ${(preferences.sidebar === "Open" || (preferences.sidebar === "Expand on hover" && sidebarExpanded)) ? styles.sidebarExpanded : ""}`} id="cluster-navigation" aria-label="Cluster navigation" data-sidebar-behavior={preferences.sidebar}
+    <aside className={`${styles.sidebar} ${(preferences.sidebar === "Open" || (preferences.sidebar === "Expand on hover" && sidebarExpanded)) ? styles.sidebarExpanded : ""}`} id="cluster-navigation" aria-label="Cluster navigation" data-sidebar-behavior={preferences.sidebar}
       onPointerEnter={event => { if (event.pointerType === "mouse") setSidebarExpanded(true); }}
       onPointerLeave={event => { if (event.pointerType === "mouse") setSidebarExpanded(false); }}
       onFocus={event => { if (event.target.matches(":focus-visible")) setSidebarExpanded(true); }}
@@ -94,7 +92,7 @@ export default function ClusterWorkspace({ userId, clusterId,clusterUUID }: { us
         const groupStart = item.group && item.group !== workspaceNavigation[index - 1]?.group;
         return <div key={item.id} className={item.id === "settings" ? styles.settingsNav : undefined}>
           {groupStart && item.id !== "settings" && <span className={styles.group}>{item.group}</span>}
-          <Link className={motion.trigger} data-icon-motion={item.id} href={href(item.id)} aria-label={item.label} title={item.label} aria-current={current.id === item.id ? "page" : undefined} onClick={() => setNavigationOpen(false)}><NavigationIcon name={item.id} /><span>{item.label}</span></Link>
+          <Link className={motion.trigger} data-icon-motion={item.id} href={href(item.id)} aria-label={item.label} title={item.label} aria-current={current.id === item.id ? "page" : undefined}><NavigationIcon name={item.id} /><span>{item.label}</span></Link>
         </div>;
       })}</nav>
     </aside>
