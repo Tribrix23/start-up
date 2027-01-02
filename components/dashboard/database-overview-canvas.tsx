@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowUpRight, CornersOut } from '@phosphor-icons/react';
 import { databaseProviderLabels, type RegisteredDatabase } from '@/lib/clusters/database-overview';
-import { resolveTopologyPositions, policyConfigurationStatus, topologyLinkGeometry, type TopologyGraph } from '@/lib/clusters/topology';
+import { resolveTopologyPositions, policyTypeLabel, policyConfigurationStatus, topologyLinkGeometry, type TopologyGraph } from '@/lib/clusters/topology';
 import useCanvasWheel,{zoomCanvas} from "./use-canvas-wheel";
 
 import DatabaseProviderIcon from './database-provider-icon';
@@ -82,7 +82,7 @@ export default function DatabaseOverviewCanvas({databases,graph,topologyHref,una
        href={topologyHref} title={edge.name} style={{left:point.x,top:point.y}}>
        <div className={editor.nodeHead}>
          <Image src="/pollybase-symbol-transparent.png" alt="" width={28} height={28} sizes="96px"/>
-         <div><h2>{edge.name.trim()||"Policy"}</h2><p>{edge.type.charAt(0).toUpperCase()+edge.type.slice(1)}</p></div>
+         <div><h2>{edge.name.trim()||"Policy"}</h2><p>{policyTypeLabel(edge.type)}</p></div>
        </div>
        <div className={editor.nodeFoot}>{edge.draft ? policyConfigurationStatus(edge,true,databases).label : "Open policy in topology"}</div>
      </Link>

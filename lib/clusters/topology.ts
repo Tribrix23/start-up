@@ -66,11 +66,17 @@ export function policyConfigurationSignature(edge:TopologyEdge):string {
   const ordered=Object.fromEntries(Object.entries(settings).filter(([,value])=>value!==undefined&&value!=='').sort(([a],[b])=>a.localeCompare(b)));
   return JSON.stringify({name:edge.name.trim()||`${edge.type.charAt(0).toUpperCase()+edge.type.slice(1)} policy`,description:(edge.description??'').trim(),type:edge.type,members:edge.type==='sharding'?members:{source:edge.source,targets:[...new Set([edge.target,...edge.targets??[]].filter(Boolean))].sort()},settings:ordered});
 }
+export function policyTypeLabel(type:string) {
+  return type==="routing"||type==="resilience" ? "Availability" : type.charAt(0).toUpperCase()+type.slice(1);
+}
 export const policyTypes = ['replication', 'sharding', 'routing', 'resilience'] as const;
 export function policyConnectionIssue(type: string, adapters: string[]) {
   if (type === 'replication') {
     if (adapters.includes('mongo')) return 'Replication requires PostgreSQL databases.';
     if (adapters.includes('pollybase')) return 'Wait for PollyDB isolation to be ready before replicating tables.';
+  } else if (type === 'routing') {
+    if(adapters.includes('pollybase'))return 'Wait for PollyDB isolation to be ready before routing reads.';
+    if(adapters.includes('mongo'))return 'Read routing requires PostgreSQL databases.';
   } else if (type !== 'sharding' && adapters.some(adapter => adapter === 'pollybase' || adapter === 'pollybase-isolated')) {
     return 'PollyDB supports sharding and asynchronous snapshot replication. This policy requires external databases.';
   }

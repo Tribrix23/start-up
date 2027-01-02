@@ -6,7 +6,7 @@ export type ReplicationWal={
   sampledAt:string|null; validUntil:string|null; lastMessageAt:string|null;
   restartLsn:string|null; confirmedFlushLsn:string|null;
 };
-export type ReplicationTarget={wal?:ReplicationWal;copiedRows?:number|null;pendingKeys?:number|null;oldestPendingAt?:string|null;connectionId?:string;id:string;jobId:string;name:string;subscription:string;state:string;lagBytes:number|null;message:string;checkedAt:string|null};
+export type ReplicationTarget={lastSyncedAt?:string|null;wal?:ReplicationWal;copiedRows?:number|null;pendingKeys?:number|null;oldestPendingAt?:string|null;connectionId?:string;id:string;jobId:string;name:string;subscription:string;state:string;lagBytes:number|null;message:string;checkedAt:string|null};
 export type ReplicationSnapshot={jobs:ReplicationJob[];targets:ReplicationTarget[];limits:ReplicationLimits};
 export const replicationLabels:Record<string,string>={incremental:'Incremental',synced:'Snapshot synced',queued:'Queued',copying:'Synchronizing',streaming:'Streaming',paused:'Paused',stopping:'Stopping',stopped:'Stopped',attention:'Needs attention','awaiting-config':'Publisher setup required','plan-blocked':'Plan action required'};
 export function replicationPolicyState(jobs:ReplicationJob[],policyId:string){

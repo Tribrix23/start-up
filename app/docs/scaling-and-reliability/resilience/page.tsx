@@ -17,9 +17,9 @@ export default function Page() {
           body: (
             <>
               <p>
-                Open <strong>Policies → Resilience</strong> and check the affected table. If one replica
+                Open <strong>Policies → Availability</strong> and check the affected table. If one replica
                 stops responding, an eligible automatic SQL read can try another replica or return to the
-                source. This fallback works without adding a Resilience link in Topology.
+                source. Read fallback uses eligible replicas without a separate resilience policy.
               </p>
               <Demo scene="fallback" />
               <p>
@@ -36,7 +36,7 @@ export default function Page() {
           body: (
             <>
               <p>
-                A replica cannot become the writer just because a request timed out. Check the request ID
+                Availability can monitor a public table and initiate recovery after three failed source checks. Enable this explicitly with fresh MFA verification. Source-verified recovery compares both tables before fencing. For eligible Pollybase-hosted databases, the platform manages the infrastructure mapping and fencing automatically. Customers do not need AWS access or resource registration. Outage failover requires explicit acceptance of possible loss of unreplicated writes and waits for confirmed source isolation before promotion. Databases on shared infrastructure are ineligible for instance-level outage fencing. Check the request ID
                 and status in <strong>Logs & Alerts</strong>. If you lost the reply to a write, query the
                 source by primary key once it is reachable and compare the stored values with the intended
                 change.

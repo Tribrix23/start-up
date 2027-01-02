@@ -36,7 +36,8 @@ test('policy choices respect all connected databases',()=>{
   assert.equal(policyConnectionIssue('sharding',[managed,'supabase']),'');
   assert.equal(!!policyConnectionIssue('replication',[managed,'supabase']),managed==='pollybase');
   assert.equal(!!policyConnectionIssue('replication',['supabase',managed]),managed==='pollybase');
-  for(const type of ['routing','resilience']){
+  assert.equal(!!policyConnectionIssue('routing',['supabase',managed]),managed==='pollybase');
+  for(const type of ['resilience']){
    assert.match(policyConnectionIssue(type,['supabase','neon',managed]),/PollyDB/);
   }
  }

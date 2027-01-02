@@ -1,4 +1,5 @@
 "use client";
+import AvailabilityRecovery from "./availability-recovery";
 import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import { useRef, useState } from "react";
@@ -42,10 +43,11 @@ export default function ResiliencePanel({ clusterId, snapshot, error, refresh, o
   }
 
   return <>
+    <AvailabilityRecovery clusterId={clusterId} snapshot={snapshot}/>
     <article className={styles.draft}>
       <h2>Automatic read fallback</h2>
       <p>For eligible gateway reads, Pollybase checks replication health, skips slow or unavailable replicas and retries a failed connection on another eligible replica or the source. Strong reads stay on the source.</p>
-      <p>Writes never switch automatically. Planned promotion requires a reachable source and one healthy asynchronous replica. It applies to one table at a time.</p>
+      <p>Automatic recovery and outage failover are opt-in above. Outage mode requires registered external fencing and explicit data-loss consent. Planned promotion remains available below for a reachable source and one healthy asynchronous replica, one table at a time.</p>
       {error ? <p role="alert">{error}</p> : !snapshot ? <p>Checking replication…</p> :
         !jobs.some(job => job.state !== "stopped") && <p>No active replicated tables. Reads stay on the requested database.</p>}
       <button type="button" className={styles.edit} onClick={openReplication}>View replication</button>
