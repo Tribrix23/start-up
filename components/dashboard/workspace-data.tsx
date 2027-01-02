@@ -5,6 +5,7 @@ import Link from "./workspace-link";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowsClockwise, CaretDown, Database, FloppyDisk, Play, MagnifyingGlass, Trash, Plus } from "@phosphor-icons/react";
 import PollybaseRecords from "./pollybase-records";
+import RecordsDisclosure from "./records-disclosure";
 import DatabaseProviderIcon from "./database-provider-icon";
 import DatabaseLoadingItem from "./database-loading-item";
 import ExplorerMigration from "./explorer-migration";
@@ -380,6 +381,8 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
   const managed=(result??loaded?.data)?.items.some(item=>item.value.managed);
   const builtIn=group.schema==="public"&&group.name==="records"&&group.sources.some(source=>source.adapter==="pollybase");
   const [recordsOpen,setRecordsOpen]=useState(false);
+  const [recordsVisited,setRecordsVisited]=useState(false);
+  const recordsId=useId();
   const nativeSources=group.sources.filter(source=>source.adapter==="pollybase");
   const selectable=!!result&&!result.pending&&group.schema==="public"&&(native?keyColumn>=0:rows.every(r=>r.token));
   const ids=rows.map(({source,row,token})=>JSON.stringify([source.id,native?row[keyColumn]:token]));
@@ -404,9 +407,9 @@ function Rows({notify,group,cluster,refresh,catalog,databases,selection,revision
     <div className={styles.rowToolbar}>
     <FilterBar group={group} filters={filters} loading={refreshing} apply={next=>setQuery({page:0,filters:next,sort})}/>
     {native&&chosen.length>0&&<button type="button" disabled={!selectable} className={base.edit} onClick={copyRecords}>Copy selected ({chosen.length})</button>}
-    {builtIn?<button type="button" className={base.edit} aria-expanded={recordsOpen} onClick={()=>setRecordsOpen(open=>!open)}>{recordsOpen?"Close records":"Manage records"}</button>:<InsertMenu selectedCount={selected.length} onDelete={()=>show("delete")} databases={databases} selection={selection} managed={!!managed} group={group} cluster={cluster} addColumn={()=>show("add")} done={message=>{notify(message);setQuery({...query,page:0})}}/>}
+    {builtIn?<button type="button" className={base.edit} aria-expanded={recordsOpen} aria-controls={recordsId} onClick={()=>{setRecordsVisited(true);setRecordsOpen(open=>!open)}}>{recordsOpen?"Close records":"Manage records"}</button>:<InsertMenu selectedCount={selected.length} onDelete={()=>show("delete")} databases={databases} selection={selection} managed={!!managed} group={group} cluster={cluster} addColumn={()=>show("add")} done={message=>{notify(message);setQuery({...query,page:0})}}/>}
     </div>
-    {recordsOpen&&nativeSources.map(source=><PollybaseRecords key={source.id} clusterId={cluster} databaseId={source.id} name={source.name} onChange={async()=>{setQuery({...query,page:0})}}/>)}
+    <RecordsDisclosure id={recordsId} open={recordsOpen}>{recordsVisited&&nativeSources.map(source=><PollybaseRecords key={source.id} clusterId={cluster} databaseId={source.id} name={source.name} onChange={async()=>{setQuery({...query,page:0})}}/>)}</RecordsDisclosure>
     {popup==="delete"&&<DeleteRows rows={chosen} group={group} cluster={cluster} close={()=>show(null)} done={message=>{
       show(null);notify(message);setQuery({...query,page:0});
     }}/>}

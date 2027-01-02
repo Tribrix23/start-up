@@ -161,6 +161,10 @@
 .scroll th { z-index:2; }
 
 .rowToolbar { display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.recordsDisclosure { height:0; min-height:0; flex-shrink:0; overflow:hidden; opacity:0; transition:height 240ms cubic-bezier(.77,0,.175,1),opacity 180ms ease-out; }
+.recordsDisclosure[data-open=true] { opacity:1; }
+.recordsContent { display:flow-root; }
+@media(prefers-reduced-motion:reduce) { .recordsDisclosure { transition:none; } }
 .rowToolbar > div { flex:1; min-width:min(240px,100%); border:0; }
 .removeRows { color:white; background:#b4232b; padding:7px 12px; border-radius:7px; font-size:12px; margin:5px 12px; }
 .scroll .selectCell { width:42px; padding:6px 12px; text-align:center; }

@@ -2,7 +2,7 @@
 import { dashboardFetch } from "@/lib/dashboard/dashboard-fetch";
 
 import useCanvasWheel,{zoomCanvas} from "./use-canvas-wheel";
-import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import WorkspaceLaunch from '../auth/workspace-launch';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -110,6 +110,39 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
 
   const fittedCluster = useRef<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const editorContent = useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const panel=dialog.current,content=editorContent.current;
+    const header=panel?.querySelector<HTMLElement>(':scope > header');
+    const body=content?.parentElement;
+    if(!panel||!content||!header||!body)return;
+    let resizeFrame=0,readyFrame=0;
+    const reset=()=>{
+      cancelAnimationFrame(resizeFrame);cancelAnimationFrame(readyFrame);
+      resizeFrame=0;readyFrame=0;
+      panel.style.removeProperty('height');delete panel.dataset.sized;
+    };
+    const resize=()=>{
+      resizeFrame=0;
+      if(!panel.open)return;
+      const inset=getComputedStyle(body),frame=getComputedStyle(panel);
+      const natural=header.offsetHeight+content.offsetHeight+parseFloat(inset.paddingTop)+parseFloat(inset.paddingBottom)+parseFloat(frame.borderTopWidth)+parseFloat(frame.borderBottomWidth);
+      const limit=parseFloat(frame.maxHeight)||window.innerHeight*.9;
+      panel.style.height=Math.min(natural,limit)+'px';
+      if(!panel.dataset.sized){
+        cancelAnimationFrame(readyFrame);
+        readyFrame=requestAnimationFrame(()=>{if(panel.open)panel.dataset.sized='true'});
+      }
+    };
+    const schedule=()=>{if(!resizeFrame)resizeFrame=requestAnimationFrame(resize)};
+    const observer=new ResizeObserver(schedule);
+    observer.observe(content);observer.observe(header);
+    const visibility=new MutationObserver(()=>{if(panel.open)schedule();else reset()});
+    visibility.observe(panel,{attributes:true,attributeFilter:['open']});
+    window.addEventListener('resize',schedule);
+    return()=>{observer.disconnect();visibility.disconnect();window.removeEventListener('resize',schedule);reset()};
+  },[]);
+
   const latest = useRef<TopologyGraph | null>(null);
   const busy = useRef(false);
   const drag = useRef<{ id: string; pointer: number; x: number; y: number; left: number; top: number; scrollX: number; scrollY: number } | null>(null);
@@ -358,6 +391,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
   }) : [];
   const replicationIssue=editedDefinition ? connectionIssue(editedDefinition,'replication') : '';
   const snapshotReplication=editing?.type==='replication' && nodes.some(node=>node.adapter==='pollybase' && policyDatabaseIDs(editing).includes(node.id));
+  const replicaTraffic=Math.max(0,Math.min(100,editing?.settings?.readWeight??100));
   const policyChanged=!!editedDefinition&&(!savedPolicy||!!savedPolicy.draft&&!managedPlan&&policyDatabaseIDs(editedDefinition).length>=2||policyConfigurationSignature(editedDefinition)!==policyConfigurationSignature(savedPolicy));
   const attachedIDs=[...new Set([...editorDatabaseIDs,wiredPolicy?.source,wiredPolicy?.target,...wiredPolicy?.targets??[],savedPolicy?.source,savedPolicy?.target,...savedPolicy?.targets??[],editing?.source,editing?.target,...editing?.targets??[]].filter((id):id is string=>!!id))];
   const attachedDatabases=nodes.filter(node=>attachedIDs.includes(node.id));
@@ -449,7 +483,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
     </dialog>
     <dialog aria-label="Policy link editor" ref={dialog} className={`${styles.dialog} ${styles.editorDialog}`} onCancel={event=>{if(saving)event.preventDefault();else setEditing(null);}}>
       <header><h2>{editorBlock?'Policy locked':livePolicy?'Live sharding policy':'Configure policy'}</h2><button type="button" disabled={saving} aria-label="Close editor" onClick={()=>{dialog.current?.close();setEditing(null);}}><X size={20}/></button></header>
-      <div className={styles.dialogBody}>
+      <div className={styles.dialogBody}><div ref={editorContent} className={styles.dialogContent}>
       <p>{editorBlock|| (livePolicy?'This policy serves a live API collection. Its type, strategy, and shard key are locked. Manage storage and migration on the Policies page.':'Connect databases using the card circles. Deploy sharding and replication tables in Policies. Routing overrides apply when saved.')}</p>
       <form onChange={()=>setSaveNotice('')} onSubmit={async event=>{
         event.preventDefault();if(!editing||!graph||editorBlock||saving||!policyChanged||policyIssue)return;
@@ -465,7 +499,7 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
           <label>Name<input placeholder="Policy name" maxLength={160} value={editing?.name??''} onChange={event=>setEditing(value=>value&&({...value,name:event.target.value}))}/></label>
           <label>Policy type<select aria-describedby={editing?.type==='replication'||editing?.type==='routing'?'policy-type-help':undefined} disabled={lockedPolicy} value={editing?.type??'replication'} onChange={event=>setEditing(value=>value&&({...value,type:event.target.value,settings:defaultPolicySettings(event.target.value)}))}>{policyTypes.filter(type=>type!=="resilience"||editing?.type==="resilience").map(type=><option key={type} value={type} disabled={!!editing && !!connectionIssue(editing,type) || graph?.edges.some(edge=>edge.id!==editing?.id&&edge.source===editing?.source&&edge.target===editing?.target&&edge.type===type)}>{type==="resilience"?"resilience (legacy)":type}{!!editing && (!!connectionIssue(editing,type) || graph?.edges.some(edge=>edge.id!==editing.id&&edge.source===editing.source&&edge.target===editing.target&&edge.type===type)) ? " · Unavailable" : ""}</option>)}</select></label>
           {editing?.type==='replication'&&<p id="policy-type-help">Replication keeps copies of selected tables on target databases. Choose the source to copy from and the targets that should receive updates. Save the policy, then initialize each table in Policies → Replication.</p>}
-          {editing?.type==='routing'&&<p id="policy-type-help">Routing distributes eligible reads between the source and its initialized replicas. Choose a source and its replication targets. Saving this policy applies the read-routing settings below. Enable automatic recovery separately in Policies → Availability.</p>}
+          {editing?.type==='routing'&&<p id="policy-type-help">Routing distributes eligible reads between the source and its initialized replicas. Choose a source and its replication targets. Saving this policy applies the read-routing settings below. Enable automatic recovery separately in Policies → Routing.</p>}
           {unavailableTypes.length>0 && <div role="note" aria-label="Unavailable policy types">{unavailableTypes.map(({type,reason})=><p key={type}><strong>{policyTypeLabel(type)}</strong> · {reason}</p>)}</div>}
           {editing && (policyIssue || replicationIssue || editing.type==='sharding') &&
             <p role="status">{policyIssue || replicationIssue || 'Sharding and replication can share databases when your plan allows both policies. Choose different tables for each. For a sharded table, use Copies per row to add a mirror.'}</p>}
@@ -488,15 +522,16 @@ export default function WorkspaceTopology({ clusterId, databases, databasesHref,
           </>}
           {editing?.type==='routing'&&<><label>Routing strategy<select aria-describedby="routing-strategy-help" value={editing.settings?.strategy??'read-preferred'} onChange={event=>patchSettings({strategy:event.target.value,readWeight:event.target.value==='primary-only'?0:event.target.value==='round-robin'?50:100})}><option value="read-preferred">Prefer target for reads</option><option value="round-robin">Round robin</option><option value="primary-only">Primary only</option></select></label>
           <p id="routing-strategy-help">{editing.settings?.strategy==='primary-only'?'Keep all reads on the source. You can change the strategy later to send eligible reads to replicas.':editing.settings?.strategy==='round-robin'?'Alternate eligible reads between the source and healthy replica targets.':'Prefer healthy, initialized replicas for eligible reads. Replica traffic controls the share sent to targets; remaining reads use the source.'}</p>
-          {editing.settings?.strategy==="read-preferred"&&<label>Replica traffic · {editing.settings.readWeight??100}%<input type="range" min={0} max={100} value={editing.settings.readWeight??100} onChange={event=>patchSettings({readWeight:Number(event.target.value)})}/></label>}
+          {editing.settings?.strategy==="read-preferred"&&<label className={styles.replicaTraffic}>Replica traffic · {replicaTraffic}%<input type="range" min={0} max={100} value={replicaTraffic} aria-valuetext={`${replicaTraffic}% of eligible reads`} style={{"--replica-traffic":`${replicaTraffic}%`} as CSSProperties} onChange={event=>patchSettings({readWeight:Number(event.target.value)})}/></label>}
           <p>Only healthy replicas of the requested table can serve reads. PollyDB must finish isolation and replication setup first. Snapshot and incremental replicas need a successful check within two minutes. Round robin alternates the source with eligible targets. Keep one override per source. Multiple overrides force source-only reads.</p></>}
-          {editing?.type==='resilience'&&<p>Read fallback runs automatically. This link documents intent only. To promote a table, open Policies → Availability and confirm the destination.</p>}
+          {editing?.type==='resilience'&&<p>Read fallback runs automatically. This link documents intent only. To promote a table, open Policies → Routing and confirm the destination.</p>}
           <label>Description<textarea maxLength={1000} value={editing?.description??''} onChange={event=>setEditing(value=>value&&({...value,description:event.target.value}))}/></label>
         </fieldset>
         <footer><button type="button" disabled={saving||!!editorBlock&&(!savedPolicy||policyLocks?.[savedPolicy.id]!=='stopping')} onClick={()=>{if(editing)void requestPolicyDeletion(editing);}}>Delete policy</button><button className={styles.primary} type="submit" disabled={saving||!!editorBlock||!editing||!!policyIssue||!policyChanged}>{saving?'Saving…':livePolicy?'Save details':'Save policy'}</button></footer>
         {saveNotice&&<p role="status">{saveNotice}</p>}
       </form>
       {editing?.type==='sharding'&&<p>Collection setup, migration, and shard storage are managed on the <Link className={styles.inlineLink} href={policiesHref}>Policies</Link> page.</p>}
+      </div>
       </div>
     </dialog>
   </div>;

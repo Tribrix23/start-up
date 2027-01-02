@@ -121,8 +121,8 @@ export default function Page() {
               <p>
                 Read fallback and promotion solve different problems. Fallback allows a read to use an
                 available destination when eligible. Promotion changes which database serves as the source.
-                Existing resilience links remain compatible. The Availability tab combines read routing, opt-in automatic recovery, and planned promotion. Review the destination in{" "}
-                <strong>Policies → Availability</strong> and confirm the table explicitly. Automatic recovery redirects gateway table traffic only after source fencing and safe replica detachment. Direct database clients must reconnect to the destination.
+                Existing resilience links remain compatible. The Routing tab combines read routing, opt-in automatic recovery, and planned promotion. Review the destination in{" "}
+                <strong>Policies → Routing</strong> and confirm the table explicitly. Automatic recovery redirects gateway table traffic only after source fencing and safe replica detachment. Direct database clients must reconnect to the destination.
               </p>
             </>
           ),

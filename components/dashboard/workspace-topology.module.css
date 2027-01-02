@@ -86,10 +86,21 @@
 .dialog { width:min(640px,calc(100% - 32px)); max-height:90dvh; overflow:auto; }
 .dialog,.dialogBody {scrollbar-width:thin;scrollbar-color:#cbd5e188 transparent;}
 .editorDialog[open] {display:flex;flex-direction:column;overflow:hidden;padding:0;}
+.editorDialog[data-sized=true] {transition:height 240ms cubic-bezier(.77,0,.175,1);}
+.dialogContent {display:flow-root;}
 .editorDialog>header {flex-shrink:0;padding:20px 24px 8px;}
 .editorDialog>header button {display:grid;place-items:center;width:32px;height:32px;border-radius:6px;}
 .editorDialog>header button:hover {background:var(--dashboard-subtle,#f8fafc);}
-.dialogBody {min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 24px 24px;}
+.dialogBody {min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 24px 24px;scrollbar-gutter:stable;}
+.editorDialog .replicaTraffic input[type=range] {appearance:none;-webkit-appearance:none;height:24px;min-height:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer;}
+.replicaTraffic input::-webkit-slider-runnable-track {height:6px;border:0;border-radius:999px;background:linear-gradient(to right,var(--dashboard-accent,#5142cc) 0 var(--replica-traffic,100%),var(--dashboard-border,#e2e8f0) var(--replica-traffic,100%) 100%);}
+.replicaTraffic input::-webkit-slider-thumb {-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-5px;border:0;border-radius:50%;background:var(--dashboard-accent,#5142cc);}
+.replicaTraffic input::-moz-range-track {height:6px;border:0;border-radius:999px;background:linear-gradient(to right,var(--dashboard-accent,#5142cc) 0 var(--replica-traffic,100%),var(--dashboard-border,#e2e8f0) var(--replica-traffic,100%) 100%);}
+.replicaTraffic input::-moz-range-progress {height:6px;background:transparent;}
+.replicaTraffic input::-moz-range-thumb {width:16px;height:16px;border:0;border-radius:50%;background:var(--dashboard-accent,#5142cc);}
+.editorDialog .replicaTraffic input[type=range]:focus-visible {outline:2px solid var(--dashboard-accent,#5142cc);outline-offset:3px;border-radius:4px;}
+.editorDialog .replicaTraffic input[type=range]:disabled {cursor:not-allowed;}
+@media(prefers-reduced-motion:reduce) {.editorDialog[data-sized=true] {transition:none;}}
 @supports selector(::-webkit-scrollbar) {
   .dialog,.dialogBody {scrollbar-width:auto;scrollbar-color:auto;}
   :is(.dialog,.dialogBody)::-webkit-scrollbar {width:6px;height:6px;}

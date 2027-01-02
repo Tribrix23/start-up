@@ -67,7 +67,7 @@ export function policyConfigurationSignature(edge:TopologyEdge):string {
   return JSON.stringify({name:edge.name.trim()||`${edge.type.charAt(0).toUpperCase()+edge.type.slice(1)} policy`,description:(edge.description??'').trim(),type:edge.type,members:edge.type==='sharding'?members:{source:edge.source,targets:[...new Set([edge.target,...edge.targets??[]].filter(Boolean))].sort()},settings:ordered});
 }
 export function policyTypeLabel(type:string) {
-  return type==="routing"||type==="resilience" ? "Availability" : type.charAt(0).toUpperCase()+type.slice(1);
+  return type==="routing"||type==="resilience" ? "Routing" : type.charAt(0).toUpperCase()+type.slice(1);
 }
 export const policyTypes = ['replication', 'sharding', 'routing', 'resilience'] as const;
 export function policyConnectionIssue(type: string, adapters: string[]) {

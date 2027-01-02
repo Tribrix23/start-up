@@ -25,7 +25,7 @@ import styles from "./workspace-policies.module.css";
 const categories = [
   { id: "sharding", label: "Sharding", Icon: Columns, description: "Define how records will be partitioned between compatible databases." },
   { id: "replication", label: "Replication", Icon: ArrowsClockwise, description: "Connect a source and its destinations in Topology, then return here to replicate tables." },
-  { id: "availability", label: "Availability", Icon: Path, description: "Manage read routing, replica readiness and primary recovery." },
+  { id: "availability", label: "Routing", Icon: Path, description: "Manage read routing, replica readiness and primary recovery." },
 ] as const;
 
 export default function WorkspacePolicies({ clusterId, databases, topologyHref, databasesHref }: { clusterId: string; databases: RegisteredDatabase[] | null; topologyHref: string; databasesHref: string }) {

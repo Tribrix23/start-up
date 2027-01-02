@@ -27,7 +27,7 @@ export default function AvailabilityRecovery({clusterId,snapshot}:{clusterId:str
  }
  return <article className={styles.draft}>
   <h2>Automatic recovery</h2>
-  <p>After three failed source checks, Availability verifies the replica and fences the old primary. Gateway table reads and writes switch only after the destination detaches safely.</p>
+  <p>After three failed source checks, Routing verifies the replica and fences the old primary. Gateway table reads and writes switch only after the destination detaches safely.</p>
   <p>Source-verified recovery requires matching data and a reachable primary. Outage failover can recover an unreachable primary after verified external fencing, with explicit acceptance of possible asynchronous data loss. No automatic failback occurs.</p>
   {error&&<p role="alert">{error}</p>}
   {!status&&!error&&<p role="status">Loading recovery status…</p>}
